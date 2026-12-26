@@ -64,7 +64,6 @@ struct BoardScroller<Elements: View>: View {
                 // VoiceOver reads names as part of each square, not on their own.
                 BoardPinnedNames(definition: session.definition, geometry: geometry, fonts: fonts,
                                  pinning: pinning, scroll: scroll)
-                    .accessibilityElement(children: .ignore)
                     .accessibilityHidden(true)
             }
             // Keep the board from showing through bars and buttons placed around it.
