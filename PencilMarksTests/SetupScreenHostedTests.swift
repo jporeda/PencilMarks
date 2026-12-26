@@ -1,0 +1,65 @@
+// Puts the setup screen in a real window to check what pure tests can't:
+// that Return in a wrapping name field moves on, and long names wrap.
+
+import SwiftUI
+import Testing
+import UIKit
+@testable import PencilMarks
+
+@MainActor
+struct SetupScreenHostedTests {
+    private static let longName = "Wwwwwwwwwwwwwwwwwwww"
+
+    private func host(_ draft: PuzzleDraft, textSize: DynamicTypeSize = .large) throws -> UIWindow {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 375, height: 800)
+        window.rootViewController = UIHostingController(
+            rootView: PuzzleSetupScreen(draft: draft, onSave: { _ in }, onCancel: {})
+                .dynamicTypeSize(textSize))
+        window.makeKeyAndVisible()
+        return window
+    }
+
+    private func textViews(in view: UIView) -> [UITextView] {
+        if let textView = view as? UITextView { return [textView] }
+        return view.subviews.flatMap(textViews(in:))
+    }
+
+    /// Waits for SwiftUI to catch up, up to three seconds.
+    private func wait(until done: () -> Bool) async throws {
+        for _ in 0..<60 where !done() {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    @Test func returnMovesToTheNextFieldWithoutAddingALine() async throws {
+        var draft = PuzzleDraft.blank()
+        draft.title = "Trophy"
+        let window = try host(draft)
+        defer { window.isHidden = true }
+        try await wait { !textViews(in: window).isEmpty }
+        let title = try #require(textViews(in: window).first { $0.text == "Trophy" })
+        #expect(title.becomeFirstResponder())
+        try await Task.sleep(for: .milliseconds(300))
+        title.insertText("\n")
+        try await wait { !title.isFirstResponder }
+        #expect(!title.isFirstResponder)
+        #expect(title.text == "Trophy")
+        #expect(textViews(in: window).contains { $0 !== title && $0.isFirstResponder })
+    }
+
+    @Test func longNameWrapsAtTheLargestTextSize() async throws {
+        var draft = PuzzleDraft.blank()
+        draft.title = Self.longName
+        let window = try host(draft, textSize: .accessibility5)
+        defer { window.isHidden = true }
+        try await wait { textViews(in: window).contains { $0.text == Self.longName } }
+        try await Task.sleep(for: .milliseconds(300))
+        let title = try #require(textViews(in: window).first { $0.text == Self.longName })
+        let font = try #require(title.font)
+        let needed = title.sizeThatFits(CGSize(width: title.bounds.width, height: .greatestFiniteMagnitude))
+        #expect(title.bounds.height >= needed.height - 1, "every line of the name is showing")
+        #expect(title.bounds.height > font.lineHeight * 1.5, "it wrapped onto more than one line")
+    }
+}

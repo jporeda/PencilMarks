@@ -1,0 +1,37 @@
+// Plain words for what still stops a puzzle from being saved.
+
+import Foundation
+
+/// Turns a `DraftProblem` into a sentence that says what to fix.
+enum SetupWording {
+    static func message(for problem: DraftProblem, in draft: PuzzleDraft) -> String {
+        let categories = GridDefinition.categoryCountRange
+        let items = GridDefinition.itemCountRange
+        switch problem {
+        case .missingTitle:
+            return "The puzzle needs a name."
+        case .tooFewCategories:
+            return "A puzzle needs at least \(categories.lowerBound) categories."
+        case .tooManyCategories:
+            return "A puzzle can have at most \(categories.upperBound) categories."
+        case .itemCountOutOfRange:
+            return "Each category needs \(items.lowerBound) to \(items.upperBound) items."
+        case .unevenItemCounts:
+            return "Every category needs the same number of items."
+        case .unnamedCategory(let index):
+            return "Category \(index + 1) needs a name."
+        case .unnamedItem(let index):
+            let names = draft.categories.indices.contains(index) ? draft.categories[index].items : []
+            let item = (names.firstIndex { $0.trimmed.isEmpty } ?? 0) + 1
+            return "\(categoryLabel(index, in: draft)) item \(item) needs a name."
+        case .duplicateItem(let index):
+            return "Two items in \(categoryLabel(index, in: draft)) have the same name."
+        }
+    }
+
+    /// The category's own name, or "Category 2" while it has none.
+    static func categoryLabel(_ index: Int, in draft: PuzzleDraft) -> String {
+        let name = draft.categories.indices.contains(index) ? draft.categories[index].name.trimmed : ""
+        return name.isEmpty ? "Category \(index + 1)" : name
+    }
+}
