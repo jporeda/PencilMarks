@@ -81,6 +81,7 @@ struct ImportPuzzleScreen: View {
             VStack(spacing: 16) {
                 ProgressView()
                     .controlSize(.large)
+                    .accessibilityHidden(true)
                 Text(count > 1 ? "Reading page \(page) of \(count)" : "Reading the page")
                     .font(.headline)
                 Button("Stop Reading") { model.startOver() }

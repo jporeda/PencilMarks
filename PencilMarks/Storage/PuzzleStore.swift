@@ -37,7 +37,7 @@ struct PuzzleStore {
         record.cluesData = try JSONEncoder().encode(clean.clueTexts.map { Clue(text: $0) })
         record.workData = try JSONEncoder().encode(GridWork())
         record.helpData = try JSONEncoder().encode(HelpSettings.none)
-        record.summary = "\(definition.categories.count) categories of \(definition.itemCount)"
+        record.summary = "\(definition.categories.count) categories, \(definition.itemCount) items each"
         context.insert(record)
         try saveOrRollBack()
         return record

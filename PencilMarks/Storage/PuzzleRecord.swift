@@ -27,7 +27,7 @@ final class PuzzleRecord {
     var workData: Data = Data()
     /// The puzzle's `HelpSettings`, JSON encoded.
     var helpData: Data = Data()
-    /// A short description for lists, such as "4 categories of 5".
+    /// A short description for lists, such as "4 categories, 5 items each".
     var summary: String = ""
 
     init(title: String, kind: PuzzleKind) {

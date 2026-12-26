@@ -22,7 +22,7 @@ struct PuzzleStorageTests {
         let context = container.mainContext
         let record = try PuzzleStore(context: context).createGridPuzzle(from: draft())
         #expect(record.title == "Test")
-        #expect(record.summary == "3 categories of 3")
+        #expect(record.summary == "3 categories, 3 items each")
 
         let square = CellAddress(ItemRef(category: 0, item: 0), ItemRef(category: 1, item: 1))
         let session = try GridPuzzleSession(record: record, context: context)

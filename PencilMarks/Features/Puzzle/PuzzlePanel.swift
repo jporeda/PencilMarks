@@ -66,10 +66,17 @@ struct PuzzlePanel<Controls: View>: View {
             Button {
                 tab = item
             } label: {
+                // The hidden bold copy keeps each button the same width
+                // whichever tab is chosen, so the row never re-flows.
                 Text(item.rawValue)
-                    .fontWeight(tab == item ? .semibold : .regular)
+                    .fontWeight(.semibold)
+                    .hidden()
+                    .overlay {
+                        Text(item.rawValue)
+                            .fontWeight(tab == item ? .semibold : .regular)
+                    }
                     .fixedSize()
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 10)
                     .frame(minHeight: 44)
                     .background(tab == item ? Color.accentColor.opacity(0.18) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 10))

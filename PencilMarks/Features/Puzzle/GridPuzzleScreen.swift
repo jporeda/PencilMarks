@@ -14,6 +14,10 @@ struct GridPuzzleScreen: View {
     @State private var isWideEnough = false
     @State private var isHelpShown = false
     @State private var isConfirmingRestart = false
+    /// Whether the line on how to mark squares is shown. Decided once when
+    /// the puzzle opens, so the grid does not move under the person's
+    /// finger when they make their first mark.
+    @State private var showsMarkingHint = false
 
     /// The narrowest screen that shows the panel beside the grid. Narrower
     /// screens (iPhone, iPad in portrait or Split View) give the grid the
@@ -66,6 +70,7 @@ struct GridPuzzleScreen: View {
             // Typing in half a screen leaves no room above the keyboard.
             if panelSize == .half { panelSize = .full }
         }
+        .onAppear { showsMarkingHint = !session.canUndo && !session.canRedo }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor)
@@ -96,8 +101,8 @@ struct GridPuzzleScreen: View {
         }
     }
 
-    /// A line above the grid: that the puzzle is finished, or, before the
-    /// first mark, how marking works.
+    /// A line above the grid: that the puzzle is finished, or, for a puzzle
+    /// opened with no marks yet, how marking works.
     @ViewBuilder
     private var statusRow: some View {
         if session.isFinished {
@@ -106,7 +111,9 @@ struct GridPuzzleScreen: View {
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity)
                 .background(Color.green.opacity(0.18))
-        } else if !session.canUndo && !session.canRedo {
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Finished")
+        } else if showsMarkingHint {
             Text("Tap a square once for a cross, twice for a dot, three times to clear it.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
@@ -183,7 +190,7 @@ struct GridPuzzleScreen: View {
             Menu("More", systemImage: "ellipsis.circle") {
                 Button("Help Settings", systemImage: "lifepreserver") { isHelpShown = true }
                 Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
-                       systemImage: session.isFinished ? "circle" : "checkmark.circle") {
+                       systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                     session.setFinished(!session.isFinished)
                 }
                 Button("Restart Puzzle", systemImage: "arrow.counterclockwise", role: .destructive) {

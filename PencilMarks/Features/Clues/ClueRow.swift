@@ -116,11 +116,10 @@ struct ClueRow: View {
     }
 
     private var doneButton: some View {
-        iconButton(clue.isDone ? "checkmark.circle.fill" : "circle", label: "Clue \(number) done") {
+        iconButton(clue.isDone ? "checkmark.circle.fill" : "circle", label: clue.isDone ? "Clue \(number), done. Mark as not done" : "Clue \(number), not done. Mark as done") {
             session.setClueDone(!clue.isDone, id: clue.id)
         }
         .font(.title2)
-        .accessibilityAddTraits(clue.isDone ? [.isSelected] : [])
     }
 
     private var highlightButton: some View {
