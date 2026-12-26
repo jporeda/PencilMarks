@@ -20,33 +20,40 @@ struct GridPuzzleScreen: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var tab: PuzzlePanelTab = .clues
     @State private var isPanelShown = false
+    @State private var isWideEnough = false
     @State private var isHelpShown = false
     @State private var isConfirmingRestart = false
 
     /// The narrowest screen that shows the panel beside the grid. Narrower
     /// screens (iPhone, iPad in portrait or Split View) give the grid the
     /// full width and show the panel in a pull-up sheet.
-    private static let sideBySideMinimumWidth: CGFloat = 1000
+    private nonisolated static let sideBySideMinimumWidth: CGFloat = 1000
+
+    /// True when the panel is shown beside the grid rather than in a sheet.
+    private var isSideBySide: Bool {
+        horizontalSizeClass == .regular && isWideEnough
+    }
 
     var body: some View {
-        GeometryReader { proxy in
-            let isSideBySide = horizontalSizeClass == .regular
-                && proxy.size.width >= Self.sideBySideMinimumWidth
-            HStack(spacing: 0) {
-                GridBoardView(session: session)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if isSideBySide {
-                    Divider()
-                    panel
-                        .frame(width: 360)
-                }
+        HStack(spacing: 0) {
+            GridBoardView(session: session)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if isSideBySide {
+                Divider()
+                panel
+                    .frame(width: 360)
             }
-            .safeAreaInset(edge: .bottom) {
-                if !isSideBySide { panelButton }
-            }
-            .onChange(of: isSideBySide) { _, sideBySide in
-                if sideBySide { isPanelShown = false }
-            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !isSideBySide { bottomBar }
+        }
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.width >= Self.sideBySideMinimumWidth
+        } action: { isWide in
+            isWideEnough = isWide
+        }
+        .onChange(of: isSideBySide) { _, sideBySide in
+            if sideBySide { isPanelShown = false }
         }
         .sheet(isPresented: $isPanelShown) {
             panel
@@ -55,6 +62,7 @@ struct GridPuzzleScreen: View {
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarRole(.editor)
         .toolbar { toolbar }
         .sheet(isPresented: $isHelpShown) {
             NavigationStack {
@@ -96,27 +104,47 @@ struct GridPuzzleScreen: View {
         }
     }
 
-    private var panelButton: some View {
-        Button {
-            isPanelShown = true
-        } label: {
-            Label("Clues, Results & Notes", systemImage: "list.bullet.rectangle")
+    /// Undo, redo and the button that opens the panel, within thumb reach.
+    /// Used when the panel is not beside the grid, which also leaves the
+    /// navigation bar free to show the puzzle's name in full.
+    private var bottomBar: some View {
+        HStack(spacing: 12) {
+            undoRedoButtons
+                .buttonStyle(.bordered)
+                .labelStyle(.iconOnly)
+            Button {
+                isPanelShown = true
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label("Clues, Results & Notes", systemImage: "list.bullet.rectangle")
+                        .fixedSize()
+                    Text("Clues, Results & Notes").fixedSize()
+                    Text("Clues & Notes").fixedSize()
+                }
                 .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityLabel("Clues, Results and Notes")
         }
-        .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal)
-        .padding(.bottom, 8)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    @ViewBuilder
+    private var undoRedoButtons: some View {
+        Button("Undo", systemImage: "arrow.uturn.backward") { session.undo() }
+            .disabled(!session.canUndo)
+        Button("Redo", systemImage: "arrow.uturn.forward") { session.redo() }
+            .disabled(!session.canRedo)
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { session.undo() }
-                .disabled(!session.canUndo)
-            Button("Redo", systemImage: "arrow.uturn.forward") { session.redo() }
-                .disabled(!session.canRedo)
+            if isSideBySide { undoRedoButtons }
             Menu("More", systemImage: "ellipsis.circle") {
                 Button("Help Settings", systemImage: "lifepreserver") { isHelpShown = true }
                 Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
