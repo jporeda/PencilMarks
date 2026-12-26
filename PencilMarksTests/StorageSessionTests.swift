@@ -202,17 +202,13 @@ struct StorageSessionTests {
     @Test func undoWithNothingToUndoDoesNotCountAsAChange() throws {
         record.updatedAt = .distantPast
         try open().undo()
-        withKnownIssue("Calls that change nothing still move updatedAt") {
-            #expect(record.updatedAt == .distantPast)
-        }
+        #expect(record.updatedAt == .distantPast)
     }
 
     @Test func editingADeletedPuzzleSaysItWasNotSaved() throws {
         let session = try open()
         try PuzzleStore(context: container.mainContext).delete(record)
         session.cycleMark(at: cell(0, 0, 1, 0))
-        withKnownIssue("A change to a deleted puzzle is dropped without a word") {
-            #expect(session.saveError != nil)
-        }
+        #expect(session.saveError != nil)
     }
 }

@@ -81,11 +81,13 @@ final class GridPuzzleSession {
     }
 
     func undo() {
+        guard work.canUndo else { return }
         work.undo()
         gridChanged()
     }
 
     func redo() {
+        guard work.canRedo else { return }
         work.redo()
         gridChanged()
     }
@@ -179,6 +181,10 @@ final class GridPuzzleSession {
     }
 
     private func save() {
+        guard !record.isDeleted, record.modelContext != nil else {
+            saveError = "This puzzle has been deleted, so your latest change wasn't saved."
+            return
+        }
         do {
             let encoder = JSONEncoder()
             record.workData = try encoder.encode(work)

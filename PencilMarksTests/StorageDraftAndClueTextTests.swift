@@ -100,15 +100,11 @@ struct StorageClueTextTests {
     @Test(arguments: ["9:00 was when Ben left.", "1.5 miles separate the houses."])
     func aLineStartingWithATimeOrDecimalKeepsIt(line: String) {
         let clues = ClueTextParser.clues(from: "Ada sang.\n" + line)
-        withKnownIssue("The hour or whole number is taken for a clue number") {
-            #expect(clues == ["Ada sang.", line])
-        }
+        #expect(clues == ["Ada sang.", line])
     }
 
     @Test func aNumberOnItsOwnLineLeavesNoLeadingSpace() {
         let clues = ClueTextParser.clues(from: "1.\nAda sang.\n2.\nBen left.")
-        withKnownIssue("The joined clue starts with a space") {
-            #expect(clues == ["Ada sang.", "Ben left."])
-        }
+        #expect(clues == ["Ada sang.", "Ben left."])
     }
 }

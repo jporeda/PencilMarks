@@ -61,22 +61,26 @@ enum GridInference {
     }
 
     /// Adds help marks to blank squares until nothing more follows.
-    /// A mark the person made is never replaced.
+    /// A mark the person made is never replaced. Each pass works out its
+    /// marks from the squares as they stood when the pass began, and a
+    /// cross wins over a dot for the same square, so the result is the same
+    /// whatever order the squares are visited in, even when the person's
+    /// marks contradict each other.
     private static func addHelpMarks(to cells: inout [CellAddress: EffectiveMark],
                                      definition: GridDefinition, help: HelpSettings) {
-        let count = definition.itemCount
-        var changed = true
-        while changed {
-            changed = false
-            let dots = cells.filter { $0.value.mark == .yes }.map(\.key)
-            for dot in dots {
+        while true {
+            var proposed: [CellAddress: CellMark] = [:]
+            func propose(_ mark: CellMark, at address: CellAddress) {
+                guard cells[address] == nil else { return }
+                if mark == .no || proposed[address] == nil { proposed[address] = mark }
+            }
+            for (dot, value) in cells where value.mark == .yes {
                 if help.fillCrosses {
-                    for other in 0..<count {
+                    for other in 0..<definition.itemCount {
                         let sameRow = CellAddress(dot.a, ItemRef(category: dot.b.category, item: other))
                         let sameColumn = CellAddress(ItemRef(category: dot.a.category, item: other), dot.b)
-                        for address in [sameRow, sameColumn] where address != dot && cells[address] == nil {
-                            cells[address] = EffectiveMark(mark: .no, isFromHelp: true)
-                            changed = true
+                        for address in [sameRow, sameColumn] where address != dot {
+                            propose(.no, at: address)
                         }
                     }
                 }
@@ -84,15 +88,14 @@ enum GridInference {
                     for third in thirdItems(for: dot, definition: definition) {
                         let viaA = CellAddress(dot.a, third)
                         let viaB = CellAddress(dot.b, third)
-                        if let known = cells[viaA], cells[viaB] == nil {
-                            cells[viaB] = EffectiveMark(mark: known.mark, isFromHelp: true)
-                            changed = true
-                        } else if let known = cells[viaB], cells[viaA] == nil {
-                            cells[viaA] = EffectiveMark(mark: known.mark, isFromHelp: true)
-                            changed = true
-                        }
+                        if let known = cells[viaA] { propose(known.mark, at: viaB) }
+                        if let known = cells[viaB] { propose(known.mark, at: viaA) }
                     }
                 }
+            }
+            if proposed.isEmpty { return }
+            for (address, mark) in proposed {
+                cells[address] = EffectiveMark(mark: mark, isFromHelp: true)
             }
         }
     }

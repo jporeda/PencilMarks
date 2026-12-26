@@ -122,9 +122,7 @@ struct GridInferenceHelpTests {
                 }
             }
         }
-        withKnownIssue("Help marks depend on hash order when the person's marks contradict") {
-            #expect(winners.count == 1)
-        }
+        #expect(winners.count == 1)
     }
 
     @Test(arguments: everyHelpSetting)

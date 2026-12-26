@@ -41,6 +41,8 @@ enum ClueTextParser {
                 result.append(stripped)
             } else if result.isEmpty {
                 result.append(line)
+            } else if result[result.count - 1].isEmpty {
+                result[result.count - 1] = line
             } else {
                 result[result.count - 1] += " " + line
             }
@@ -49,9 +51,10 @@ enum ClueTextParser {
     }
 
     /// The line without its leading clue number, or nil when the line does
-    /// not start with one.
+    /// not start with one. The number must be followed by a space or end
+    /// the line, so a time ("9:00") or a decimal ("1.5") is not a clue number.
     private static func strippingNumber(from line: String) -> String? {
-        guard let match = line.firstMatch(of: /^\(?(\d{1,3})[.):]\)?\s*(.*)$/) else { return nil }
-        return String(match.2)
+        guard let match = line.firstMatch(of: /^\(?(\d{1,3})[.):]\)?(?:\s+(.*))?$/) else { return nil }
+        return String(match.2 ?? "")
     }
 }
