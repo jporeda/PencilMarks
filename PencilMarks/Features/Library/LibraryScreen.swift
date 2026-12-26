@@ -52,6 +52,10 @@ struct LibraryScreen: View {
             Section(title) {
                 ForEach(entries) { entry in
                     Button { open(entry.id) } label: { LibraryRow(entry: entry) }
+                        .tint(.primary)
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) { pendingDeletion = entry }
+                        }
                         // Not a destructive role: that removes the row before the person answers.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button("Delete", systemImage: "trash") { pendingDeletion = entry }

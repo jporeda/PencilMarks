@@ -1,17 +1,8 @@
 // The screen for working on one logic grid puzzle: the grid, with the
-// clues, results and notes beside it on wide screens and in a pull-up
-// sheet on narrower ones.
+// clues, results and notes beside it on wide screens and in a panel that
+// opens over the lower part of the screen on narrower ones.
 
 import SwiftUI
-
-/// The parts of the side panel.
-enum PuzzlePanelTab: String, CaseIterable, Identifiable {
-    case clues = "Clues"
-    case results = "Results"
-    case notes = "Notes"
-
-    var id: String { rawValue }
-}
 
 /// One open logic grid puzzle: the grid and its panel, with undo, redo and the puzzle menu.
 struct GridPuzzleScreen: View {
@@ -19,32 +10,51 @@ struct GridPuzzleScreen: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var tab: PuzzlePanelTab = .clues
-    @State private var isPanelShown = false
+    @State private var panelSize: PuzzlePanelSize = .hidden
     @State private var isWideEnough = false
     @State private var isHelpShown = false
     @State private var isConfirmingRestart = false
 
     /// The narrowest screen that shows the panel beside the grid. Narrower
     /// screens (iPhone, iPad in portrait or Split View) give the grid the
-    /// full width and show the panel in a pull-up sheet.
+    /// full width and open the panel over the lower part of the screen.
     private nonisolated static let sideBySideMinimumWidth: CGFloat = 1000
+    /// The share of the screen's height the panel takes at `PuzzlePanelSize.half`.
+    private nonisolated static let halfPanelShare: CGFloat = 0.45
 
-    /// True when the panel is shown beside the grid rather than in a sheet.
+    /// True when the panel is shown beside the grid.
     private var isSideBySide: Bool {
         horizontalSizeClass == .regular && isWideEnough
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            GridBoardView(session: session)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if isSideBySide {
-                Divider()
-                panel
-                    .frame(width: 360)
+        GeometryReader { proxy in
+            let halfHeight = (proxy.size.height * Self.halfPanelShare).rounded()
+            ZStack(alignment: .bottom) {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        statusRow
+                        GridBoardView(session: session)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    if isSideBySide {
+                        Divider()
+                        PuzzlePanel(session: session, tab: $tab) { EmptyView() }
+                            .frame(width: 360)
+                    }
+                }
+                .padding(.bottom, isSideBySide || panelSize == .hidden ? 0 : halfHeight)
+                .accessibilityHidden(!isSideBySide && panelSize == .full)
+                if !isSideBySide && panelSize != .hidden {
+                    PuzzlePanel(session: session, tab: $tab) { panelControls }
+                        .frame(height: panelSize == .full ? proxy.size.height : halfHeight)
+                        .background(Color(.systemBackground))
+                        .overlay(alignment: .top) { Divider() }
+                        .transition(.move(edge: .bottom))
+                }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if !isSideBySide { bottomBar }
         }
         .onGeometryChange(for: Bool.self) { proxy in
@@ -52,13 +62,9 @@ struct GridPuzzleScreen: View {
         } action: { isWide in
             isWideEnough = isWide
         }
-        .onChange(of: isSideBySide) { _, sideBySide in
-            if sideBySide { isPanelShown = false }
-        }
-        .sheet(isPresented: $isPanelShown) {
-            panel
-                .presentationDetents([.fraction(0.4), .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.4)))
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            // Typing in half a screen leaves no room above the keyboard.
+            if panelSize == .half { panelSize = .full }
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -77,8 +83,9 @@ struct GridPuzzleScreen: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .confirmationDialog("Restart this puzzle?", isPresented: $isConfirmingRestart, titleVisibility: .visible) {
+        .alert("Restart this puzzle?", isPresented: $isConfirmingRestart) {
             Button("Restart", role: .destructive) { session.restart() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Every mark is cleared and every clue is unticked. Your notes are kept. This can't be undone.")
         }
@@ -89,42 +96,70 @@ struct GridPuzzleScreen: View {
         }
     }
 
-    private var panel: some View {
-        VStack(spacing: 0) {
-            Picker("Panel", selection: $tab) {
-                ForEach(PuzzlePanelTab.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding()
-            switch tab {
-            case .clues: CluesPanel(session: session)
-            case .results: ResultsTable(session: session)
-            case .notes: NotesEditor(session: session)
-            }
+    /// A line above the grid: that the puzzle is finished, or, before the
+    /// first mark, how marking works.
+    @ViewBuilder
+    private var statusRow: some View {
+        if session.isFinished {
+            Label("Finished", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background(Color.green.opacity(0.18))
+        } else if !session.canUndo && !session.canRedo {
+            Text("Tap a square once for a cross, twice for a dot, three times to clear it.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
         }
     }
 
-    /// Undo, redo and the button that opens the panel, within thumb reach.
-    /// Used when the panel is not beside the grid, which also leaves the
-    /// navigation bar free to show the puzzle's name in full.
+    /// The buttons that resize and close the panel on a narrow screen.
+    private var panelControls: some View {
+        HStack(spacing: 4) {
+            Button(panelSize == .full ? "Make Panel Smaller" : "Make Panel Bigger",
+                   systemImage: panelSize == .full ? "chevron.down" : "chevron.up") {
+                withAnimation { panelSize = panelSize == .full ? .half : .full }
+            }
+            Button("Close Panel", systemImage: "xmark") {
+                withAnimation { panelSize = .hidden }
+            }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    /// Undo, redo and the button that opens and closes the panel, within
+    /// thumb reach and never covered by the panel. Used when the panel is
+    /// not beside the grid, which also leaves the navigation bar free to
+    /// show the puzzle's name in full.
     private var bottomBar: some View {
         HStack(spacing: 12) {
             undoRedoButtons
                 .buttonStyle(.bordered)
                 .labelStyle(.iconOnly)
             Button {
-                isPanelShown = true
+                withAnimation { panelSize = panelSize == .hidden ? .half : .hidden }
             } label: {
-                ViewThatFits(in: .horizontal) {
-                    Label("Clues, Results & Notes", systemImage: "list.bullet.rectangle")
-                        .fixedSize()
-                    Text("Clues, Results & Notes").fixedSize()
-                    Text("Clues & Notes").fixedSize()
+                Group {
+                    if panelSize == .hidden {
+                        ViewThatFits(in: .horizontal) {
+                            Label("Clues, Results & Notes", systemImage: "list.bullet.rectangle")
+                                .fixedSize()
+                            Text("Clues, Results & Notes").fixedSize()
+                            Text("Clues & More").fixedSize()
+                        }
+                    } else {
+                        Label("Back to Grid", systemImage: "square.grid.3x3")
+                    }
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .accessibilityLabel("Clues, Results and Notes")
+            .accessibilityLabel(panelSize == .hidden ? "Clues, Results and Notes" : "Back to Grid")
         }
         .controlSize(.large)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

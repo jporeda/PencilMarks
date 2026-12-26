@@ -30,12 +30,17 @@ enum SetupField: Hashable {
 /// Keeps a name on one line of text even though its field can wrap.
 enum SetupText {
     /// Removes line breaks from an edited name. `pressedReturn` is true when
-    /// the only change was the Return key.
+    /// a line break is the only change, or the edit ends with a line break, which is how a wrapping field
+    /// reports the Return key, even when other letters arrived in the same
+    /// edit. Line breaks inside the text (a pasted name) become spaces.
     static func singleLine(_ new: String, was old: String) -> (text: String, pressedReturn: Bool) {
-        let lines = new.components(separatedBy: .newlines)
-        guard lines.count > 1 else { return (new, false) }
-        if lines.joined() == old { return (old, true) }
-        return (lines.filter { !$0.isEmpty }.joined(separator: " "), false)
+        guard new.contains(where: \.isNewline) else { return (new, false) }
+        if new.components(separatedBy: .newlines).joined() == old { return (old, true) }
+        let pressedReturn = new.last?.isNewline == true
+        let text = new.components(separatedBy: .newlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return (text, pressedReturn)
     }
 }
 
@@ -53,7 +58,7 @@ struct SetupNameField: View {
         TextField(prompt, text: singleLineText, axis: .vertical)
             .focused(focus, equals: field)
             .submitLabel(.next)
-            .textInputAutocapitalization(.words)
+            .textInputAutocapitalization(.sentences)
             .autocorrectionDisabled()
             .onSubmit(onReturn)
             .accessibilityLabel(accessibilityName)

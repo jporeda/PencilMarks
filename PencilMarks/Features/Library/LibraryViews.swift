@@ -21,10 +21,10 @@ struct LibraryRow: View {
                 .foregroundStyle(.primary)
             Text(entry.summary)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.75))
             Text("Last worked on \(entry.updatedAt.formatted(date: .abbreviated, time: .shortened))")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.75))
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)

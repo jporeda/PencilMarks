@@ -101,6 +101,8 @@ struct SetupFormTests {
         #expect(SetupText.singleLine("A\nda", was: "Ada") == ("Ada", true))
         #expect(SetupText.singleLine("Ada\nBen", was: "") == ("Ada Ben", false))
         #expect(SetupText.singleLine("Ada", was: "Ad") == ("Ada", false))
+        // Letters and Return arriving in one edit still count as Return.
+        #expect(SetupText.singleLine("Dumbo\n", was: "Dum") == ("Dumbo", true))
     }
 
     @Test func problemsReadAsPlainWords() {
