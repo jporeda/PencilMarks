@@ -1,6 +1,6 @@
 // The bar above one block opened at full size on a narrow screen: which
 // two categories it pairs, the way back to the overview, and steps to
-// the neighbouring blocks.
+// the neighbouring blocks. On screen a block is called a "section".
 
 import SwiftUI
 
@@ -12,7 +12,7 @@ struct BoardFocusBar: View {
     let rowCategory: String
     /// The category across the top of the block.
     let columnCategory: String
-    /// Which block this is, for example "2 of 6".
+    /// Which block this is, for example "Section 2 of 6".
     let position: String
     let onOverview: () -> Void
     let onPrevious: () -> Void
@@ -48,11 +48,11 @@ struct BoardFocusBar: View {
 
     private var overviewButton: some View {
         Button(action: onOverview) {
-            Label("All blocks", systemImage: "square.grid.3x3")
+            Label("Whole Grid", systemImage: "square.grid.3x3")
                 .fixedSize()
         }
         .buttonStyle(.bordered)
-        .accessibilityHint("Shows the whole grid")
+        .accessibilityHint("Shows every section of the grid")
     }
 
     private var names: some View {
@@ -64,7 +64,7 @@ struct BoardFocusBar: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(rowCategory) down the side, \(columnCategory) across the top")
-        .accessibilityValue("Block \(position)")
+        .accessibilityValue(position)
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -72,19 +72,18 @@ struct BoardFocusBar: View {
         HStack(spacing: 4) {
             Button(action: onPrevious) {
                 Image(systemName: "chevron.left")
-                    .frame(minWidth: 44, minHeight: 36)
+                    .frame(minWidth: 32, minHeight: 36)
             }
-            .accessibilityLabel("Previous block")
+            .accessibilityLabel("Previous section")
             Text(position)
-                .font(.footnote.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .font(.subheadline.monospacedDigit())
                 .fixedSize()
                 .accessibilityHidden(true)
             Button(action: onNext) {
                 Image(systemName: "chevron.right")
-                    .frame(minWidth: 44, minHeight: 36)
+                    .frame(minWidth: 32, minHeight: 36)
             }
-            .accessibilityLabel("Next block")
+            .accessibilityLabel("Next section")
         }
         .buttonStyle(.bordered)
     }

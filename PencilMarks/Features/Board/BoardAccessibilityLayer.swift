@@ -110,7 +110,7 @@ struct BoardOverviewAccessibilityLayer: View {
                         .accessibilityElement()
                         .accessibilityLabel(BoardDescriptions.blockLabel(
                             rowCategory: name(block.rowCategory), columnCategory: name(block.columnCategory)))
-                        .accessibilityHint("Opens this block at full size")
+                        .accessibilityHint("Opens this section at full size")
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { onOpen(block) }
                         .position(x: frame.midX, y: frame.midY)

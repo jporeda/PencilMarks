@@ -25,6 +25,12 @@ enum BoardDescriptions {
         return parts.joined(separator: ", ")
     }
 
+    /// Which block of the grid is open, counted from one, in the words
+    /// shown and spoken: a block is called a "section".
+    static func sectionPosition(index: Int, count: Int) -> String {
+        "Section \(index + 1) of \(count)"
+    }
+
     /// The name of a block: the category down its side, then the one across its top.
     static func blockLabel(rowCategory: String, columnCategory: String) -> String {
         "\(rowCategory) and \(columnCategory)"

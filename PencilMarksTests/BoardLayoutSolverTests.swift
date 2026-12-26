@@ -171,6 +171,34 @@ struct BoardLayoutSolverTests {
         expectNamesFit(board, definition, text: huge)
     }
 
+    @Test func aBoardThatMustScrollWrapsNamesToKeepTheMostSquaresInView() {
+        // Lines 25 high, characters 12 wide: a name is 240 on one line and
+        // 120 on two, and two lines need squares of 51 instead of 36.
+        let large = BoardTextMeasurer(lineHeight: 25, spaceWidth: 12, wordWidth: { CGFloat($0.count) * 12 })
+        let definition = longNamedDefinition(categories: 4, items: 8)
+        let space = CGSize(width: 394, height: 320)
+        let board = BoardLayoutSolver.solve(oneBlockRequest(definition, space: space, text: large))
+        #expect(!board.fits(in: space))
+        // One line leaves (394 - 250) / 36 = 4 columns by under 2 rows in view;
+        // two lines leave (394 - 130) / 51 = 5.2 columns by 3.7 rows.
+        #expect(board.labelLines == 2)
+        #expect(board.cell == 51)
+        #expect(board.sideLabelWidth == 130)
+        #expect(BoardLayoutSolver.squaresInView(board, in: space) > 19)
+        expectNamesFit(board, definition, text: large)
+    }
+
+    @Test func squaresInViewCountsWhatShowsBesideTheNames() {
+        let definition = boardTestDefinition(categories: 4, items: 8)
+        let board = BoardGeometry(definition: definition, rowCategories: [0], columnCategories: [1],
+                                  cell: 40, sideLabelWidth: 100, topLabelHeight: 80)
+        // 300 beside the names is 7.5 columns; 160 below them is 4 rows.
+        #expect(BoardLayoutSolver.squaresInView(board, in: CGSize(width: 400, height: 240)) == 30)
+        // Never more than the board has, never less than none.
+        #expect(BoardLayoutSolver.squaresInView(board, in: CGSize(width: 4000, height: 4000)) == 64)
+        #expect(BoardLayoutSolver.squaresInView(board, in: CGSize(width: 90, height: 240)) == 0)
+    }
+
     /// The real fonts, at the default and the largest text size: the room
     /// the solver gives each name is enough for UIKit to lay the name out
     /// in the font the labels are drawn with.

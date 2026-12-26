@@ -35,8 +35,11 @@ enum BoardLayoutSolver {
     static let maxLabelLines = 3
 
     /// The layout with the largest squares that fits the space. When
-    /// nothing fits, the layout that overflows least, at the smallest
-    /// allowed square, so the board scrolls instead of cutting names off.
+    /// nothing fits, the board scrolls under its names (see `BoardPinning`),
+    /// so the layout chosen is the one that keeps the most squares in view
+    /// beside the names: names wrap onto more lines before squares are
+    /// given up. Names are never cut off and squares never go below the
+    /// smallest allowed.
     static func solve(_ request: BoardLayoutRequest) -> BoardGeometry {
         let plans = (1...maxLabelLines).map { plan(request, lines: $0) }
         let fitting = plans.filter { $0.fits(in: request.available) }
@@ -48,11 +51,21 @@ enum BoardLayoutSolver {
         if let best = fitting.max(by: { rank($0) < rank($1) }) {
             return best
         }
-        func overflow(_ plan: BoardGeometry) -> CGFloat {
-            max(0, plan.contentSize.width - request.available.width)
-                + max(0, plan.contentSize.height - request.available.height)
+        func inView(_ plan: BoardGeometry) -> (CGFloat, Int) {
+            (squaresInView(plan, in: request.available), -plan.labelLines)
         }
-        return plans.min(by: { (overflow($0), $0.labelLines) < (overflow($1), $1.labelLines) }) ?? plans[0]
+        return plans.max(by: { inView($0) < inView($1) }) ?? plans[0]
+    }
+
+    /// How many squares of a board show at once in a space, beside names
+    /// that stay in view: columns across times rows down, part squares counted.
+    static func squaresInView(_ plan: BoardGeometry, in available: CGSize) -> CGFloat {
+        guard plan.cell > 0 else { return 0 }
+        let across = CGFloat(plan.columnCategories.count * plan.itemCount)
+        let down = CGFloat(plan.rowCategories.count * plan.itemCount)
+        let columns = min(across, max(0, (available.width - plan.gridOrigin.x) / plan.cell))
+        let rows = min(down, max(0, (available.height - plan.gridOrigin.y) / plan.cell))
+        return columns * rows
     }
 
     /// The layout when names beside the squares may wrap to `lines` lines.

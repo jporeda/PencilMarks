@@ -138,6 +138,20 @@ struct BoardGeometry: Equatable, Sendable {
         return BoardHit(block: block, rowItem: rowItem, columnItem: columnItem)
     }
 
+    /// The square of this board that an address names, or nil when the
+    /// board does not show that square.
+    func hit(for address: CellAddress) -> BoardHit? {
+        for block in blocks {
+            if block.rowCategory == address.a.category, block.columnCategory == address.b.category {
+                return BoardHit(block: block, rowItem: address.a.item, columnItem: address.b.item)
+            }
+            if block.rowCategory == address.b.category, block.columnCategory == address.a.category {
+                return BoardHit(block: block, rowItem: address.b.item, columnItem: address.a.item)
+            }
+        }
+        return nil
+    }
+
     /// The names down the left, top to bottom, each beside its row (or its
     /// band of rows when `labelUnit` is `.category`).
     var sideLabels: [BoardLabel] {

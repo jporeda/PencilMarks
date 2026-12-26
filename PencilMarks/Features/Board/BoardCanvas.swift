@@ -3,13 +3,14 @@
 
 import SwiftUI
 
-/// Draws a board for a geometry and reports which square a tap lands on.
-/// One Canvas and one gesture serve every square, so a tap redraws one
-/// picture instead of laying out hundreds of views.
+/// Draws a board's squares for a geometry and reports where a tap lands,
+/// measured from the board's top-left corner. One Canvas and one gesture
+/// serve every square, so a tap redraws one picture instead of laying out
+/// hundreds of views.
 struct BoardCanvas: View {
     let session: GridPuzzleSession
     let geometry: BoardGeometry
-    let onTap: (BoardHit) -> Void
+    let onTap: (CGPoint) -> Void
 
     /// Extra canvas around the board so the thick rules on its outer
     /// edges, which straddle the edge, are drawn at full width.
@@ -27,8 +28,7 @@ struct BoardCanvas: View {
                height: geometry.contentSize.height + Self.bleed * 2)
         .contentShape(Rectangle())
         .gesture(SpatialTapGesture().onEnded { tap in
-            let point = CGPoint(x: tap.location.x - Self.bleed, y: tap.location.y - Self.bleed)
-            if let hit = geometry.hit(at: point) { onTap(hit) }
+            onTap(CGPoint(x: tap.location.x - Self.bleed, y: tap.location.y - Self.bleed))
         })
         .padding(-Self.bleed)
         .accessibilityHidden(true)

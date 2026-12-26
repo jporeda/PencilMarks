@@ -3,6 +3,13 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-26, Morgan: Board names are held in place over the scrolling squares; they scroll with the squares only when fewer than two squares would show beside them. Why: names must stay readable, but squares must stay reachable.
+- 2026-12-26, Morgan: A board that must scroll uses the name wrapping that keeps the most squares in view. Why: held names take room from the squares.
+- 2026-12-26, Morgan: A block is called a "section" in everything seen or heard; code keeps "block". Why: testers did not understand "block".
+- 2026-12-26, Morgan: An open section fits the width without scrolling even if its squares are under 44pt (37pt for 8 items with 20-character names). Why: a hidden column is worse than a smaller square. Open for the owner to overrule.
+- 2026-12-26, lead: iPhone is portrait only in version 1; iPad rotates. Why: in landscape the bars left room for only two rows of the grid.
+- 2026-12-26, lead: On narrow screens the clues panel is part of the puzzle screen (closed, lower 45%, or full), not a sheet. Why: a second sheet (Help, Restart) could not open over the clues sheet and left the app stuck, and the sheet covered undo and redo.
+- 2026-12-26, Rosie: Testers running in parallel attach to a simulator by name, one each. Why: attaching without a name gave two testers the same device.
 - 2026-12-26, lead: The clues panel sits beside the grid only when the screen is at least 1000pt wide; narrower screens (iPhone, iPad portrait, Split View) give the grid the full width and show the panel in a pull-up sheet. Why: beside a 360pt panel an iPad in portrait left too little room, so even a small grid scrolled sideways.
 - 2026-12-26, Morgan: Board names scale with Dynamic Type only up to accessibility1 (focus bar up to accessibility3). Why: beyond that, names left almost no room for squares; names still show in full.
 - 2026-12-26, Morgan: A square's state is its accessibility value, with the two item names as the label. Why: VoiceOver reads "Ada, Library, cross" and state changes are announced as value changes.

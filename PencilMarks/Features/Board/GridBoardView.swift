@@ -1,6 +1,7 @@
 // The logic grid itself: the staircase of squares a person marks. Shows
 // the whole grid where its squares can be a tappable size, and otherwise
-// a small overview that opens one block at a time at full size.
+// a small overview that opens one block (called a "section" on screen) at
+// a time at full size.
 
 import SwiftUI
 
@@ -12,14 +13,18 @@ struct GridBoardView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The block opened at full size on a narrow screen; nil shows the overview.
     @State private var openBlock: GridBlock?
+    /// The square undo or redo last changed, to be brought into view.
+    @State private var reveal: BoardRevealRequest?
 
     /// The largest text size the names around the squares grow to. Past
     /// it the names leave too little of the screen for the squares.
     private static let largestNameSize = DynamicTypeSize.accessibility1
     /// The largest text size of the bar and hint above the board.
     private static let largestBarSize = DynamicTypeSize.accessibility3
-    /// Space kept clear around the board.
-    private static let margin: CGFloat = 8
+    /// Space kept clear around the board on a wide and a narrow screen.
+    /// Narrow screens keep less, so the squares can be larger.
+    private static let marginRegular: CGFloat = 8
+    private static let marginCompact: CGFloat = 4
     /// The largest square drawn on any screen.
     private static let maxCell: CGFloat = 44
     /// The smallest square a person is asked to tap on a wide and a narrow screen.
@@ -29,87 +34,106 @@ struct GridBoardView: View {
     var body: some View {
         let isCompact = horizontalSizeClass == .compact
         let fonts = BoardFonts(dynamicTypeSize: min(dynamicTypeSize, Self.largestNameSize), isCompact: isCompact)
+        let margin = isCompact ? Self.marginCompact : Self.marginRegular
         GeometryReader { proxy in
-            let space = CGSize(width: max(0, proxy.size.width - Self.margin * 2),
-                               height: max(0, proxy.size.height - Self.margin * 2))
+            let space = Self.space(in: proxy.size, margin: margin)
             let whole = BoardLayoutSolver.solve(wholeGridRequest(space: space, fonts: fonts, isCompact: isCompact))
             if !isCompact || whole.fits(in: space) {
-                markableBoard(whole, fonts: fonts)
+                markableBoard(whole, fonts: fonts, margin: margin)
             } else if let block = openBlock, session.definition.blocks.contains(block) {
-                openBlockBoard(block, fonts: fonts)
+                openBlockBoard(block, fonts: fonts, margin: margin)
             } else {
-                overview(fonts: fonts)
+                overview(fonts: fonts, margin: margin)
             }
         }
         .background(Color(uiColor: .secondarySystemBackground))
+        .onChange(of: session.work) { old, new in
+            guard let address = BoardReveal.squareChangedByUndoOrRedo(from: old, to: new) else { return }
+            showSquare(at: address)
+        }
+    }
+
+    /// Brings a square that undo or redo changed into view: opens its
+    /// block when another block is open, and asks the board to scroll to it.
+    private func showSquare(at address: CellAddress) {
+        reveal = BoardRevealRequest(address: address, serial: (reveal?.serial ?? 0) + 1)
+        let categories: Set<Int> = [address.a.category, address.b.category]
+        guard let open = openBlock,
+              let block = session.definition.blocks.first(where: { Set([$0.rowCategory, $0.columnCategory]) == categories }),
+              block != open else { return }
+        openBlock = block
+    }
+
+    /// Opens a block the person chose (nil for the overview). Forgets the
+    /// last undone square, so the newly shown board starts unscrolled.
+    private func open(_ block: GridBlock?) {
+        reveal = nil
+        openBlock = block
+    }
+
+    /// The room a board has inside a space, once the margin around it is taken off.
+    private static func space(in size: CGSize, margin: CGFloat) -> CGSize {
+        CGSize(width: max(0, size.width - margin * 2), height: max(0, size.height - margin * 2))
     }
 
     // MARK: The three ways the board is shown
 
-    /// A board whose squares are marked by tapping them, scrolling when it
-    /// is larger than the space it has.
-    private func markableBoard(_ geometry: BoardGeometry, fonts: BoardFonts) -> some View {
-        BoardScroller(contentSize: geometry.contentSize, margin: Self.margin) {
-            ZStack(alignment: .topLeading) {
-                BoardCanvas(session: session, geometry: geometry) { session.cycleMark(at: $0.address) }
-                BoardLabelsLayer(definition: session.definition, geometry: geometry, fonts: fonts).equatable()
-                BoardAccessibilityLayer(session: session, geometry: geometry)
-            }
+    /// A board whose squares are marked by tapping them, scrolling under
+    /// its names when it is larger than the space it has.
+    private func markableBoard(_ geometry: BoardGeometry, fonts: BoardFonts, margin: CGFloat) -> some View {
+        BoardScroller(session: session, geometry: geometry, fonts: fonts, margin: margin, reveal: reveal,
+                      onTap: { session.cycleMark(at: $0.address) }) {
+            BoardAccessibilityLayer(session: session, geometry: geometry)
         }
     }
 
     /// One block at full size under a bar that names it.
-    private func openBlockBoard(_ block: GridBlock, fonts: BoardFonts) -> some View {
+    private func openBlockBoard(_ block: GridBlock, fonts: BoardFonts, margin: CGFloat) -> some View {
         let definition = session.definition
         let blocks = definition.blocks
         let index = blocks.firstIndex(of: block) ?? 0
         return VStack(spacing: 0) {
             BoardFocusBar(rowCategory: categoryName(block.rowCategory),
                           columnCategory: categoryName(block.columnCategory),
-                          position: "\(index + 1) of \(blocks.count)",
-                          onOverview: { openBlock = nil },
-                          onPrevious: { openBlock = blocks[(index + blocks.count - 1) % blocks.count] },
-                          onNext: { openBlock = blocks[(index + 1) % blocks.count] })
+                          position: BoardDescriptions.sectionPosition(index: index, count: blocks.count),
+                          onOverview: { open(nil) },
+                          onPrevious: { open(blocks[(index + blocks.count - 1) % blocks.count]) },
+                          onNext: { open(blocks[(index + 1) % blocks.count]) })
                 .dynamicTypeSize(...Self.largestBarSize)
             GeometryReader { proxy in
-                let space = CGSize(width: max(0, proxy.size.width - Self.margin * 2),
-                                   height: max(0, proxy.size.height - Self.margin * 2))
                 markableBoard(BoardLayoutSolver.solve(BoardLayoutRequest(
                     definition: definition, rowCategories: [block.rowCategory],
                     columnCategories: [block.columnCategory], labelUnit: .item,
-                    showsCategoryHeaders: false, available: space,
+                    showsCategoryHeaders: false, available: Self.space(in: proxy.size, margin: margin),
                     minCell: Self.minCellCompact, maxCell: Self.maxCell,
-                    labelText: fonts.labelMeasurer, headerText: fonts.headerMeasurer)), fonts: fonts)
+                    labelText: fonts.labelMeasurer, headerText: fonts.headerMeasurer)), fonts: fonts, margin: margin)
+                    // A newly opened block starts unscrolled.
+                    .id(block)
             }
         }
     }
 
     /// The whole staircase drawn small; tapping a block opens it.
-    private func overview(fonts: BoardFonts) -> some View {
+    private func overview(fonts: BoardFonts, margin: CGFloat) -> some View {
         let definition = session.definition
         return VStack(spacing: 0) {
-            Text("Tap a block to open it")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            Text("Tap a section to open it")
+                .font(.body)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
-                .padding(.horizontal, Self.margin)
+                .padding(.horizontal, 12)
                 .dynamicTypeSize(...Self.largestBarSize)
             GeometryReader { proxy in
-                let space = CGSize(width: max(0, proxy.size.width - Self.margin * 2),
-                                   height: max(0, proxy.size.height - Self.margin * 2))
                 let geometry = BoardLayoutSolver.solve(BoardLayoutRequest(
                     definition: definition, rowCategories: definition.rowCategories,
                     columnCategories: definition.columnCategories, labelUnit: .category,
-                    showsCategoryHeaders: false, available: space,
+                    showsCategoryHeaders: false, available: Self.space(in: proxy.size, margin: margin),
                     minCell: 6, maxCell: 22,
                     labelText: fonts.headerMeasurer, headerText: fonts.headerMeasurer))
-                BoardScroller(contentSize: geometry.contentSize, margin: Self.margin) {
-                    ZStack(alignment: .topLeading) {
-                        BoardCanvas(session: session, geometry: geometry) { openBlock = $0.block }
-                        BoardLabelsLayer(definition: definition, geometry: geometry, fonts: fonts).equatable()
-                        BoardOverviewAccessibilityLayer(definition: definition, geometry: geometry) { openBlock = $0 }
-                    }
+                BoardScroller(session: session, geometry: geometry, fonts: fonts, margin: margin, reveal: reveal,
+                              onTap: { open($0.block) }) {
+                    BoardOverviewAccessibilityLayer(definition: definition, geometry: geometry) { open($0) }
                 }
             }
         }
@@ -130,27 +154,5 @@ struct GridBoardView: View {
     private func categoryName(_ category: Int) -> String {
         let categories = session.definition.categories
         return categories.indices.contains(category) ? categories[category].name : ""
-    }
-}
-
-/// Holds a board in the middle of the space it has, and scrolls it both
-/// ways when it is larger than that space.
-private struct BoardScroller<Content: View>: View {
-    let contentSize: CGSize
-    let margin: CGFloat
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        GeometryReader { proxy in
-            ScrollView([.horizontal, .vertical]) {
-                content
-                    .frame(width: contentSize.width, height: contentSize.height)
-                    .padding(margin)
-                    .frame(minWidth: proxy.size.width, minHeight: proxy.size.height, alignment: .top)
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
-            // Keep the board from showing through bars and buttons placed around it.
-            .clipped()
-        }
     }
 }

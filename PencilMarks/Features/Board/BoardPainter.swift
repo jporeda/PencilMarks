@@ -1,18 +1,40 @@
-// Draws the board's squares, rules and marks into a SwiftUI Canvas.
+// Draws the board's squares, rules and marks, and the rules through its
+// names, into SwiftUI Canvases.
 
 import SwiftUI
 
+/// The part of a board's names that one layer shows. Each part is held
+/// in place separately while the squares scroll.
+enum BoardNamePart: Sendable {
+    /// The names (and their category band) down the left.
+    case side
+    /// The names (and their category band) across the top.
+    case top
+    /// The empty corner above the side names and left of the top names.
+    case corner
+}
+
 /// Draws a board: the paper, mistake flags, thin rules between squares,
-/// thick rules between blocks, and every mark.
+/// thick rules between blocks, every mark, and the rules through the names.
 enum BoardPainter {
-    static let thinRule: CGFloat = 0.5
+    static let thinRule: CGFloat = 1
     static let thickRule: CGFloat = 2
 
-    /// Draws the whole board for a geometry and what the grid shows.
+    /// The paper the squares are drawn on.
+    static let paperColor = UIColor.systemBackground
+    /// The thin rules between squares and between names: strong enough to
+    /// follow a row across the grid in light and in dark mode.
+    static let thinRuleColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.5) : UIColor(white: 0, alpha: 0.45)
+    }
+    /// The thick rules around blocks and between categories.
+    static let thickRuleColor = UIColor.label
+
+    /// Draws the squares of a board and what the grid shows in them.
     static func draw(_ geometry: BoardGeometry, evaluation: GridEvaluation, in context: inout GraphicsContext) {
-        let paper = GraphicsContext.Shading.color(Color(uiColor: .systemBackground))
-        let thin = GraphicsContext.Shading.color(Color.primary.opacity(0.3))
-        let thick = GraphicsContext.Shading.color(Color.primary)
+        let paper = GraphicsContext.Shading.color(Color(uiColor: paperColor))
+        let thin = GraphicsContext.Shading.color(Color(uiColor: thinRuleColor))
+        let thick = GraphicsContext.Shading.color(Color(uiColor: thickRuleColor))
 
         for block in geometry.blocks {
             guard let frame = geometry.frame(of: block) else { continue }
@@ -37,49 +59,60 @@ enum BoardPainter {
             }
             context.stroke(lines, with: thin, lineWidth: thinRule)
         }
-        drawNameRules(geometry, thin: thin, thick: thick, context: &context)
         for block in geometry.blocks {
             guard let frame = geometry.frame(of: block) else { continue }
             context.stroke(Path(frame), with: thick, lineWidth: thickRule)
         }
     }
 
-    /// Rules through the names: thin between item names, thick where one
-    /// category's names end and the next begin.
-    private static func drawNameRules(_ geometry: BoardGeometry, thin: GraphicsContext.Shading,
-                                      thick: GraphicsContext.Shading, context: inout GraphicsContext) {
+    /// Draws the rules through one part of the names: thin between item
+    /// names, thick where one category's names end and the next begin,
+    /// and thick along the edge where the names meet the squares.
+    static func drawNameRules(_ geometry: BoardGeometry, part: BoardNamePart, in context: inout GraphicsContext) {
         let origin = geometry.gridOrigin
         let size = geometry.contentSize
         var thinPath = Path()
         var thickPath = Path()
-        for label in geometry.sideLabels {
-            thinPath.move(to: CGPoint(x: label.frame.minX, y: label.frame.minY))
-            thinPath.addLine(to: CGPoint(x: origin.x, y: label.frame.minY))
+        func line(_ path: inout Path, from start: CGPoint, to end: CGPoint) {
+            path.move(to: start)
+            path.addLine(to: end)
         }
-        for label in geometry.topLabels {
-            thinPath.move(to: CGPoint(x: label.frame.minX, y: label.frame.minY))
-            thinPath.addLine(to: CGPoint(x: label.frame.minX, y: origin.y))
+        switch part {
+        case .side:
+            for label in geometry.sideLabels {
+                line(&thinPath, from: CGPoint(x: label.frame.minX, y: label.frame.minY),
+                     to: CGPoint(x: origin.x, y: label.frame.minY))
+            }
+            for index in 1...max(1, geometry.rowCategories.count) {
+                let y = origin.y + geometry.blockSide * CGFloat(index)
+                line(&thickPath, from: CGPoint(x: 0, y: y), to: CGPoint(x: origin.x, y: y))
+            }
+            if geometry.sideHeaderWidth > 0 {
+                line(&thinPath, from: CGPoint(x: geometry.sideHeaderWidth, y: origin.y),
+                     to: CGPoint(x: geometry.sideHeaderWidth, y: size.height))
+            }
+            line(&thickPath, from: CGPoint(x: origin.x, y: origin.y), to: CGPoint(x: origin.x, y: size.height))
+        case .top:
+            for label in geometry.topLabels {
+                line(&thinPath, from: CGPoint(x: label.frame.minX, y: label.frame.minY),
+                     to: CGPoint(x: label.frame.minX, y: origin.y))
+            }
+            for index in 1...max(1, geometry.columnCategories.count) {
+                let x = origin.x + geometry.blockSide * CGFloat(index)
+                line(&thickPath, from: CGPoint(x: x, y: 0), to: CGPoint(x: x, y: origin.y))
+            }
+            if geometry.topHeaderHeight > 0 {
+                line(&thinPath, from: CGPoint(x: origin.x, y: geometry.topHeaderHeight),
+                     to: CGPoint(x: size.width, y: geometry.topHeaderHeight))
+            }
+            line(&thickPath, from: CGPoint(x: origin.x, y: origin.y), to: CGPoint(x: size.width, y: origin.y))
+        case .corner:
+            line(&thickPath, from: CGPoint(x: 0, y: origin.y), to: CGPoint(x: origin.x, y: origin.y))
+            line(&thickPath, from: CGPoint(x: origin.x, y: 0), to: CGPoint(x: origin.x, y: origin.y))
         }
-        for index in 0...geometry.rowCategories.count {
-            let y = origin.y + geometry.blockSide * CGFloat(index)
-            thickPath.move(to: CGPoint(x: 0, y: y))
-            thickPath.addLine(to: CGPoint(x: origin.x, y: y))
-        }
-        for index in 0...geometry.columnCategories.count {
-            let x = origin.x + geometry.blockSide * CGFloat(index)
-            thickPath.move(to: CGPoint(x: x, y: 0))
-            thickPath.addLine(to: CGPoint(x: x, y: origin.y))
-        }
-        if geometry.sideHeaderWidth > 0 {
-            thinPath.move(to: CGPoint(x: geometry.sideHeaderWidth, y: origin.y))
-            thinPath.addLine(to: CGPoint(x: geometry.sideHeaderWidth, y: size.height))
-        }
-        if geometry.topHeaderHeight > 0 {
-            thinPath.move(to: CGPoint(x: origin.x, y: geometry.topHeaderHeight))
-            thinPath.addLine(to: CGPoint(x: size.width, y: geometry.topHeaderHeight))
-        }
-        context.stroke(thinPath, with: thin, lineWidth: thinRule)
-        context.stroke(thickPath, with: thick, lineWidth: thickRule)
+        context.stroke(thinPath, with: .color(Color(uiColor: thinRuleColor)), lineWidth: thinRule)
+        context.stroke(thickPath, with: .color(Color(uiColor: thickRuleColor)),
+                       style: StrokeStyle(lineWidth: thickRule, lineCap: .square))
     }
 
     /// Flags a square as a mistake: a red wash, and a solid corner so the
