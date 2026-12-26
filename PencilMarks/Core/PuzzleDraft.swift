@@ -87,6 +87,31 @@ struct PuzzleDraft: Hashable, Sendable {
     }
 }
 
+extension PuzzleDraft {
+    /// A saved puzzle's name and its category and item names, ready to be
+    /// edited. Holds no clues.
+    init(title: String, definition: GridDefinition) {
+        self.init(title: title, categories: definition.categories, clueTexts: [])
+    }
+}
+
+extension GridDefinition {
+    /// This puzzle with the names from an edited draft, trimmed. Nil when
+    /// the draft has problems or is a different size, so the squares and
+    /// the marks in them always stay where they are. Categories keep their ids.
+    func renamed(from draft: PuzzleDraft) -> GridDefinition? {
+        let names = draft.cleaned.categories
+        guard draft.problems.isEmpty, names.count == categories.count,
+              names.allSatisfy({ $0.items.count == itemCount }) else { return nil }
+        var result = self
+        for index in names.indices {
+            result.categories[index].name = names[index].name
+            result.categories[index].items = names[index].items
+        }
+        return result
+    }
+}
+
 extension String {
     /// The string without spaces and line breaks at its start and end.
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }

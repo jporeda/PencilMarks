@@ -13,6 +13,7 @@ struct GridPuzzleScreen: View {
     @State private var panelSize: PuzzlePanelSize = .hidden
     @State private var isWideEnough = false
     @State private var isHelpShown = false
+    @State private var isEditingNames = false
     @State private var isConfirmingRestart = false
     /// Whether the line on how to mark squares is shown. Decided once when
     /// the puzzle opens, so the grid does not move under the person's
@@ -104,6 +105,16 @@ struct GridPuzzleScreen: View {
                     }
             }
             .presentationDetents([.medium, .large])
+            .presentationSizing(.page)
+        }
+        .sheet(isPresented: $isEditingNames) {
+            EditNamesScreen(names: PuzzleDraft(title: session.title, definition: session.definition)) { names in
+                let saved = session.setNames(from: names)
+                if saved { isEditingNames = false }
+                return saved
+            } onCancel: {
+                isEditingNames = false
+            }
             .presentationSizing(.page)
         }
         .alert("Restart this puzzle?", isPresented: $isConfirmingRestart) {
@@ -219,6 +230,7 @@ struct GridPuzzleScreen: View {
             if isSideBySide { undoRedoButtons }
             Menu("More", systemImage: "ellipsis.circle") {
                 Button("Help Settings", systemImage: "lifepreserver") { isHelpShown = true }
+                Button("Edit Names", systemImage: "pencil") { isEditingNames = true }
                 Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
                        systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                     session.setFinished(!session.isFinished)

@@ -11,6 +11,7 @@ private let cell = TestGrid.cell
 /// Everything a session holds that must still be there after reopening.
 private struct Snapshot: Equatable {
     var title: String
+    var definition: GridDefinition
     var work: GridWork
     var help: HelpSettings
     var clues: [Clue]
@@ -20,6 +21,7 @@ private struct Snapshot: Equatable {
 
     @MainActor init(_ session: GridPuzzleSession) {
         title = session.title
+        definition = session.definition
         work = session.work
         help = session.help
         clues = session.clues
@@ -31,7 +33,7 @@ private struct Snapshot: Equatable {
 
 enum SessionChange: CaseIterable, Sendable {
     case cycle, set, undo, redo, restart, help, clueDone, clueHighlighted, clueNote, clueText
-    case addClue, deleteClue, moveClues, notes, finished, rename
+    case addClue, deleteClue, moveClues, notes, finished, rename, names
 
     @MainActor func apply(to session: GridPuzzleSession) {
         let id = session.clues[0].id
@@ -52,6 +54,10 @@ enum SessionChange: CaseIterable, Sendable {
         case .notes: session.setNotes("new notes")
         case .finished: session.setFinished(false)
         case .rename: session.rename(to: " Renamed ")
+        case .names:
+            var draft = PuzzleDraft(title: session.title, definition: session.definition)
+            draft.categories[1].items[2] = " Scullery "
+            session.setNames(from: draft)
         }
     }
 }
@@ -98,8 +104,8 @@ struct StorageSessionTests {
     /// to `Snapshot` and `SessionChange` (or listed as not stored).
     @Test func everySessionPropertyIsAccountedFor() throws {
         let labels = Set(Mirror(reflecting: try open()).children.compactMap(\.label))
-        let saved: Set = ["_title", "_work", "_help", "_clues", "_notes", "_isFinished"]
-        let notSaved: Set = ["record", "context", "definition", "_evaluation", "_saveError",
+        let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished"]
+        let notSaved: Set = ["record", "context", "_evaluation", "_saveError",
                              "_$observationRegistrar"]
         #expect(labels == saved.union(notSaved))
     }
@@ -108,8 +114,8 @@ struct StorageSessionTests {
     @Test func everyRecordFieldIsAccountedFor() throws {
         let entity = try #require(PuzzleStore.schema.entities.first { $0.name == "PuzzleRecord" })
         let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData",
-                                  "workData", "helpData"]
-        let setOnCreation: Set = ["id", "kindRaw", "createdAt", "definitionData", "summary"]
+                                  "workData", "helpData", "definitionData"]
+        let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary"]
         #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation))
     }
 

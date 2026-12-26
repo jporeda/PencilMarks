@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-26, lead: A saved puzzle's names (its own, its categories', its items') can be edited from the More menu; the grid's size cannot. Why: a typo should not mean retyping a puzzle, and a fixed size means no mark is ever lost. Items are known by position, so renaming keeps every mark.
 - 2026-12-26, Rosie: Nothing above the board may appear or disappear in a way that moves the squares (hint, Finished badge). Why: the second tap of "twice for a dot" landed on the next row.
 - 2026-12-26, Rosie: Large test puzzles are put into the simulator's test store by script, not typed. Why: tool typing dropped letters and ran fields together.
 - 2026-12-26, Rosie: Screenshot baselines live in `docs/baselines/` as `<device>-<page>.png`, 1000px long side, sample or made-up names only.

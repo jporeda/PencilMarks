@@ -14,7 +14,7 @@ final class GridPuzzleSession {
     private let record: PuzzleRecord
     private let context: ModelContext
 
-    let definition: GridDefinition
+    private(set) var definition: GridDefinition
     private(set) var title: String
     private(set) var work: GridWork
     private(set) var help: HelpSettings
@@ -33,10 +33,11 @@ final class GridPuzzleSession {
             throw PuzzleStoreError(message: "This puzzle was made by a newer version of Pencil Marks.")
         }
         let decoder = JSONDecoder()
+        let loadedDefinition: GridDefinition
         let loadedWork: GridWork
         let loadedHelp: HelpSettings
         do {
-            definition = try decoder.decode(GridDefinition.self, from: record.definitionData)
+            loadedDefinition = try decoder.decode(GridDefinition.self, from: record.definitionData)
             loadedWork = try decoder.decode(GridWork.self, from: record.workData)
             loadedHelp = try decoder.decode(HelpSettings.self, from: record.helpData)
             clues = try decoder.decode([Clue].self, from: record.cluesData)
@@ -45,12 +46,13 @@ final class GridPuzzleSession {
         }
         self.record = record
         self.context = context
+        definition = loadedDefinition
         work = loadedWork
         help = loadedHelp
         title = record.title
         notes = record.notes
         isFinished = record.isFinished
-        evaluation = GridInference.evaluate(definition: definition, marks: loadedWork.marks, help: loadedHelp)
+        evaluation = GridInference.evaluate(definition: loadedDefinition, marks: loadedWork.marks, help: loadedHelp)
     }
 
     // MARK: Grid
@@ -167,6 +169,19 @@ final class GridPuzzleSession {
         save()
     }
 
+    /// Replaces the puzzle's name and its category and item names with
+    /// those in an edited draft. The grid keeps its size, so every mark,
+    /// clue and note stays as it is. Returns false, changing nothing, when
+    /// the draft has problems or is a different size.
+    @discardableResult
+    func setNames(from draft: PuzzleDraft) -> Bool {
+        guard let renamed = definition.renamed(from: draft) else { return false }
+        definition = renamed
+        title = draft.cleaned.title
+        save()
+        return true
+    }
+
     // MARK: Saving
 
     private func updateClue(_ id: Clue.ID, _ change: (inout Clue) -> Void) {
@@ -187,6 +202,7 @@ final class GridPuzzleSession {
         }
         do {
             let encoder = JSONEncoder()
+            record.definitionData = try encoder.encode(definition)
             record.workData = try encoder.encode(work)
             record.helpData = try encoder.encode(help)
             record.cluesData = try encoder.encode(clues)
