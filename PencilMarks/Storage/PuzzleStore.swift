@@ -1,0 +1,57 @@
+// Creates, copies and deletes saved puzzles. The one place that inserts
+// into or deletes from the SwiftData store.
+
+import Foundation
+import SwiftData
+
+/// A failure to read or write a saved puzzle, worded for the person.
+struct PuzzleStoreError: LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
+}
+
+/// Creates, restarts and deletes saved puzzles in one SwiftData context.
+@MainActor
+struct PuzzleStore {
+    let context: ModelContext
+
+    /// The schema every container for the app uses.
+    static let schema = Schema([PuzzleRecord.self])
+
+    /// A container for the app's store, or an in-memory one for tests and previews.
+    static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
+        try ModelContainer(for: schema,
+                           configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory))
+    }
+
+    /// Saves a new logic grid puzzle from a draft. The draft must have no `problems`.
+    @discardableResult
+    func createGridPuzzle(from draft: PuzzleDraft) throws -> PuzzleRecord {
+        let clean = draft.cleaned
+        guard clean.problems.isEmpty else {
+            throw PuzzleStoreError(message: "The puzzle isn't complete yet.")
+        }
+        let definition = GridDefinition(categories: clean.categories)
+        let record = PuzzleRecord(title: clean.title, kind: .logicGrid)
+        record.definitionData = try JSONEncoder().encode(definition)
+        record.cluesData = try JSONEncoder().encode(clean.clueTexts.map { Clue(text: $0) })
+        record.workData = try JSONEncoder().encode(GridWork())
+        record.helpData = try JSONEncoder().encode(HelpSettings.none)
+        record.summary = "\(definition.categories.count) categories of \(definition.itemCount)"
+        context.insert(record)
+        try context.save()
+        return record
+    }
+
+    /// Adds the built-in sample puzzle to the library.
+    @discardableResult
+    func addSamplePuzzle() throws -> PuzzleRecord {
+        try createGridPuzzle(from: SamplePuzzle.draft)
+    }
+
+    /// Deletes a puzzle and all the work on it.
+    func delete(_ record: PuzzleRecord) throws {
+        context.delete(record)
+        try context.save()
+    }
+}

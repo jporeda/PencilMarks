@@ -1,0 +1,57 @@
+// A puzzle's clues, and how pasted or scanned text is split into clues.
+
+import Foundation
+
+/// One clue of a puzzle, with the person's working notes on it.
+struct Clue: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
+    var text: String
+    /// The person has finished with this clue.
+    var isDone: Bool
+    /// The person has highlighted this clue to come back to.
+    var isHighlighted: Bool
+    /// The person's note on this clue. Empty when there is none.
+    var note: String
+
+    init(id: UUID = UUID(), text: String, isDone: Bool = false,
+         isHighlighted: Bool = false, note: String = "") {
+        self.id = id
+        self.text = text
+        self.isDone = isDone
+        self.isHighlighted = isHighlighted
+        self.note = note
+    }
+}
+
+/// Splits a block of text into separate clues.
+enum ClueTextParser {
+    /// Splits text into clue texts. A line that starts with a number
+    /// ("1.", "2)", "(3)", "4:") starts a new clue and the number is
+    /// removed; other lines continue the clue before them. When no line is
+    /// numbered, every non-empty line is its own clue.
+    static func clues(from text: String) -> [String] {
+        let lines = text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let numbered = lines.map { strippingNumber(from: $0) }
+        guard numbered.contains(where: { $0 != nil }) else { return lines }
+        var result: [String] = []
+        for (line, stripped) in zip(lines, numbered) {
+            if let stripped {
+                result.append(stripped)
+            } else if result.isEmpty {
+                result.append(line)
+            } else {
+                result[result.count - 1] += " " + line
+            }
+        }
+        return result.filter { !$0.isEmpty }
+    }
+
+    /// The line without its leading clue number, or nil when the line does
+    /// not start with one.
+    private static func strippingNumber(from line: String) -> String? {
+        guard let match = line.firstMatch(of: /^\(?(\d{1,3})[.):]\)?\s*(.*)$/) else { return nil }
+        return String(match.2)
+    }
+}
