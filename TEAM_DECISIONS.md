@@ -3,6 +3,9 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-26, Rosie: Nothing above the board may appear or disappear in a way that moves the squares (hint, Finished badge). Why: the second tap of "twice for a dot" landed on the next row.
+- 2026-12-26, Rosie: Large test puzzles are put into the simulator's test store by script, not typed. Why: tool typing dropped letters and ran fields together.
+- 2026-12-26, Rosie: Screenshot baselines live in `docs/baselines/` as `<device>-<page>.png`, 1000px long side, sample or made-up names only.
 - 2026-12-26, Morgan: Board names are held in place over the scrolling squares; they scroll with the squares only when fewer than two squares would show beside them. Why: names must stay readable, but squares must stay reachable.
 - 2026-12-26, Morgan: A board that must scroll uses the name wrapping that keeps the most squares in view. Why: held names take room from the squares.
 - 2026-12-26, Morgan: A block is called a "section" in everything seen or heard; code keeps "block". Why: testers did not understand "block".

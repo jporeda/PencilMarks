@@ -30,9 +30,11 @@ struct RootView: View {
                                       path.append(record.id)
                                   },
                                   onCancel: { self.sheet = nil })
+                    .presentationSizing(.page)
             case .importer:
                 ImportPuzzleScreen(onFinish: { draft in self.sheet = .setup(draft) },
                                    onCancel: { self.sheet = nil })
+                    .presentationSizing(.page)
             }
         }
     }

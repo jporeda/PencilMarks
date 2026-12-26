@@ -18,6 +18,9 @@ struct GridPuzzleScreen: View {
     /// the puzzle opens, so the grid does not move under the person's
     /// finger when they make their first mark.
     @State private var showsMarkingHint = false
+    @State private var didChoosePanelDefault = false
+    /// True while the panel is full height only because the keyboard came up.
+    @State private var isPanelFullForKeyboard = false
 
     /// The narrowest screen that shows the panel beside the grid. Narrower
     /// screens (iPhone, iPad in portrait or Split View) give the grid the
@@ -40,6 +43,7 @@ struct GridPuzzleScreen: View {
                         statusRow
                         GridBoardView(session: session)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .overlay(alignment: .bottom) { finishedBadge }
                     }
                     if isSideBySide {
                         Divider()
@@ -65,20 +69,33 @@ struct GridPuzzleScreen: View {
             proxy.size.width >= Self.sideBySideMinimumWidth
         } action: { isWide in
             isWideEnough = isWide
+            // An iPad in portrait has room for the grid and the panel
+            // together, so the panel starts open there.
+            if !didChoosePanelDefault {
+                didChoosePanelDefault = true
+                if horizontalSizeClass == .regular && !isWide { panelSize = .half }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             // Typing in half a screen leaves no room above the keyboard.
-            if panelSize == .half { panelSize = .full }
+            if panelSize == .half {
+                panelSize = .full
+                isPanelFullForKeyboard = true
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            if isPanelFullForKeyboard && panelSize == .full { panelSize = .half }
+            isPanelFullForKeyboard = false
         }
         .onAppear { showsMarkingHint = !session.canUndo && !session.canRedo }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarRole(.editor)
+        .toolbarRole(horizontalSizeClass == .compact ? .editor : .automatic)
         .toolbar { toolbar }
         .sheet(isPresented: $isHelpShown) {
             NavigationStack {
                 HelpSettingsView(session: session)
-                    .navigationTitle("Help")
+                    .navigationTitle("Help Settings")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -87,6 +104,7 @@ struct GridPuzzleScreen: View {
                     }
             }
             .presentationDetents([.medium, .large])
+            .presentationSizing(.page)
         }
         .alert("Restart this puzzle?", isPresented: $isConfirmingRestart) {
             Button("Restart", role: .destructive) { session.restart() }
@@ -101,25 +119,37 @@ struct GridPuzzleScreen: View {
         }
     }
 
-    /// A line above the grid: that the puzzle is finished, or, for a puzzle
-    /// opened with no marks yet, how marking works.
+    /// A line above the grid, for a puzzle opened with no marks yet, on
+    /// how marking works. It stays for the whole visit: nothing above the
+    /// grid may appear or disappear while the person is marking, or the
+    /// squares would move under their finger.
     @ViewBuilder
     private var statusRow: some View {
-        if session.isFinished {
-            Label("Finished", systemImage: "checkmark.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity)
-                .background(Color.green.opacity(0.18))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Finished")
-        } else if showsMarkingHint {
+        if showsMarkingHint {
             Text("Tap a square once for a cross, twice for a dot, three times to clear it.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// A badge over the foot of the grid saying the puzzle is finished. An
+    /// overlay, so showing it does not move the squares.
+    @ViewBuilder
+    private var finishedBadge: some View {
+        if session.isFinished {
+            Label("Finished", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.green, lineWidth: 2) }
+                .padding(.bottom, 8)
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Finished")
         }
     }
 
