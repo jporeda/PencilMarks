@@ -11,7 +11,7 @@ help is opt-in and every kind of help starts off.
 | `PencilMarks/Core/` | Core | Pure Swift rules. No SwiftUI, no SwiftData. |
 | `PencilMarks/Storage/` | Model | SwiftData storage and every rule for editing it. |
 | `PencilMarks/Services/` | Services | System integrations (on-device text recognition). No UI imports. |
-| `PencilMarks/Features/`, `PencilMarks/Shared/` | Views | SwiftUI screens, one folder per feature, and shared view pieces. |
+| `PencilMarks/Features/` | Views | SwiftUI screens, one folder per feature. |
 | `PencilMarks/App/` | App | Entry point and `RootView`, which wires screens together. |
 
 Feature folders must not depend on each other in a loop. A screen that

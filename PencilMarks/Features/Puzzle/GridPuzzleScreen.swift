@@ -1,6 +1,6 @@
 // The screen for working on one logic grid puzzle: the grid, with the
 // clues, results and notes beside it on wide screens and in a pull-up
-// panel on narrow ones.
+// sheet on narrower ones.
 
 import SwiftUI
 
@@ -23,26 +23,35 @@ struct GridPuzzleScreen: View {
     @State private var isHelpShown = false
     @State private var isConfirmingRestart = false
 
+    /// The narrowest screen that shows the panel beside the grid. Narrower
+    /// screens (iPhone, iPad in portrait or Split View) give the grid the
+    /// full width and show the panel in a pull-up sheet.
+    private static let sideBySideMinimumWidth: CGFloat = 1000
+
     var body: some View {
-        Group {
-            if horizontalSizeClass == .regular {
-                HStack(spacing: 0) {
-                    GridBoardView(session: session)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { proxy in
+            let isSideBySide = horizontalSizeClass == .regular
+                && proxy.size.width >= Self.sideBySideMinimumWidth
+            HStack(spacing: 0) {
+                GridBoardView(session: session)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if isSideBySide {
                     Divider()
                     panel
                         .frame(width: 360)
                 }
-            } else {
-                GridBoardView(session: session)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .safeAreaInset(edge: .bottom) { panelButton }
-                    .sheet(isPresented: $isPanelShown) {
-                        panel
-                            .presentationDetents([.fraction(0.4), .large])
-                            .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.4)))
-                    }
             }
+            .safeAreaInset(edge: .bottom) {
+                if !isSideBySide { panelButton }
+            }
+            .onChange(of: isSideBySide) { _, sideBySide in
+                if sideBySide { isPanelShown = false }
+            }
+        }
+        .sheet(isPresented: $isPanelShown) {
+            panel
+                .presentationDetents([.fraction(0.4), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.4)))
         }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -96,6 +105,7 @@ struct GridPuzzleScreen: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal)
         .padding(.bottom, 8)
     }

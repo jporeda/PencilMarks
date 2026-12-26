@@ -1,0 +1,15 @@
+<!-- check:history -->
+# Team decisions
+
+Newest first. Each entry: date, who, decision, why.
+
+- 2026-12-26, lead: The clues panel sits beside the grid only when the screen is at least 1000pt wide; narrower screens (iPhone, iPad portrait, Split View) give the grid the full width and show the panel in a pull-up sheet. Why: beside a 360pt panel an iPad in portrait left too little room, so even a small grid scrolled sideways.
+- 2026-12-26, Morgan: Board names scale with Dynamic Type only up to accessibility1 (focus bar up to accessibility3). Why: beyond that, names left almost no room for squares; names still show in full.
+- 2026-12-26, Morgan: A square's state is its accessibility value, with the two item names as the label. Why: VoiceOver reads "Ada, Library, cross" and state changes are announced as value changes.
+- 2026-12-26, Morgan: Minimum squares are 30pt on regular width and 36pt on compact; small puzzles show the whole grid on iPhone when they fit at 36pt.
+- 2026-12-26, Morgan: No pinch zoom on the board, scrolling only. Why: simpler, and zoom fixes have multiplied in earlier projects.
+- 2026-12-26, Riley: Name fields in setup use a vertical-axis text field through `SetupNameField`, so long names wrap. Why: Return adds a line break in such a field instead of submitting, so reuse the component, which handles that.
+- 2026-12-26, owner: All help is off by default. The three kinds (fill in crosses, flag mistakes, carry matches across) are separate switches per puzzle.
+- 2026-12-26, owner: Photo import is in version 1. Text is read on the device; the person checks it before saving.
+- 2026-12-26, lead: Only the person's own marks are stored. Help marks are worked out from them each time, so turning help off removes exactly what help added and undo stays simple.
+- 2026-12-26, lead: The app never solves a puzzle and does not store answers, including for the sample puzzle.

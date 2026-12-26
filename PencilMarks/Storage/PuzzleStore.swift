@@ -39,7 +39,7 @@ struct PuzzleStore {
         record.helpData = try JSONEncoder().encode(HelpSettings.none)
         record.summary = "\(definition.categories.count) categories of \(definition.itemCount)"
         context.insert(record)
-        try context.save()
+        try saveOrRollBack()
         return record
     }
 
@@ -52,6 +52,17 @@ struct PuzzleStore {
     /// Deletes a puzzle and all the work on it.
     func delete(_ record: PuzzleRecord) throws {
         context.delete(record)
-        try context.save()
+        try saveOrRollBack()
+    }
+
+    /// Saves the context. When saving fails the pending change is undone,
+    /// so trying again cannot leave a second copy behind.
+    private func saveOrRollBack() throws {
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 }
