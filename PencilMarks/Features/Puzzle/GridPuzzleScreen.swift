@@ -7,6 +7,8 @@ import SwiftUI
 /// One open logic grid puzzle: the grid and its panel, with undo, redo and the puzzle menu.
 struct GridPuzzleScreen: View {
     let session: GridPuzzleSession
+    /// The saved puzzle, for putting it in and out of a series.
+    let puzzle: PuzzleRecord
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var tab: PuzzlePanelTab = .clues
@@ -14,6 +16,7 @@ struct GridPuzzleScreen: View {
     @State private var isWideEnough = false
     @State private var isHelpShown = false
     @State private var isEditingNames = false
+    @State private var isSeriesShown = false
     @State private var isConfirmingRestart = false
     /// Whether the line on how to mark squares is shown. Decided once when
     /// the puzzle opens, so the grid does not move under the person's
@@ -91,7 +94,9 @@ struct GridPuzzleScreen: View {
         .onAppear { showsMarkingHint = !session.canUndo && !session.canRedo }
         .navigationTitle(session.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarRole(horizontalSizeClass == .compact ? .editor : .automatic)
+        // The editor role puts the name beside Back at every width. Left to
+        // the system, an iPad's bar may centre it instead.
+        .toolbarRole(.editor)
         .toolbar { toolbar }
         .sheet(isPresented: $isHelpShown) {
             NavigationStack {
@@ -116,6 +121,10 @@ struct GridPuzzleScreen: View {
                 isEditingNames = false
             }
             .presentationSizing(.page)
+        }
+        .sheet(isPresented: $isSeriesShown) {
+            PuzzleSeriesSheet(puzzle: puzzle) { isSeriesShown = false }
+                .presentationSizing(.page)
         }
         .alert("Restart this puzzle?", isPresented: $isConfirmingRestart) {
             Button("Restart", role: .destructive) { session.restart() }
@@ -231,6 +240,8 @@ struct GridPuzzleScreen: View {
             Menu("More", systemImage: "ellipsis.circle") {
                 Button("Help Settings", systemImage: "lifepreserver") { isHelpShown = true }
                 Button("Edit Names", systemImage: "pencil") { isEditingNames = true }
+                Button(puzzle.seriesID == nil ? "Add to a Series" : "Change Series",
+                       systemImage: "square.stack") { isSeriesShown = true }
                 Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
                        systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                     session.setFinished(!session.isFinished)

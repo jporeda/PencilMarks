@@ -3,6 +3,38 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-26, Riley: In made clues, gaps in hours are written in words and other units in digits ("exactly 1 mile more"); 12:00 is "noon"; every exact gap says "exactly". Why: matches the item labels, and "three hours after" alone can be read as "at least".
+- 2026-12-26, Riley: A made puzzle that came out at another level is still saved, and the Make sheet says so ("This one came out Medium.") with an "Open Puzzle" button. Why: an alert or second sheet can be dropped while the sheet closes.
+- 2026-12-26, Riley: A made puzzle whose title is already in the library gets a number ("The Bake Sale 2"). Why: two library rows would look the same.
+- 2026-12-26, Riley: "Make Puzzle" sits at the bottom of the Make sheet, not in the title bar; level and theme are ticked rows, not pickers. Why: the title is never squeezed, names wrap, and Hard can be shown as unavailable.
+- 2026-12-26, lead: Cancelling while a puzzle is being made stops it being saved; the making itself runs to its end in the background. Why: it takes well under a second and the engine has no stopping point.
+- 2026-12-26, Morgan: A filled solver grid counts as an answer only if every clue is true of it. Why: contradictory clue lists could fill the grid and be reported as having one answer.
+- 2026-12-26, Morgan: A made puzzle's clues are shuffled before grading, so the stored grade equals re-grading its clues. Why: step counts depend on clue order.
+- 2026-12-26, Morgan: New themes go at the end of `ThemeBank.all`; tests that pin a seed's output must be re-recorded if themes, weights or draw order change.
+- 2026-12-26, Ollie: A made puzzle's level is the hardest kind of step it needs (easy: read each clue once and work the grid; medium: re-read a comparison clue; hard: compare two lines). Why: it is the same at every size and can be checked. Open for the owner to overrule.
+- 2026-12-26, Ollie: A made puzzle can always be solved without guessing, and has no clue that could be dropped while it stays solvable at its level; it may have clues pure logic would not need. Why: fully minimal puzzles often need guessing.
+- 2026-12-26, Ollie: Hard is not made with 3 items per category (medium is made instead); when attempts run out the closest puzzle is returned, flagged. Why: no hard puzzle turned up at that size.
+- 2026-12-26, Ollie: Theme order, item order, clue weights and draw order are part of what a seed means; changing any of them changes the puzzle a seed gives.
+- 2026-12-26, owner: The app may solve a puzzle when the person asks for it through a control, or while it is making a puzzle. It never solves one unasked while the person is working on it. Why: making a puzzle with exactly one answer needs a solver; the person's own solving stays theirs. Replaces "the app never solves a puzzle".
+- 2026-12-26, lead: A made puzzle's answer is thrown away once the puzzle is made and is not stored. Why: the solver can work it out again if the person asks.
+- 2026-12-26, owner: A puzzle series is a name plus lists of names (people, places, things). Puzzles in a series choose category and item names from its lists instead of typing them, and saving a puzzle adds its new names to the series. The library keeps its In Progress and Finished sections and shows the series on the row. Photo import does not match names to a series yet.
+- 2026-12-26, Morgan: A new puzzle starts in the series last saved into (`LastSeries`), including None. Why: testers typed whole puzzles before noticing the series was None.
+- 2026-12-26, Morgan: "Choose from Series" closes only by Cancel or Done. Why: a quick tap beside the sheet closed it with nothing chosen.
+- 2026-12-26, Morgan: The puzzle screen uses `.toolbarRole(.editor)` at every width. Why: the automatic role centred the puzzle's name on iPad, away from where the baseline has it beside Back.
+- 2026-12-26, Rosie: Capture puzzle-grid baselines from a puzzle with no marks and the clues panel closed. Why: the first-use hint and the panel change the board's position, which reads as a false difference.
+- 2026-12-26, Rosie: When four simulator panels are already open, boot and install with `simctl` and drive the simulator by name without attaching. Why: attach and launch are refused at the limit, and detaching would disturb other testers.
+- 2026-12-26, Morgan: Edit Names sends the series only the names that changed, by position. A changed name is renamed in the series (list or item) unless another puzzle in the series still uses the old name; then the new one is added. Unchanged names do nothing, and renaming a category to an existing list's name changes nothing in the series. Names are never removed this way. Why: a typo fix should not leave the typo behind, other puzzles' names must stay choosable, and lists renamed or trimmed in the series were being re-created. Open for the owner to overrule.
+- 2026-12-26, Morgan: A puzzle belongs to a series only through `PuzzleRecord.seriesID` and keeps its own copy of names; a category uses a list when their names match ignoring case and spaces. Why: editing or deleting a series can never change a puzzle or its marks, and no stored link per category is needed.
+- 2026-12-26, Morgan: A series holds up to 12 lists of 40 names; merging skips what would go past that, and the setup footer and series editor say so when a list is full. Why: keeps pickers usable; a puzzle keeps its own names regardless.
+- 2026-12-26, Morgan: Series names are unique ignoring case. A puzzle being saved into a series may not have two categories with the same name; puzzles in no series are unaffected. Why: identical names in a picker cannot be told apart, and a series would fold the two categories into one list.
+- 2026-12-26, Morgan: Stored-shape changes stay lightweight (optional fields, new record types), each with a test that opens a store written in the previous shape. Why: existing libraries must open without conversion.
+- 2026-12-26, Riley: A new series chosen in setup is created only when the puzzle is saved, and removed if that save fails. Why: cancelling or swiping the sheet away must not leave an empty series.
+- 2026-12-26, Riley: In "Choose from Series", typed names found in no list of the series stay ticked under "Not in the series yet" and go in the slots after the chosen ones; names from another list of the series are dropped when switching lists. Why: choosing must never lose typing, and one list's names must not be saved into another.
+- 2026-12-26, Morgan: Series screens are pushed from the library through a "Series" text button that shows only once a series exists. Why: no sheet-over-sheet, and no empty feature on first launch.
+- 2026-12-26, Morgan: Every series name prompt is a sheet (or inline field) with the problem shown inline, not an alert with a text field. Why: an alert asked for as another closes is dropped, and the typed text must survive a refusal.
+- 2026-12-26, Morgan: Removing a name from a list is immediate; removing a list or deleting a series asks first. Why: a name is one tap to re-add and saved puzzles never change.
+- 2026-12-26, Morgan: `GridPuzzleSession.setNames` updates the puzzle's series; views don't. Why: it keeps the rule in the model and is unit tested.
+- 2026-12-26, Morgan: The puzzle More menu opens one series sheet (current series, move, remove, new) rather than nested menu items. Why: menu text can't be made to wrap long series names.
 - 2026-12-26, lead: A saved puzzle's names (its own, its categories', its items') can be edited from the More menu; the grid's size cannot. Why: a typo should not mean retyping a puzzle, and a fixed size means no mark is ever lost. Items are known by position, so renaming keeps every mark.
 - 2026-12-26, Rosie: Nothing above the board may appear or disappear in a way that moves the squares (hint, Finished badge). Why: the second tap of "twice for a dot" landed on the next row.
 - 2026-12-26, Rosie: Large test puzzles are put into the simulator's test store by script, not typed. Why: tool typing dropped letters and ran fields together.
@@ -23,4 +55,4 @@ Newest first. Each entry: date, who, decision, why.
 - 2026-12-26, owner: All help is off by default. The three kinds (fill in crosses, flag mistakes, carry matches across) are separate switches per puzzle.
 - 2026-12-26, owner: Photo import is in version 1. Text is read on the device; the person checks it before saving.
 - 2026-12-26, lead: Only the person's own marks are stored. Help marks are worked out from them each time, so turning help off removes exactly what help added and undo stays simple.
-- 2026-12-26, lead: The app never solves a puzzle and does not store answers, including for the sample puzzle.
+- 2026-12-26, lead: The app does not store answers, including for the sample puzzle.

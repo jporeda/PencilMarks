@@ -3,14 +3,16 @@
 
 import SwiftUI
 
-/// The three ways to get a puzzle into the library.
+/// The four ways to get a puzzle into the library.
 struct LibraryAddActions {
     let typeIn: () -> Void
     let importPage: () -> Void
     let trySample: () -> Void
+    let makePuzzle: () -> Void
 }
 
-/// One puzzle in the list. The title always wraps and is never cut off.
+/// One puzzle in the list. The title and the series' name always wrap
+/// and are never cut off.
 struct LibraryRow: View {
     let entry: LibraryEntry
 
@@ -19,6 +21,11 @@ struct LibraryRow: View {
             Text(entry.title)
                 .font(.headline)
                 .foregroundStyle(.primary)
+            if let seriesName = entry.seriesName {
+                Text("Series: \(seriesName)")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.primary.opacity(0.75))
+            }
             Text(entry.summary)
                 .font(.subheadline)
                 .foregroundStyle(Color.primary.opacity(0.75))
@@ -33,7 +40,7 @@ struct LibraryRow: View {
     }
 }
 
-/// First launch: what the app is, and the three ways to start.
+/// First launch: what the app is, and the four ways to start.
 /// Scrolls, so nothing is lost at the largest text sizes.
 struct LibraryEmptyState: View {
     let actions: LibraryAddActions
@@ -55,6 +62,8 @@ struct LibraryEmptyState: View {
                     button("Scan or Import a Page", "doc.viewfinder", action: actions.importPage)
                         .buttonStyle(.bordered)
                     button("Try the Sample Puzzle", "sparkles", action: actions.trySample)
+                        .buttonStyle(.bordered)
+                    button("Make a Puzzle", "wand.and.stars", action: actions.makePuzzle)
                         .buttonStyle(.bordered)
                 }
                 .fixedSize(horizontal: false, vertical: true)

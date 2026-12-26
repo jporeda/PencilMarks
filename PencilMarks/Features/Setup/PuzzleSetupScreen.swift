@@ -1,25 +1,58 @@
 // The form for typing in a new logic grid puzzle, or checking an imported one.
 
+import SwiftData
 import SwiftUI
 
-/// Edits a `PuzzleDraft` and hands it back when the person saves.
+/// Edits a `PuzzleDraft` and hands it back when the person saves, with the
+/// series chosen for it when the caller takes one.
 struct PuzzleSetupScreen: View {
-    /// Saves the finished draft; throws with a message for the person when it can't.
-    private let onSave: (PuzzleDraft) throws -> Void
+    /// Saves the finished draft, in the series if there is one; throws
+    /// with a message for the person when it can't.
+    private let onSave: (PuzzleDraft, SeriesRecord?) throws -> Void
     private let onCancel: () -> Void
+    /// Whether the Series row is shown. The saved series are read from
+    /// the environment's model context only when it is.
+    private let offersSeries: Bool
+    /// Where the series of the last saved puzzle is remembered.
+    private let lastSeries: LastSeries
 
+    @Environment(\.modelContext) private var modelContext
     @State private var form: SetupForm
+    @State private var series = SetupSeries()
+    /// Set once the saved series are read, so the remembered series is
+    /// only chosen as the form opens, never over the person's own choice.
+    @State private var hasLoadedSeries = false
+    /// The category whose "Choose from Series" sheet is open.
+    @State private var pickerTarget: SeriesPickerTarget?
     @FocusState private var focus: SetupField?
     @State private var isAskingToDiscard = false
     @State private var saveFailure: String?
     /// Set once saved, so a second tap while the sheet closes can't save twice.
     @State private var hasSaved = false
 
+    /// A setup form with the Series row. `onSave` gets the chosen series,
+    /// to pass to `PuzzleStore.createGridPuzzle(from:in:)`; a new series
+    /// has been saved by then, and is deleted again if `onSave` throws.
+    /// The form opens on the series in `lastSeries`, and a save updates it.
+    init(draft: PuzzleDraft, lastSeries: LastSeries = LastSeries(),
+         onSave: @escaping (PuzzleDraft, SeriesRecord?) throws -> Void,
+         onCancel: @escaping () -> Void) {
+        _form = State(initialValue: SetupForm(draft: draft))
+        self.lastSeries = lastSeries
+        self.onSave = onSave
+        self.onCancel = onCancel
+        offersSeries = true
+    }
+
+    /// A setup form without the Series row, for a caller that saves the
+    /// puzzle in no series.
     init(draft: PuzzleDraft, onSave: @escaping (PuzzleDraft) throws -> Void,
          onCancel: @escaping () -> Void) {
         _form = State(initialValue: SetupForm(draft: draft))
-        self.onSave = onSave
+        self.onSave = { draft, _ in try onSave(draft) }
         self.onCancel = onCancel
+        lastSeries = LastSeries()
+        offersSeries = false
     }
 
     var body: some View {
@@ -33,7 +66,7 @@ struct PuzzleSetupScreen: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save", action: save)
-                            .disabled(!form.draft.problems.isEmpty || hasSaved)
+                            .disabled(!form.draft.problems.isEmpty || seriesProblem != nil || hasSaved)
                     }
                 }
                 .alert("Discard this puzzle?", isPresented: $isAskingToDiscard) {
@@ -43,21 +76,39 @@ struct PuzzleSetupScreen: View {
                     Text("What you've entered will be lost.")
                 }
         }
+        .sheet(item: $pickerTarget) { target in
+            picker(for: target.category)
+                .presentationSizing(.page)
+        }
+        .task { loadSeries() }
         .alert("The puzzle couldn't be saved", isPresented: isShowingSaveFailure) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(saveFailure ?? "")
         }
-        .interactiveDismissDisabled(form.hasContent)
+        .interactiveDismissDisabled(hasContent)
     }
 
     private var fields: some View {
+        ScrollViewReader { proxy in
+            form(advance: { advance(from: $0, scrolling: proxy) })
+        }
+    }
+
+    /// Return in a name field (see `ScrollViewProxy.advance`).
+    private func advance(from field: SetupField, scrolling proxy: ScrollViewProxy) {
+        proxy.advance($focus, to: field.next(categoryCount: form.categoryCount, itemCount: form.itemCount))
+    }
+
+    private func form(advance: @escaping (SetupField) -> Void) -> some View {
         Form {
+            if offersSeries {
+                SetupSeriesSection(series: $series, focus: $focus)
+            }
             Section {
                 SetupNameField(prompt: "Puzzle name", accessibilityName: "Puzzle name",
                                text: $form.title, field: .title, focus: $focus) {
-                    focus = SetupField.title.next(categoryCount: form.categoryCount,
-                                                  itemCount: form.itemCount)
+                    advance(.title)
                 }
             } footer: {
                 // Just under the Save button. Always present, so the form doesn't jump.
@@ -65,7 +116,8 @@ struct PuzzleSetupScreen: View {
             }
             SetupSizeSection(form: $form)
             ForEach(0..<form.categoryCount, id: \.self) { category in
-                SetupCategorySection(form: $form, category: category, focus: $focus)
+                SetupCategorySection(form: $form, category: category, focus: $focus,
+                                     onReturn: advance, onChooseFromSeries: chooseAction(for: category))
             }
             SetupCluesSection(form: $form, focus: $focus, status: status)
         }
@@ -74,17 +126,24 @@ struct PuzzleSetupScreen: View {
 
     /// The first thing still to fix, or that there is nothing left.
     private var status: String {
+        if let seriesProblem { return "Before you can save: \(seriesProblem)" }
         let draft = form.draft
         guard let problem = draft.problems.first else { return "Ready to save." }
         return "Before you can save: \(SetupWording.message(for: problem, in: draft))"
     }
 
+    /// What the chosen series stops the puzzle being saved for, in words, or nil.
+    private var seriesProblem: String? { series.problemMessage(for: form.draft) }
+
     private var isShowingSaveFailure: Binding<Bool> {
         Binding { saveFailure != nil } set: { if !$0 { saveFailure = nil } }
     }
 
+    /// Whether the person would lose something by throwing the form away.
+    private var hasContent: Bool { form.hasContent || series.hasContent }
+
     private func cancel() {
-        guard form.hasContent else {
+        guard hasContent else {
             onCancel()
             return
         }
@@ -94,12 +153,78 @@ struct PuzzleSetupScreen: View {
 
     private func save() {
         guard !hasSaved else { return }
+        let store = PuzzleStore(context: modelContext)
+        var created: SeriesRecord?
         do {
-            try onSave(form.draft)
+            var record: SeriesRecord?
+            switch series.choice {
+            case .none:
+                break
+            case .existing(let id):
+                record = try store.allSeries().first { $0.id == id }
+                if record == nil {
+                    throw PuzzleStoreError(message: "The series you chose isn't saved any more. "
+                        + "Choose another series, or None, and save again.")
+                }
+            case .new:
+                created = try store.createSeries(named: series.newName)
+                record = created
+            }
+            try onSave(form.draft, record)
             hasSaved = true
+            if offersSeries { lastSeries.remember(record?.id) }
         } catch {
+            // The puzzle was not saved, so its new series must not stay behind empty.
+            if let created { try? store.deleteSeries(created) }
             focus = nil
             saveFailure = error.localizedDescription
+        }
+    }
+}
+
+// MARK: Series
+
+/// Which category's picker is open.
+private struct SeriesPickerTarget: Identifiable {
+    let category: Int
+    var id: Int { category }
+}
+
+private extension PuzzleSetupScreen {
+    /// Reads the saved series for the Series row. A series whose lists
+    /// can't be read is left out, and if the store itself can't be read
+    /// the row offers only None and New Series. Neither is reported here:
+    /// the puzzle can still be typed and saved in no series, and a store
+    /// that is broken says so when the puzzle is saved.
+    func loadSeries() {
+        guard offersSeries else { return }
+        let records = (try? PuzzleStore(context: modelContext).allSeries()) ?? []
+        series.all = records.compactMap { try? $0.series() }
+        if !hasLoadedSeries {
+            hasLoadedSeries = true
+            series.start(with: lastSeries.id)
+        }
+    }
+
+    /// Opens the picker for a category, or nil when the chosen series has
+    /// no list the category could use.
+    func chooseAction(for category: Int) -> (() -> Void)? {
+        guard !series.usableLists(for: category, in: form.draft).isEmpty else { return nil }
+        return {
+            focus = nil
+            pickerTarget = SeriesPickerTarget(category: category)
+        }
+    }
+
+    func picker(for category: Int) -> some View {
+        SeriesPickerScreen(seriesName: series.selected?.name ?? "",
+                           lists: series.usableLists(for: category, in: form.draft),
+                           of: series.selected?.lists ?? [],
+                           category: category, in: form.draft) { picker in
+            picker.apply(to: &form, category: category)
+            pickerTarget = nil
+        } onCancel: {
+            pickerTarget = nil
         }
     }
 }

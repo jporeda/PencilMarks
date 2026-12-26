@@ -25,21 +25,26 @@ struct EditNamesScreen: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    SetupNameField(prompt: "Puzzle name", accessibilityName: "Puzzle name",
-                                   text: $form.title, field: .title, focus: $focus) {
-                        focus = .categoryName(0)
+            ScrollViewReader { proxy in
+                Form {
+                    Section {
+                        SetupNameField(prompt: "Puzzle name", accessibilityName: "Puzzle name",
+                                       text: $form.title, field: .title, focus: $focus) {
+                            proxy.advance($focus, to: .categoryName(0))
+                        }
+                    } footer: {
+                        // Always present, so the form doesn't jump.
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Your marks, clues and notes stay as they are.")
+                            Text(status)
+                        }
                     }
-                } footer: {
-                    // Always present, so the form doesn't jump.
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Your marks, clues and notes stay as they are.")
-                        Text(status)
+                    ForEach(0..<form.categoryCount, id: \.self) { category in
+                        SetupCategorySection(form: $form, category: category, focus: $focus) { field in
+                            proxy.advance($focus, to: field.next(categoryCount: form.categoryCount,
+                                                                 itemCount: form.itemCount))
+                        }
                     }
-                }
-                ForEach(0..<form.categoryCount, id: \.self) { category in
-                    SetupCategorySection(form: $form, category: category, focus: $focus)
                 }
             }
             .scrollDismissesKeyboard(.interactively)

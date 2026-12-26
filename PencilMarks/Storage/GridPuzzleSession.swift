@@ -172,13 +172,27 @@ final class GridPuzzleSession {
     /// Replaces the puzzle's name and its category and item names with
     /// those in an edited draft. The grid keeps its size, so every mark,
     /// clue and note stays as it is. Returns false, changing nothing, when
-    /// the draft has problems or is a different size.
+    /// the draft has problems or is a different size. When the puzzle is in
+    /// a series, the series takes the changes in (`PuzzleStore.namesChanged`);
+    /// if that fails the names still count as saved and `saveError` says so.
     @discardableResult
     func setNames(from draft: PuzzleDraft) -> Bool {
         guard let renamed = definition.renamed(from: draft) else { return false }
+        let old = definition.categories
         definition = renamed
         title = draft.cleaned.title
         save()
+        // The puzzle's own names are saved by now, so the edit stands. A
+        // series that could not take the change is reported like any other
+        // failed save, so the person can correct the name in the series.
+        if saveError == nil {
+            do {
+                try PuzzleStore(context: context).namesChanged(in: record, from: old)
+            } catch {
+                saveError = "The puzzle's names were saved, but its series couldn't be updated. "
+                    + "You can change the name in the series yourself. \(error.localizedDescription)"
+            }
+        }
         return true
     }
 

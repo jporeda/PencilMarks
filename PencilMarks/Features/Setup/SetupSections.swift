@@ -53,9 +53,18 @@ struct SetupCategorySection: View {
     @Binding var form: SetupForm
     let category: Int
     let focus: FocusState<SetupField?>.Binding
+    /// Return was pressed in this field; the screen moves on from it.
+    let onReturn: (SetupField) -> Void
+    /// Opens the picker for this category. Nil when there is no series
+    /// list it could take names from, which hides the button.
+    var onChooseFromSeries: (() -> Void)?
 
     var body: some View {
         Section("Category \(category + 1)") {
+            if let onChooseFromSeries {
+                Button("Choose from Series", systemImage: "list.bullet", action: onChooseFromSeries)
+                    .accessibilityLabel("Choose category \(category + 1) from series")
+            }
             field(.categoryName(category), prompt: "Category name",
                   accessibilityName: "Category \(category + 1) name",
                   text: Binding { form.categoryName(category) }
@@ -75,7 +84,7 @@ struct SetupCategorySection: View {
                        text: Binding<String>) -> some View {
         SetupNameField(prompt: prompt, accessibilityName: accessibilityName,
                        text: text, field: field, focus: focus) {
-            focus.wrappedValue = field.next(categoryCount: form.categoryCount, itemCount: form.itemCount)
+            onReturn(field)
         }
     }
 }
@@ -91,6 +100,7 @@ struct SetupCluesSection: View {
         Section {
             TextEditor(text: $form.clueText)
                 .focused(focus, equals: .clues)
+                .id(SetupField.clues)
                 .textInputAutocapitalization(.sentences)
                 .frame(minHeight: boxHeight)
                 .accessibilityLabel("Clues")

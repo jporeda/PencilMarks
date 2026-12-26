@@ -3,15 +3,18 @@
 import SwiftData
 import SwiftUI
 
-/// The list of saved puzzles. Opening, adding and importing are passed in
-/// so this screen does not name the screens they lead to.
+/// The list of saved puzzles. Opening, adding, importing and showing the
+/// series are passed in so this screen does not name the screens they lead to.
 struct LibraryScreen: View {
     let onOpen: (PuzzleRecord) -> Void
     let onNewPuzzle: () -> Void
     let onImportPuzzle: () -> Void
+    let onShowSeries: () -> Void
+    let onMakePuzzle: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PuzzleRecord.updatedAt, order: .reverse) private var puzzles: [PuzzleRecord]
+    @Query private var series: [SeriesRecord]
     /// The puzzle waiting for the person to confirm its deletion.
     @State private var pendingDeletion: LibraryEntry?
     @State private var errorMessage: String?
@@ -20,6 +23,13 @@ struct LibraryScreen: View {
         content
             .navigationTitle("Pencil Marks")
             .toolbar {
+                // Shown only once there is a series to look at.
+                if !series.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Series", action: onShowSeries)
+                            .accessibilityHint("Shows your puzzle series")
+                    }
+                }
                 if !puzzles.isEmpty {
                     ToolbarItem(placement: .primaryAction) { addMenu }
                 }
@@ -39,7 +49,8 @@ struct LibraryScreen: View {
         if puzzles.isEmpty {
             LibraryEmptyState(actions: actions)
         } else {
-            let sections = LibrarySections(puzzles.map(entry(for:)))
+            let names = LibrarySeriesNames(series.map { ($0.id, $0.title) })
+            let sections = LibrarySections(puzzles.map { entry(for: $0, seriesNames: names) })
             List {
                 section("In Progress", sections.inProgress)
                 section("Finished", sections.finished)
@@ -71,6 +82,7 @@ struct LibraryScreen: View {
             Button("Type In a Puzzle", systemImage: "keyboard", action: actions.typeIn)
             Button("Scan or Import a Page", systemImage: "doc.viewfinder", action: actions.importPage)
             Button("Try the Sample Puzzle", systemImage: "sparkles", action: actions.trySample)
+            Button("Make a Puzzle", systemImage: "wand.and.stars", action: actions.makePuzzle)
         }
     }
 
@@ -84,7 +96,8 @@ struct LibraryScreen: View {
     }
 
     private var actions: LibraryAddActions {
-        LibraryAddActions(typeIn: onNewPuzzle, importPage: onImportPuzzle, trySample: addSample)
+        LibraryAddActions(typeIn: onNewPuzzle, importPage: onImportPuzzle, trySample: addSample,
+                          makePuzzle: onMakePuzzle)
     }
 
     private var isAskingToDelete: Binding<Bool> {
@@ -95,9 +108,10 @@ struct LibraryScreen: View {
         Binding { errorMessage != nil } set: { if !$0 { errorMessage = nil } }
     }
 
-    private func entry(for record: PuzzleRecord) -> LibraryEntry {
+    private func entry(for record: PuzzleRecord, seriesNames: LibrarySeriesNames) -> LibraryEntry {
         LibraryEntry(id: record.id, title: record.title, summary: record.summary,
-                     updatedAt: record.updatedAt, isFinished: record.isFinished)
+                     updatedAt: record.updatedAt, isFinished: record.isFinished,
+                     seriesName: seriesNames.name(for: record.seriesID))
     }
 
     private func open(_ id: UUID) {

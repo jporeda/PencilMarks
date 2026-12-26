@@ -1,4 +1,5 @@
-// Tests how the library splits and orders puzzles, and its sample and delete actions.
+// Tests how the library splits and orders puzzles, names their series,
+// and its sample and delete actions.
 
 import Foundation
 import SwiftData
@@ -24,6 +25,19 @@ struct LibraryTests {
     @Test func equalTimesKeepOneOrder() {
         let a = entry("a", 1), b = entry("b", 1)
         #expect(LibrarySections([b, a]) == LibrarySections([a, b]))
+    }
+
+    @Test func aPuzzleShowsTheNameOfItsSeries() {
+        let manor = UUID(), gone = UUID()
+        let names = LibrarySeriesNames([(manor, "Manor Mysteries")])
+        #expect(names.name(for: manor) == "Manor Mysteries")
+        #expect(names.name(for: nil) == nil)
+        #expect(names.name(for: gone) == nil, "a series that was deleted shows no name")
+    }
+
+    @Test func twoSeriesWithOneIDDoNotCrashTheLibrary() {
+        let id = UUID()
+        #expect(LibrarySeriesNames([(id, "First"), (id, "Second")]).name(for: id) == "First")
     }
 
     @Test func emptyLibraryHasEmptySections() {

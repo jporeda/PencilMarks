@@ -1,4 +1,5 @@
-// Editing a saved puzzle's names changes the names and nothing else.
+// Editing a saved puzzle's names changes the names and nothing else,
+// except that new names are added to the puzzle's series.
 
 import Foundation
 import SwiftData
@@ -86,5 +87,106 @@ struct EditNamesTests {
             #expect(!session.setNames(from: draft))
         }
         #expect(session.definition == before)
+    }
+
+    @Test func aCorrectedNameIsCorrectedInThePuzzlesSeries() throws {
+        let store = PuzzleStore(context: container.mainContext)
+        let series = try store.createSeries(named: "Manor")
+        try store.add(record, to: series)
+        let before = try series.series().lists
+        let session = try open()
+        var names = PuzzleDraft(title: session.title, definition: session.definition)
+        names.categories[0].name = "Suspects"
+        names.categories[0].items[0] = "Zebedee"
+
+        #expect(session.setNames(from: names))
+        let after = try series.series().lists
+        #expect(after.map(\.name) == ["Suspects"] + before.dropFirst().map(\.name), "the list is renamed, not doubled")
+        #expect(after[0].items == ["Zebedee"] + before[0].items.dropFirst(), "the name is changed where it was")
+        #expect(Array(after.dropFirst()) == Array(before.dropFirst()))
+        #expect(!container.mainContext.hasChanges)
+    }
+
+    @Test func aNameAnotherPuzzleUsesIsKeptAndTheNewOneAdded() throws {
+        let store = PuzzleStore(context: container.mainContext)
+        let series = try store.createSeries(named: "Manor")
+        try store.add(record, to: series)
+        try store.add(try store.addSamplePuzzle(), to: series)
+        let before = try series.series().lists
+        let session = try open()
+        var names = PuzzleDraft(title: session.title, definition: session.definition)
+        names.categories[0].items[0] = "Zebedee"
+
+        #expect(session.setNames(from: names))
+        let after = try series.series().lists
+        #expect(after[0].items == before[0].items + ["Zebedee"])
+        #expect(Array(after.dropFirst()) == Array(before.dropFirst()))
+    }
+
+    /// The repro from testing: a list renamed in the series editor came
+    /// back as a second list when one name in another category was edited.
+    @Test func aListRenamedInTheSeriesIsNotMadeAgainByEditingNames() throws {
+        let store = PuzzleStore(context: container.mainContext)
+        let series = try store.createSeries(named: "Manor")
+        try store.add(record, to: series)
+        var edited = try series.series()
+        let renamedList = try #require(edited.lists.first)
+        try edited.renameList(renamedList.id, to: "Guests and Household")
+        try edited.removeItem(at: 0, in: renamedList.id)
+        try store.updateSeries(series, to: edited)
+        let before = try series.series().lists
+
+        let session = try open()
+        var names = PuzzleDraft(title: session.title, definition: session.definition)
+        names.categories[1].items[0] = "Scullery"
+        #expect(session.setNames(from: names))
+
+        let after = try series.series().lists
+        #expect(after.map(\.name) == before.map(\.name), "no list is made again")
+        #expect(after[0] == before[0], "the renamed list is untouched")
+        #expect(after[1].items == ["Scullery"] + before[1].items.dropFirst())
+        #expect(Array(after.dropFirst(2)) == Array(before.dropFirst(2)))
+    }
+
+    /// The series can't take the change (its lists are damaged). The
+    /// puzzle's own names are still saved, and the person is told.
+    @Test func aSeriesThatCannotBeUpdatedIsReportedAndTheNamesStillSaved() throws {
+        let store = PuzzleStore(context: container.mainContext)
+        let series = try store.createSeries(named: "Manor")
+        try store.add(record, to: series)
+        series.listsData = Data("not lists".utf8)
+        try container.mainContext.save()
+        let session = try open()
+        var names = PuzzleDraft(title: session.title, definition: session.definition)
+        names.categories[0].items[0] = "Zebedee"
+
+        #expect(session.setNames(from: names))
+        #expect(try open().definition.categories[0].items[0] == "Zebedee")
+        let message = try #require(session.saveError)
+        #expect(message.contains("names were saved") && message.contains("series"))
+        session.setNotes("later")
+        #expect(session.saveError == nil, "the next save that works clears it")
+    }
+
+    @Test func anEditThatWorksReportsNothing() throws {
+        let store = PuzzleStore(context: container.mainContext)
+        try store.add(record, to: try store.createSeries(named: "Manor"))
+        let session = try open()
+        var names = PuzzleDraft(title: session.title, definition: session.definition)
+        names.categories[0].items[0] = "Zebedee"
+        #expect(session.setNames(from: names))
+        #expect(session.saveError == nil)
+    }
+
+    @Test func newNamesOfAPuzzleInNoSeriesGoNowhere() throws {
+        let store = PuzzleStore(context: container.mainContext)
+        let series = try store.createSeries(named: "Manor")
+        let session = try open()
+        var names = PuzzleDraft(title: session.title, definition: session.definition)
+        names.categories[0].items[0] = "Zebedee"
+
+        #expect(session.setNames(from: names))
+        #expect(try series.series().lists.isEmpty)
+        #expect(record.seriesID == nil)
     }
 }

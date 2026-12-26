@@ -71,6 +71,17 @@ struct SetupForm: Equatable {
         draft.categories[category].items[item] = name
     }
 
+    /// Fills a category from a series list (see `PuzzleDraft.fill`). Names
+    /// hidden by a lower item count are forgotten for this category, so
+    /// raising the count gives blank slots, not names typed before the list
+    /// was chosen. Lowering and raising it again still brings back what was filled.
+    mutating func fill(category: Int, from list: SeriesList, choosing chosen: Set<String>) {
+        guard draft.categories.indices.contains(category) else { return }
+        remember()
+        draft.fill(category: category, from: list, choosing: chosen)
+        remembered[category] = draft.categories[category]
+    }
+
     mutating func resize(categoryCount newCategoryCount: Int, itemCount newItemCount: Int) {
         remember()
         let oldCategoryCount = categoryCount

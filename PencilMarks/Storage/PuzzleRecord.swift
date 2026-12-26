@@ -29,6 +29,9 @@ final class PuzzleRecord {
     var helpData: Data = Data()
     /// A short description for lists, such as "4 categories, 5 items each".
     var summary: String = ""
+    /// The `SeriesRecord` this puzzle belongs to, or nil for none. Set
+    /// only through `PuzzleStore`.
+    var seriesID: UUID?
 
     init(title: String, kind: PuzzleKind) {
         self.title = title

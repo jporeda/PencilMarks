@@ -1,4 +1,5 @@
-// Plain words for what still stops a puzzle from being saved.
+// Plain words for the setup form: what still stops a puzzle from being
+// saved, and the lines about series.
 
 import Foundation
 
@@ -26,6 +27,36 @@ enum SetupWording {
             return "\(categoryLabel(index, in: draft)) item \(item) needs a name."
         case .duplicateItem(let index):
             return "Two items in \(categoryLabel(index, in: draft)) have the same name."
+        }
+    }
+
+    /// The line under the Series row. A chosen series that has no room
+    /// left somewhere says so, since names past its limits are not added.
+    static func seriesFooter(for series: SetupSeries) -> String {
+        if series.choice == .none { return "A series keeps names for its puzzles to choose from." }
+        var line = "New names you type are added to the series when you save."
+        if series.selected?.hasFullList == true {
+            line += " A list that already has \(PuzzleSeries.maxItemsPerList) names takes no more."
+        }
+        if series.selected?.hasEveryList == true {
+            line += " The series has \(PuzzleSeries.maxLists) lists, so a new category does not become a list."
+        }
+        return line
+    }
+
+    /// The line under the names in "Choose from Series". `isFull` is true
+    /// when as many names are ticked as the category has items.
+    static func pickerFooter(isFull: Bool) -> String {
+        isFull ? "To choose a different name, untick one first."
+               : "Choose fewer and the rest stay blank for you to type."
+    }
+
+    /// How many names a series list has, such as "12 names".
+    static func nameCount(_ count: Int) -> String {
+        switch count {
+        case 0: "No names yet"
+        case 1: "1 name"
+        default: "\(count) names"
         }
     }
 

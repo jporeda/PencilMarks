@@ -5,15 +5,19 @@ import SwiftUI
 
 /// Each place the keyboard can be in the setup form.
 enum SetupField: Hashable {
+    /// The name of a new series, above the puzzle's name.
+    case seriesName
     case title
     case categoryName(Int)
     case item(category: Int, item: Int)
     case clues
 
-    /// Where Return goes from here: name, then each category and its items,
-    /// then the clues.
+    /// Where Return goes from here: a new series' name, the puzzle's name,
+    /// then each category and its items, then the clues.
     func next(categoryCount: Int, itemCount: Int) -> SetupField {
         switch self {
+        case .seriesName:
+            return .title
         case .title:
             return .categoryName(0)
         case .categoryName(let category):
@@ -23,6 +27,22 @@ enum SetupField: Hashable {
             return category + 1 < categoryCount ? .categoryName(category + 1) : .clues
         case .clues:
             return .clues
+        }
+    }
+}
+
+extension ScrollViewProxy {
+    /// Return in a name field: moves the keyboard to `next` and brings
+    /// that field to the middle of the form. With a keyboard that has real
+    /// keys nothing else scrolls the form, and a field too far below to be
+    /// built yet could not take the keyboard, so typing would go nowhere.
+    @MainActor
+    func advance(_ focus: FocusState<SetupField?>.Binding, to next: SetupField) {
+        scrollTo(next, anchor: .center)
+        focus.wrappedValue = next
+        // Again once the scroll has built the field, in case it wasn't there yet.
+        Task { @MainActor in
+            if focus.wrappedValue != next { focus.wrappedValue = next }
         }
     }
 }
@@ -57,6 +77,8 @@ struct SetupNameField: View {
     var body: some View {
         TextField(prompt, text: singleLineText, axis: .vertical)
             .focused(focus, equals: field)
+            // Named, so Return can scroll the form to the next field.
+            .id(field)
             .submitLabel(.next)
             .textInputAutocapitalization(.sentences)
             .autocorrectionDisabled()

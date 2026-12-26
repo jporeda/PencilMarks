@@ -1,4 +1,5 @@
-// How the library sorts saved puzzles into its two sections. Plain values,
+// How the library sorts saved puzzles into its two sections, and names
+// the series each is in. Plain values,
 // so it can be tested and rows never hold a puzzle that has been deleted.
 
 import Foundation
@@ -10,6 +11,23 @@ struct LibraryEntry: Identifiable, Hashable {
     var summary: String
     var updatedAt: Date
     var isFinished: Bool
+    /// The name of the series the puzzle is in, or nil when it is in none.
+    var seriesName: String?
+}
+
+/// The names of the saved series, for showing which one a puzzle is in.
+struct LibrarySeriesNames {
+    private let names: [UUID: String]
+
+    init(_ series: [(id: UUID, name: String)]) {
+        names = Dictionary(series.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The name of a puzzle's series. Nil for a puzzle in no series, and
+    /// for one whose series is not saved.
+    func name(for seriesID: UUID?) -> String? {
+        seriesID.flatMap { names[$0] }
+    }
 }
 
 /// The library's puzzles split into "In Progress" and "Finished",

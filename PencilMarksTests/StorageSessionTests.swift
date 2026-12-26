@@ -110,13 +110,15 @@ struct StorageSessionTests {
         #expect(labels == saved.union(notSaved))
     }
 
-    /// The same for stored fields: each is set on creation or by `save()`.
+    /// The same for stored fields: each is set on creation, by `save()`, or
+    /// by `PuzzleStore` when the puzzle joins or leaves a series.
     @Test func everyRecordFieldIsAccountedFor() throws {
         let entity = try #require(PuzzleStore.schema.entities.first { $0.name == "PuzzleRecord" })
         let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData",
                                   "workData", "helpData", "definitionData"]
         let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary"]
-        #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation))
+        let setByTheStore: Set = ["seriesID"]
+        #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation).union(setByTheStore))
     }
 
     @Test func turningHelpOffLeavesExactlyThePersonsMarks() throws {

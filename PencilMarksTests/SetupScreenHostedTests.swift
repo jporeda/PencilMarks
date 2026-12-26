@@ -49,6 +49,38 @@ struct SetupScreenHostedTests {
         #expect(textViews(in: window).contains { $0 !== title && $0.isFirstResponder })
     }
 
+    /// With a keyboard that has real keys nothing is on screen to push the
+    /// form up, so Return must itself bring the next field into view, and
+    /// what is typed next must land in it.
+    @Test func returnKeepsTheNextFieldInViewAndTypingGoesIntoIt() async throws {
+        var draft = PuzzleDraft.blank()
+        draft.title = "Trophy"
+        let window = try host(draft)
+        defer { window.isHidden = true }
+        try await wait { !textViews(in: window).isEmpty }
+        let title = try #require(textViews(in: window).first { $0.text == "Trophy" })
+        #expect(title.becomeFirstResponder())
+        try await Task.sleep(for: .milliseconds(300))
+
+        func focused() -> UITextView? { textViews(in: window).first(where: \.isFirstResponder) }
+        func isInView(_ field: UITextView) -> Bool {
+            let frame = field.convert(field.bounds, to: window)
+            return frame.minY >= 90 && frame.maxY <= window.bounds.height - 20
+        }
+        // Every category name and item after the puzzle's name.
+        let steps = draft.categories.count * (1 + draft.categories[0].items.count)
+        for step in 0..<steps {
+            let current = try #require(focused(), "a field has the keyboard before Return \(step + 1)")
+            current.insertText("\n")
+            try await wait { focused().map { $0 !== current && isInView($0) } ?? false }
+            let next = try #require(focused(), "Return \(step + 1) moved the keyboard to a field")
+            #expect(next !== current)
+            #expect(isInView(next), "the field after Return \(step + 1) is in view")
+            next.insertText("N\(step)")
+            #expect(next.text == "N\(step)", "typing after Return \(step + 1) lands in the field")
+        }
+    }
+
     @Test func longNameWrapsAtTheLargestTextSize() async throws {
         var draft = PuzzleDraft.blank()
         draft.title = Self.longName
