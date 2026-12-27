@@ -13,6 +13,8 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
     case duplicateListName
     case missingItemName
     case duplicateItemName
+    case missingPropertyName
+    case duplicatePropertyName
     /// The list or item being edited is not in the series.
     case notFound
 
@@ -24,6 +26,8 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
         case .duplicateListName: "The series already has a category with that name."
         case .missingItemName: "The name can't be empty."
         case .duplicateItemName: "The category already has that name."
+        case .missingPropertyName: "The property needs a name."
+        case .duplicatePropertyName: "The category already has a property with that name."
         case .notFound: "That is not in the series any more."
         }
     }
@@ -119,7 +123,10 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
         guard list(named: newName) == nil else { return }
         let usedElsewhere = otherPuzzles.joined().contains { $0.name.nameKey == was.name.nameKey }
         if usedElsewhere {
+            let old = lists[index]
             merge([now])
+            // The corrected name keeps what was filled in under the old one.
+            lists[lists.count - 1].copyProperties(from: old)
         } else {
             lists[index].name = newName
         }

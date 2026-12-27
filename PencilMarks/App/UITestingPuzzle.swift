@@ -28,6 +28,13 @@ struct UITestingPuzzle: Decodable {
     struct Category: Decodable {
         var name: String
         var items: [String]
+        var properties: [Property]?
+    }
+
+    /// One property of a category, with its values by item.
+    struct Property: Decodable {
+        var name: String
+        var values: [String: String]
     }
 
     /// Saves the puzzle the environment describes, if there is one.
@@ -45,12 +52,28 @@ struct UITestingPuzzle: Decodable {
                                 clueTexts: clues)
         let record = try store.createGridPuzzle(from: draft, in: series.map { try store.createSeries(named: $0) },
                                                 made: isMade == true ? clues.compactMap(clue) : [])
+        if let series = try store.series(for: record) { try addProperties(to: series, in: store) }
         let session = try GridPuzzleSession(record: record, context: context)
         session.slide(over: (crosses ?? []).compactMap(square))
         for match in (matches ?? []).compactMap(square) { session.tap(match, with: .match) }
         for number in done ?? [] { session.setClueState(.done, id: session.clues[number - 1].id) }
         for number in partlyDone ?? [] { session.setClueState(.partlyDone, id: session.clues[number - 1].id) }
         if let reading { session.read(session.clues[reading - 1].id) }
+    }
+
+    @MainActor
+    private func addProperties(to record: SeriesRecord, in store: PuzzleStore) throws {
+        var series = try record.series()
+        for category in categories {
+            guard let list = series.list(named: category.name) else { continue }
+            try series.editList(list.id) { list in
+                for wanted in category.properties ?? [] {
+                    let property = try list.addProperty(wanted.name)
+                    for (item, value) in wanted.values { try list.setValue(value, of: property.id, for: item) }
+                }
+            }
+        }
+        try store.updateSeries(record, to: series)
     }
 
     private func item(_ name: String) -> ItemRef? {

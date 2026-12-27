@@ -87,3 +87,19 @@ struct AddingEntry: Equatable {
 
     var countText: String { added.isEmpty ? "No names added yet" : "\(added.count) added" }
 }
+
+/// What came of adding a pasted list.
+struct PasteOutcome: Equatable {
+    /// The names added, in the list's order.
+    let added: [String]
+    /// Names the category had already, or that came twice.
+    let leftOutCount: Int
+    /// What went wrong when nothing could be saved.
+    let problem: String?
+
+    /// Such as "Added 5. Left out 1 already here."
+    var text: String {
+        let first = added.isEmpty ? "Nothing added." : "Added \(added.count)."
+        return leftOutCount > 0 ? "\(first) Left out \(leftOutCount) already here." : first
+    }
+}

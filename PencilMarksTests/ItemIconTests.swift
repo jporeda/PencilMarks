@@ -142,12 +142,12 @@ struct ItemIconTests {
         var entry = ItemEntry(ItemPopupRequest(1, in: list))
         #expect(entry.text == "Ada" && entry.icon == star)
         entry.text = "ben"
-        entry.submit { _, _ in "taken" }
+        entry.submit { _, _, _ in "taken" }
         #expect(entry.problem == "taken" && !entry.isFinished)
         var saves = 0
         entry.text = "Adah"
-        entry.submit { _, _ in saves += 1; return nil }
-        entry.submit { _, _ in saves += 1; return nil }
+        entry.submit { _, _, _ in saves += 1; return nil }
+        entry.submit { _, _, _ in saves += 1; return nil }
         #expect(entry.isFinished && saves == 1, "a second report of Return does nothing")
     }
 }

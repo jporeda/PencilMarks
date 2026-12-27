@@ -240,6 +240,75 @@ final class SeriesWalkthroughTests: XCTestCase {
         driver.checkRunning("adding items at the largest text size")
     }
 
+    /// Properties while adding people, later for one property, and in one item's box.
+    func testPropertiesAreFilledInWhileAddingAndLater() {
+        let driver = AppDriver.launch()
+        driver.startSeries("Manor")
+        driver.tap("Add Category")
+        driver.typeAtCursor("People", in: "Category name")
+        driver.tap("Properties")
+        driver.tap("Add Eye color")
+        driver.type("Hobby", into: "New property")
+        driver.app.typeText("\n")
+        driver.typeAtCursor("Age", in: "New property")
+        driver.goBack()
+        driver.tap("Add Item")
+        for name in ["Ada", "Ben"] {
+            driver.typeAtCursor(name, in: "Item name")
+            driver.app.typeText("\n")
+        }
+        driver.typeAtCursor("Cy", in: "Item name")
+        driver.tap("Fill In Properties")
+        driver.checkSays("1 of 3. Next: Ben")
+        driver.tap("Brown")
+        driver.type("Chess", into: "Hobby for Ada")
+        driver.tap("Next: Ben")
+        driver.checkSays("2 of 3. Next: Cy")
+        driver.tap("Chess")
+        driver.tap("Next: Cy")
+        driver.checkSays("3 of 3. This is the last.")
+        driver.tap("Done")
+        driver.typeAtCursor("Dot", in: "Item name")
+        driver.tap("Done")
+
+        driver.checkSays("2 of 3 filled in")
+        driver.tap("Properties")
+        driver.value(of: "Hobby", is: "2 of 4 filled in")
+        driver.tap("Hobby")
+        driver.type("Golf", into: "Hobby for Cy")
+        driver.goBack()
+        driver.value(of: "Hobby", is: "3 of 4 filled in")
+        driver.tap("Hobby")
+        driver.tap("Delete Property")
+        driver.checkSays("Deleted Hobby")
+        driver.tap("Undo")
+        driver.value(of: "Hobby", is: "3 of 4 filled in")
+        driver.goBack()
+
+        driver.tap("Cy")
+        driver.tap("Hazel")
+        driver.tap("Clear Eye color for Cy")
+        driver.type("Ha", into: "Eye color for Cy")
+        let (hazel, save) = (driver.app.buttons["Hazel"], driver.app.buttons["Save"])
+        let end = Date().addingTimeInterval(4)
+        while hazel.frame.maxY > save.frame.minY, Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        XCTAssertLessThanOrEqual(hazel.frame.maxY, save.frame.minY, "a value's buttons are in view while typing")
+        driver.tap("Cancel")
+        driver.value(of: "Cy", is: "1 of 3 filled in")
+        driver.tap("Cy")
+        driver.tap("Hazel")
+        driver.tap("Save")
+        driver.value(of: "Cy", is: "2 of 3 filled in")
+    }
+
+    func testTheHomeScreenSaysWhenTheAppWasBuilt() {
+        let driver = AppDriver.launch(environment: ["UITESTING_BUILD_TIME": "1798397199"])
+        let built = driver.button(startingWith: "Random")
+        let words = driver.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Built Dec 27, 2026'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 4))
+        if built.exists { XCTAssertLessThanOrEqual(words.frame.maxY, built.frame.minY) }
+    }
+
     func testEverythingIsThereAfterTheAppIsLeftHalfway() {
         let driver = AppDriver.launch()
         driver.startSeries("Manor")

@@ -1,5 +1,4 @@
-// The sheet for typing one name, a series' or a list's, and the pieces it
-// shares with other forms.
+// The sheet for typing one name, a series' or a list's.
 
 import SwiftUI
 
@@ -54,65 +53,5 @@ struct SeriesNameSheet: View {
         if let problem = entry.problem {
             AccessibilityNotification.Announcement(problem).post()
         }
-    }
-}
-
-/// A name field that wraps instead of cutting a long name off, and calls
-/// `onReturn` for the Return key instead of adding a line.
-struct SeriesNameField: View {
-    let name: String
-    @Binding var text: String
-    /// What the keyboard's Return key says.
-    var submitLabel: SubmitLabel = .done
-    let onReturn: () -> Void
-
-    var body: some View {
-        TextField(name, text: singleLineText, axis: .vertical)
-            .submitLabel(submitLabel)
-            .textInputAutocapitalization(.sentences)
-            .autocorrectionDisabled()
-            .onSubmit(onReturn)
-            .accessibilityLabel(name)
-    }
-
-    /// A wrapping field may type a line break for Return instead of submitting.
-    private var singleLineText: Binding<String> {
-        Binding {
-            text
-        } set: { new in
-            let result = SeriesNameText.singleLine(new, was: text)
-            text = result.text
-            if result.pressedReturn { onReturn() }
-        }
-    }
-}
-
-/// What is wrong with a name, in the form's own row so it wraps.
-struct SeriesProblemLabel: View {
-    let problem: String
-
-    var body: some View {
-        Label {
-            Text(problem)
-        } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A button that removes or deletes something, red all over: in a form a
-/// destructive button's words are red but its symbol takes the tint.
-struct SeriesDestructiveButton: View {
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(role: .destructive, action: action) {
-            Label(title, systemImage: systemImage).foregroundStyle(.red)
-        }
-        .tint(.red)
     }
 }

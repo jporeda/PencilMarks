@@ -100,6 +100,8 @@ struct PuzzlePageFrame<Menu: View, Content: View>: View {
     var isTyping = false
     /// Adds a wide Return button at the bottom, in reach of a thumb.
     var hasReturn = false
+    /// The words of the top button, for a page over another page.
+    var backTitle = "Back to Grid"
     let onClose: () -> Void
     /// What stands at the end of the name's row.
     @ViewBuilder let menu: Menu
@@ -129,7 +131,7 @@ struct PuzzlePageFrame<Menu: View, Content: View>: View {
             } else {
                 HStack(spacing: 12) {
                     name
-                    Button("Back to Grid", action: onClose)
+                    Button(backTitle, action: onClose)
                         .buttonStyle(PageButtonStyle(kind: .white, isWide: false))
                         .fixedSize()
                     menu
@@ -150,7 +152,7 @@ struct PuzzlePageFrame<Menu: View, Content: View>: View {
     }
 
     private var bottomButton: some View {
-        Button(hasReturn ? "Return" : "Back to Grid", action: onClose)
+        Button(hasReturn ? "Return" : backTitle, action: onClose)
             .buttonStyle(PageButtonStyle(kind: .solid))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -159,8 +161,9 @@ struct PuzzlePageFrame<Menu: View, Content: View>: View {
 }
 
 extension PuzzlePageFrame where Menu == EmptyView {
-    init(title: String, isTyping: Bool = false, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
-        self.init(title: title, isTyping: isTyping, onClose: onClose, menu: { EmptyView() }, content: content)
+    init(title: String, isTyping: Bool = false, hasReturn: Bool = false, backTitle: String = "Back to Grid",
+         onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(title: title, isTyping: isTyping, hasReturn: hasReturn, backTitle: backTitle, onClose: onClose, menu: { EmptyView() }, content: content)
     }
 }
 

@@ -3,17 +3,17 @@
 
 import SwiftUI
 
-/// Every clue in number order, or only those about one name.
+/// Every clue in number order.
 struct ClueList: View {
     let session: GridPuzzleSession
-    /// The name whose clues are shown; nil shows them all.
-    @Binding var name: ItemRef?
     /// True while the field for typing clues is open.
     @Binding var isTypingClues: Bool
     var focus: FocusState<ClueListField?>.Binding
     let onPaste: () -> Void
     /// Called after a clue was chosen, to go back to the grid.
     let onRead: () -> Void
+    /// Opens the page about a name found with "Find a Name".
+    let onName: (ItemRef) -> Void
 
     @State private var hidesDone = false
     @State private var newClue = ""
@@ -25,15 +25,13 @@ struct ClueList: View {
     private static let aboveKeyboard = UnitPoint(x: 0.5, y: 0.2)
 
     private var entries: [NumberedClue] {
-        NumberedClue.list(session.clues,
-                          onlyIDs: name.map { Set(session.clues(about: $0).map(\.id)) },
-                          hidingDone: hidesDone)
+        NumberedClue.list(session.clues, onlyIDs: nil, hidingDone: hidesDone)
     }
 
     /// Clues are dragged only when all of them show; between hidden ones
     /// there is no telling where a clue would land.
     private var dragAction: ((IndexSet, Int) -> Void)? {
-        guard name == nil, !hidesDone else { return nil }
+        guard !hidesDone else { return nil }
         return { session.moveClues(fromOffsets: $0, toOffset: $1) }
     }
 
@@ -48,7 +46,7 @@ struct ClueList: View {
         .onChange(of: focus.wrappedValue) { old, new in focusMoved(from: old, to: new) }
         .onDisappear(perform: commitNewClue)
         .sheet(isPresented: $isChoosingName) {
-            FindNameSheet(definition: session.definition) { name = $0 }
+            FindNameSheet(definition: session.definition) { onName($0) }
         }
     }
 
@@ -68,7 +66,7 @@ struct ClueList: View {
             .scrollDismissesKeyboard(.interactively)
             .onAppear {
                 // To the top, so that a clue taller than the page shows from its first line.
-                if name == nil, let id = session.place.clueID, id != session.clues.first?.id {
+                if let id = session.place.clueID, id != session.clues.first?.id {
                     proxy.scrollTo(id, anchor: .top)
                 }
             }
@@ -87,10 +85,7 @@ struct ClueList: View {
 
     @ViewBuilder
     private var topButtons: some View {
-        if name != nil {
-            Button("Show All \(session.clues.count)") { name = nil }
-                .buttonStyle(PageButtonStyle(kind: .white))
-        } else if !session.clues.isEmpty {
+        if !session.clues.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { findAndHide(isWide: false) }
                 VStack(spacing: 8) { findAndHide(isWide: true) }

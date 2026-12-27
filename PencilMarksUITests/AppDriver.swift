@@ -183,6 +183,24 @@ struct AppDriver {
         checkRunning("going back")
     }
 
+    // MARK: Properties
+
+    /// Checks what is filled in for a property on a name's page.
+    func value(of property: String, is value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let found = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", property, value)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 4), "\(property) is not \(value). \(onScreen)", file: file, line: line)
+    }
+
+    /// At the largest text a fill box shows Done only once the keyboard has gone.
+    func closeKeyboardIfLarge(_ isLarge: Bool) {
+        guard isLarge else { return }
+        // Return goes on to the next property, and closes the keyboard after the last.
+        for _ in 0..<4 where app.keyboards.firstMatch.exists {
+            app.typeText("\n")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        }
+    }
+
     // MARK: Menus
 
     /// Opens a menu and chooses an item. Opens it again if the first tap

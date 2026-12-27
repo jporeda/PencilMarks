@@ -118,15 +118,6 @@ struct PuzzleRow: View {
     }
 }
 
-/// The arrow at the end of a row that opens something.
-struct RowChevron: View {
-    var body: some View {
-        Image(systemName: "chevron.forward")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.tertiary)
-            .accessibilityHidden(true)
-    }
-}
 
 /// Asks before deleting a puzzle, for a screen that shows `PuzzleListSections`.
 struct PuzzleDeletionDialogs: ViewModifier {

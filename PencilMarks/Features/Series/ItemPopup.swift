@@ -3,33 +3,45 @@
 
 import SwiftUI
 
-/// Changes or deletes one item. It opens with the cursor in the name, or on
-/// the icons. Save and Return save and close.
+/// Changes or deletes one item. It opens with the cursor in the name, on
+/// the icons, or, when the category has properties, on what is filled in.
+/// Save, and Return in the name, save everything and close.
 struct ItemPopup: View {
     let request: ItemPopupRequest
     /// Saves the item. Returns what is wrong with it, or nil when it was saved.
-    let onSave: (String, ItemIcon) -> String?
+    let onSave: (String, ItemIcon, [ItemProperty.ID: String]) -> String?
     let onDelete: () -> Void
     let onClose: () -> Void
 
     @State private var entry: ItemEntry
     @State private var isChoosingIcon: Bool
     @State private var isSearching = false
+    @State private var choices: [ItemProperty.ID: ValueChoices]
     @FocusState private var isTyping: Bool
+    @FocusState private var value: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(request: ItemPopupRequest, onSave: @escaping (String, ItemIcon) -> String?,
+    init(request: ItemPopupRequest, onSave: @escaping (String, ItemIcon, [ItemProperty.ID: String]) -> String?,
          onDelete: @escaping () -> Void, onClose: @escaping () -> Void) {
         self.request = request
         self.onSave = onSave
         self.onDelete = onDelete
         self.onClose = onClose
         _entry = State(initialValue: ItemEntry(request))
+        _choices = State(initialValue: ValueChoices.all(in: request.list))
         _isChoosingIcon = State(initialValue: request.startsOnIcon)
     }
 
     var body: some View {
-        SeriesBox(isTyping: !isChoosingIcon || isSearching) {
+        ScrollViewReader { scroller in
+            box.onChange(of: value) { _, id in if let id { scroller.showRow(id) } }
+        }
+        .onAppear { isTyping = !request.startsOnIcon && properties.isEmpty }
+        .onChange(of: isTyping) { _, typing in if typing { isChoosingIcon = false } }
+    }
+
+    private var box: some View {
+        SeriesBox(isTyping: isTyping || value != nil || isSearching || (properties.isEmpty && !isChoosingIcon)) {
             if typeSize.isAccessibilitySize {
                 // Everything scrolls: above the keyboard there is room for little else.
                 ScrollView { VStack(alignment: .leading, spacing: 12) { heading; details } }
@@ -43,8 +55,6 @@ struct ItemPopup: View {
             SeriesBoxButton(title: "Cancel", action: onClose)
             SeriesBoxButton(title: "Save", isMain: true, action: save).disabled(entry.text.trimmed.isEmpty)
         }
-        .onAppear { isTyping = !request.startsOnIcon }
-        .onChange(of: isTyping) { _, typing in if typing { isChoosingIcon = false } }
     }
 
     @ViewBuilder private var heading: some View {
@@ -69,9 +79,25 @@ struct ItemPopup: View {
             ItemIconChooser(icon: entry.icon, name: entry.text, category: request.categoryName,
                             isSearching: $isSearching, onChoose: { entry.icon = $0 }) { deleteButton }
         } else {
-            deleteButton
+            VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 20 : 14) {
+                if !properties.isEmpty {
+                    Text("Properties").font(.headline).accessibilityAddTraits(.isHeader)
+                    ForEach(properties) { property in
+                        ValueRow(label: property.name, item: request.name, property: property,
+                                 value: entry.values[property.id] ?? request.list.value(of: property.id, for: request.name),
+                                 choices: ValueChoices.binding($choices, property, in: request.list),
+                                 focusID: property.key, focus: $value,
+                                 onChange: { entry.values[property.id] = $0 },
+                                 onReturn: { value = property.next(in: properties)?.key })
+                            .id(property.key)
+                    }
+                }
+                deleteButton
+            }
         }
     }
+
+    private var properties: [ItemProperty] { request.list.properties }
 
     private var deleteButton: some View {
         SeriesDestructiveButton(title: "Delete Item", systemImage: "trash") {
@@ -92,7 +118,8 @@ struct ItemPopup: View {
     /// Icons take the keyboard's place, and the other way round.
     private func toggleIcons() {
         isChoosingIcon.toggle()
-        isTyping = !isChoosingIcon
+        value = nil
+        isTyping = !isChoosingIcon && properties.isEmpty
     }
 
     private func save() {
@@ -110,16 +137,35 @@ struct ItemPopup: View {
 struct ItemRow: View {
     let name: String
     let icon: ItemIcon
+    /// How many properties are filled in, in a category that has any.
+    var detail: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
     let onOpen: () -> Void
     let onIcon: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Above the name at the largest text sizes, which leaves its words whole.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Button(action: onIcon) { ItemIconImage(icon: icon, name: name) }
                 .accessibilityLabel("Icon for \(name): \(icon.spokenName(for: name))")
                 .accessibilityHint("Changes the icon and its color")
-            Button(action: onOpen) { SeriesEditableName(name: name, font: .body) }
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 2) {
+                    SeriesEditableName(name: name, font: .body)
+                    if let detail {
+                        Text(detail)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.primary.opacity(0.7))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
                 .accessibilityLabel(name)
+                .accessibilityValue(detail ?? "")
                 .accessibilityHint("Changes the item")
         }
         // Plain buttons, so each takes its own taps in a list row.
@@ -135,7 +181,7 @@ struct ItemRows: View {
 
     var body: some View {
         ForEach(Array(list.items.enumerated()), id: \.element) { index, item in
-            ItemRow(name: item, icon: list.icon(for: item)) {
+            ItemRow(name: item, icon: list.icon(for: item), detail: list.filledText(for: item)) {
                 onOpen(ItemPopupRequest(index, in: list))
             } onIcon: {
                 onOpen(ItemPopupRequest(index, in: list, startsOnIcon: true))

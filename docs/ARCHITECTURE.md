@@ -75,7 +75,8 @@ surrounding spaces, and the spelling already in the series wins. No
 series sees another's names: when the setup form's series is changed,
 `SetupForm.leave` clears the names it took from the first one.
 
-Screens: the home screen (`LibraryScreen`) shows Random at the top, then
+Screens: the home screen (`LibraryScreen`) shows when the app was built
+(`BuildTime`, written by the "Write Build Time" build phase), Random, then
 the series (`SeriesHomeSection`, with a + that makes one and
 `SeriesHomeDialogs` for its sheet and delete alert), then the saved
 puzzles that are in no series. The person's own puzzles are typed in or
@@ -112,6 +113,22 @@ what went wrong; `SeriesNameEdit` is each edit that asks for one name and
 of a puzzle stays open after each change and shows the result at the top.
 Deleting a series from its own page goes back to the home screen
 (`RootRoute.path(_:afterDeletingSeries:)`).
+
+**Properties.** A category can have properties (`ItemProperty`, such as
+"Eye color"), and each of its items a value for each: plain text in the
+`SeriesList`, or nothing, which screens call "Not filled in". The app
+offers names (`PropertySuggestions`) and values (`ValueChoices`: what other
+items have, then a few built-in ones) but never fills one in. Puzzles keep
+no copy; they show the series' current values. The category sheet opens
+`PropertiesPage`, and that a `PropertyPage` for each property, with every
+item. `ValueRow` is the one place a value is typed or tapped.
+`PropertyFillBox` fills in one item, or several in turn (`FillWalk`) right
+after they were added. All of them save each change at once through
+`ListEditor`; only `ItemPopup` keeps its changes until Save.
+
+Folders: `Features/SeriesParts/` has what the series screens and the
+properties share, `Features/Properties/` is used by both `Features/Series/`
+and `Features/PuzzlePages/`.
 
 Setting a puzzle up (`Features/Setup/`): `SetupSeriesSection` is the
 Series row (none, a saved series, or a new one's name) and `SetupSeries`
@@ -161,6 +178,10 @@ and `+Check`. The rules and all wording are in `Core/`.
   and `redo()` work and are saved, but screens show partly done as not done
   (`ClueState.shown`) and offer no Undo. Restart and clearing wrong matches
   (`OfferButton`) ask first.
+- **A name's page.** Tapping a name at the grid's edge, or "Find a Name" in
+  All Clues, opens `NamePage`: the name's properties from the series, or why
+  there are none (`NameProperties`), then the clues with the name in their
+  words.
 - **Highlight.** `isHighlighting` can clear the marks of the clue being read:
   its names at the grid's edges and the sections they are in, in the small
   picture. Reading a clue switches it on again.
@@ -267,7 +288,7 @@ depends on no other feature.
   shows on a `HelpCard`; `HelpCardContent` is its words and buttons at each
   step, as data. A solved puzzle closes the page and has no card.
 - `AllCluesPage`: tabs for the clues (`ClueList`), `MatchesTable` and
-  `NotesEditor`. `NameCluesPage` is the same page for one name's clues.
+  `NotesEditor`. `NamePage` (one name) also opens over it.
 - `ClueDetailPage`: one clue; with `onOpenAllClues` it is also the "More"
   page of the largest text sizes.
 

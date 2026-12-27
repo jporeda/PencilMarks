@@ -132,3 +132,32 @@ struct AddCategoryButton: View {
 
     var body: some View { Button("Add Category", systemImage: "plus", action: action) }
 }
+
+/// A category's properties by name, or an invitation to add some.
+struct PropertiesRowLabel: View {
+    let list: SeriesList?
+    let categoryName: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if let names = list?.properties.map(\.name), !names.isEmpty {
+            HStack(spacing: 8) {
+                Text(names.joined(separator: typeSize.isAccessibilitySize ? "\n" : ", "))
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RowChevron()
+            }
+            .foregroundStyle(Color.primary)
+            .contentShape(.rect)
+        } else {
+            Label(PropertySuggestions.invitation(forCategory: categoryName), systemImage: "plus")
+        }
+    }
+
+    static func spoken(_ list: SeriesList?) -> String {
+        let names = list?.properties.map(\.name) ?? []
+        return names.isEmpty ? "None yet" : names.joined(separator: ", ")
+    }
+}

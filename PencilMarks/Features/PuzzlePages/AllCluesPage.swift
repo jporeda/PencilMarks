@@ -1,5 +1,4 @@
-// The page with every clue, the matches and the notes of a puzzle, and the
-// same page opened for the clues about one name.
+// The page with every clue, the matches and the notes of a puzzle.
 
 import SwiftUI
 
@@ -19,41 +18,50 @@ struct AllCluesPage: View {
     let onClose: () -> Void
 
     @State private var tab: AllCluesTab
+    /// The name found with "Find a Name", whose page then covers this one.
     @State private var name: ItemRef?
     @State private var isTypingClues: Bool
     @State private var isTypingNotes = false
     @State private var isPasteEmpty = false
     @FocusState private var focus: ClueListField?
 
-    /// Opens at `tab`. `name` limits the clues to those about one name until
-    /// the person asks for them all; `isTypingClues` opens the field for
-    /// typing clues at once.
-    init(session: GridPuzzleSession, tab: AllCluesTab = .clues, name: ItemRef? = nil,
+    /// Opens at `tab`. `isTypingClues` opens the field for typing clues at once.
+    init(session: GridPuzzleSession, tab: AllCluesTab = .clues,
          isTypingClues: Bool = false, onClose: @escaping () -> Void) {
         self.session = session
         self.onClose = onClose
         _tab = State(initialValue: tab)
-        _name = State(initialValue: name)
         _isTypingClues = State(initialValue: isTypingClues)
     }
 
     var body: some View {
-        PuzzlePageFrame(title: title, isTyping: focus != nil || isTypingNotes, hasReturn: true, onClose: onClose) {
-            if tab == .clues, name == nil { addMenu }
+        // Kept underneath, so the list is where it was on the way back.
+        ZStack {
+            page.accessibilityHidden(name != nil)
+            if let name {
+                NamePage(session: session, item: name, backTitle: "All Clues", onClose: { self.name = nil },
+                         onRead: onClose)
+            }
+        }
+    }
+
+    private var page: some View {
+        PuzzlePageFrame(title: "All Clues", isTyping: focus != nil || isTypingNotes, hasReturn: true, onClose: onClose) {
+            if tab == .clues { addMenu }
         } content: {
             VStack(spacing: 0) {
-                if name == nil { AllCluesTabs(tab: $tab) }
+                AllCluesTabs(tab: $tab)
                 switch tab {
                 case .clues:
-                    ClueList(session: session, name: $name, isTypingClues: $isTypingClues,
-                             focus: $focus, onPaste: paste, onRead: onClose)
+                    ClueList(session: session, isTypingClues: $isTypingClues,
+                             focus: $focus, onPaste: paste, onRead: onClose, onName: { name = $0 })
                 case .matches:
                     MatchesTable(session: session, onOpen: onClose)
                 case .notes:
                     NotesEditor(session: session) { isTypingNotes = $0 }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { deletedClue }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if tab == .clues { DeletedClueBar(session: session) } }
         }
         .nothingToPasteAlert(isPresented: $isPasteEmpty)
     }
@@ -77,50 +85,6 @@ struct AllCluesPage: View {
 
     private func paste() {
         isPasteEmpty = !CluePaste.add(to: session)
-    }
-
-    private var title: String {
-        guard let name else { return "All Clues" }
-        return NumberedClue.title(count: session.clues(about: name).count, about: session.definition.name(of: name))
-    }
-
-    /// "Clue 7 deleted." with "Bring It Back".
-    @ViewBuilder
-    private var deletedClue: some View {
-        if tab == .clues, let status = session.status, let offer = status.offer, offer == .bringBackClue {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Text(status.text)
-                    Spacer(minLength: 0)
-                    bringBack(offer)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(status.text).fixedSize(horizontal: false, vertical: true)
-                    bringBack(offer)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PageColor.card)
-            .overlay(alignment: .top) { Divider() }
-        }
-    }
-
-    private func bringBack(_ offer: PuzzleOffer) -> some View {
-        Button(offer.title) { session.accept(offer) }
-            .buttonStyle(PageButtonStyle(kind: .soft, isWide: false))
-    }
-}
-
-/// The clues about one name, opened by tapping the name at the grid's edge.
-struct NameCluesPage: View {
-    let session: GridPuzzleSession
-    let item: ItemRef
-    let onClose: () -> Void
-
-    var body: some View {
-        AllCluesPage(session: session, name: item, onClose: onClose)
     }
 }
 

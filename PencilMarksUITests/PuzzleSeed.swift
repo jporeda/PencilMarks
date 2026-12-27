@@ -8,6 +8,12 @@ struct PuzzleSeed: Encodable {
     struct Category: Encodable {
         var name: String
         var items: [String]
+        var properties: [Property]?
+    }
+
+    struct Property: Encodable {
+        var name: String
+        var values: [String: String] = [:]
     }
 
     var title: String
@@ -49,6 +55,14 @@ struct PuzzleSeed: Encodable {
         seed.done = [1]
         seed.partlyDone = [2]
         seed.reading = 3
+        return seed
+    }
+
+    /// The manor, whose people have an age and an eye color.
+    static func manorWithProperties() -> PuzzleSeed {
+        var seed = manor()
+        seed.categories[0].properties = [Property(name: "Age", values: ["Ada": "34"]),
+                                         Property(name: "Eye color", values: ["Ben": "Violet"])]
         return seed
     }
 

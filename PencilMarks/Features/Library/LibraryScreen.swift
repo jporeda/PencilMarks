@@ -7,6 +7,8 @@ import SwiftUI
 /// The home screen's list. Opening, adding and importing are passed in so
 /// this screen does not name the screens they lead to.
 struct LibraryScreen: View {
+    /// When this copy of the app was built; nil shows nothing.
+    var buildTime: Date?
     let onOpen: (PuzzleRecord) -> Void
     let onNewPuzzle: () -> Void
     let onImportPuzzle: () -> Void
@@ -36,12 +38,23 @@ struct LibraryScreen: View {
 
     private var content: some View {
         List {
+            if let buildTime {
+                Text("Built \(buildTime.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.footnote)
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    .listSectionSpacing(8)
+            }
             Section { RandomPuzzleRow(action: onRandomPuzzle) }
             SeriesHomeSection(entries: seriesEntries, onOpen: onOpenSeries,
                               onNew: { isNamingSeries = true },
                               onDelete: { pendingSeriesDeletion = $0 })
             PuzzleListSections(loosePuzzles, onOpen: open, onDelete: { pendingDeletion = $0 })
         }
+        // Lets the build time be as low as its words. Other rows are taller by themselves.
+        .environment(\.defaultMinListRowHeight, 0)
     }
 
     /// The puzzles in no saved series. A series' own are on its page.

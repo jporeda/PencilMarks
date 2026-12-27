@@ -32,9 +32,9 @@ struct NumberedClueTests {
     }
 
     @Test func theTitleReadsRightForAnyCount() {
-        #expect(NumberedClue.title(count: 0, about: "Hall") == "No clues about Hall")
-        #expect(NumberedClue.title(count: 1, about: "Hall") == "1 clue about Hall")
-        #expect(NumberedClue.title(count: 2, about: "Hall") == "2 clues about Hall")
+        #expect(NumberedClue.title(count: 0, about: "Hall") == "No clues mention Hall")
+        #expect(NumberedClue.title(count: 1, about: "Hall") == "1 clue mentions Hall")
+        #expect(NumberedClue.title(count: 2, about: "Hall") == "2 clues mention Hall")
     }
 }
 
@@ -126,7 +126,7 @@ struct PuzzlePagesHostedTests {
             AnyView(AllCluesPage(session: session, onClose: {})),
             AnyView(AllCluesPage(session: session, tab: .matches, onClose: {})),
             AnyView(AllCluesPage(session: session, tab: .notes, onClose: {})),
-            AnyView(NameCluesPage(session: session, item: item, onClose: {})),
+            AnyView(NamePage(session: session, item: item, onClose: {}, onRead: {})),
             AnyView(ClueDetailPage(session: session, clueID: id, onClose: {}, onOpenAllClues: { _ in }))
         ]
         for page in pages {
@@ -145,7 +145,7 @@ struct PuzzlePagesHostedTests {
             PuzzlePageFrame(title: title, onClose: {}) { EmptyView() }
         }
         for size in [DynamicTypeSize.large, .xxxLarge, .accessibility5] {
-            #expect(height(of: frame("2 clues about " + Self.longName), size: size)
+            #expect(height(of: frame("Clues of " + Self.longName), size: size)
                     > height(of: frame("W"), size: size) + 20, "the title wraps instead of being cut off")
         }
     }

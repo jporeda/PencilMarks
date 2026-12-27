@@ -3,6 +3,11 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: Each category can have properties, filled in for each item if the person wants, also later. A value not given is never guessed. A name's page in a puzzle shows its properties, then the clues that name it; "Show All" is gone. The home screen says when the app was built.
+- 2026-12-27, Rosie: Properties are plain text kept in the series; puzzles show the current values. Why: one place to correct them.
+- 2026-12-27, Rosie: An empty value says "Not filled in", and the app may offer values but never fills one in. Why: the owner wants no guessing.
+- 2026-12-27, Rosie: Adding names stays as quick as before; "Fill In Properties" goes through the new names afterwards, and a property's own page lists every item. Why: fewest taps, and none for people who skip it.
+- 2026-12-27, Rosie: Pasting names with values is not included. Why: "Ada, 34, Brown" can't be told from a list of names.
 - 2026-12-27, owner: One button chooses what taps do: a menu of Cross, Match, Clear and Everything. Replaces Everything and Just One side by side. The freed button is Highlight, which clears the highlight of what the clue names. Also: arrows and Select on the whole grid, Return at the bottom of the clue lists, adding clues behind "..." at the top, a section bar twice as high, and the clue's ways at its bottom right.
 - 2026-12-27, lead: Clearing the highlight is for the clue being read; another clue is highlighted again. The small picture outlines every section with a named item at an edge, the same names that are yellow on the grid. The section bar gets less than double when the grid would have to scroll for it.
 - 2026-12-27, owner: Clues are at the top and controls at the bottom, for one-handed use. One clue shows at a time, in the regular size, numbered "3/5". The controls are Whole Grid, Clues, Matches over Notes, Just One, Everything, with the four arrows at the bottom right. All Clues is in the clue box. Replaces the list under the grid and the arrows' corner above it.

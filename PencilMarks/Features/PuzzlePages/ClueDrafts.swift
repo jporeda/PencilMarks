@@ -79,12 +79,12 @@ struct NumberedClue: Identifiable, Equatable {
             .filter { !(hidingDone && $0.clue.state == .done) }
     }
 
-    /// The title above the clues about one name: "2 clues about Hall".
+    /// The heading of the clues with one name in them: "2 clues mention Hall".
     static func title(count: Int, about name: String) -> String {
         switch count {
-        case 0: "No clues about \(name)"
-        case 1: "1 clue about \(name)"
-        default: "\(count) clues about \(name)"
+        case 0: "No clues mention \(name)"
+        case 1: "1 clue mentions \(name)"
+        default: "\(count) clues mention \(name)"
         }
     }
 }

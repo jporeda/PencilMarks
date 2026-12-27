@@ -45,7 +45,7 @@ struct CategoryDialogs: ViewModifier {
                 guard let list else { return }
                 pendingRemoval = nil
                 // An empty category holds nothing to lose, so it goes at once.
-                if list.items.isEmpty { remove(list) } else { asking = list }
+                if list.items.isEmpty, list.properties.isEmpty { remove(list) } else { asking = list }
             }
     }
 

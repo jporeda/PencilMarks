@@ -10,6 +10,7 @@ enum PuzzlePage: Hashable {
     case typeClues
     /// One clue, with the buttons the largest text has no room for.
     case clue(Clue.ID)
+    /// A name's properties and the clues that mention it.
     case clues(about: ItemRef)
     case wholeGrid
     case solved(CheckResult)
@@ -44,7 +45,7 @@ struct PuzzlePageView: View {
         case let .clue(id):
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
-        case let .clues(item): NameCluesPage(session: session, item: item, onClose: close)
+        case let .clues(item): NamePage(session: session, item: item, onClose: close, onRead: close)
         case .wholeGrid: WholeGridPage(session: session, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,

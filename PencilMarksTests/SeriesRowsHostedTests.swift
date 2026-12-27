@@ -52,11 +52,11 @@ struct SeriesRowsHostedTests {
         #expect(long > short * 3.5, "the name took at least four lines")
     }
 
-    @Test func anItemNameWrapsBesideItsIcon() {
+    @Test func anItemNameWraps() {
         func row(_ name: String) -> ItemRow {
             ItemRow(name: name, icon: .suggested(for: name), onOpen: {}, onIcon: {})
         }
-        #expect(height(of: row(Self.longName)) > height(of: row("W")) * 3.5, "the name took at least four lines")
+        #expect(height(of: row(Self.longName)) - height(of: row("W")) >= extraHeight(in: .body) - 1)
     }
 
     @Test func aCategorysNameAndTheNamesUnderItWrap() {

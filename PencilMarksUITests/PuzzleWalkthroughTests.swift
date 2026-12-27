@@ -101,6 +101,61 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.checkSays("Clue 1 of 5")
     }
 
+    /// A name's page: its properties can be read and filled in, and only the clues that name it are listed.
+    func testANamesPropertiesAndClues() throws {
+        for isLargest in [false, true] {
+            let driver = try AppDriver.open(.manorWithProperties(), largestText: isLargest)
+            driver.tap("Dot")
+            driver.checkSays("2 clues mention Dot")
+            XCTAssertFalse(driver.button(startingWith: "Show All").exists)
+            XCTAssertFalse(driver.app.buttons["Clue 1: Cy goes with Lantern."].exists)
+            driver.value(of: "Age", is: "Not filled in")
+            driver.tap("Eye color")
+            driver.checkSays("Changes here apply to every puzzle in Manor.")
+            driver.tap("Violet")
+            driver.tap("Done")
+            driver.value(of: "Eye color", is: "Violet")
+            driver.tap("Age")
+            driver.type("27", into: "Age for Dot")
+            driver.closeKeyboardIfLarge(isLargest)
+            driver.tap("Done")
+            driver.value(of: "Age", is: "27")
+            driver.tap("Return")
+            driver.tap("Ada")
+            driver.value(of: "Age", is: "34")
+            driver.value(of: "Eye color", is: "Not filled in")
+        }
+    }
+
+    func testANameWithoutPropertiesSaysWhyAndCanGetSome() throws {
+        let loose = try AppDriver.open(.garden())
+        loose.tap("Ada")
+        loose.checkSays("This puzzle is not in a series")
+        loose.checkSays("1 clue mentions Ada")
+
+        let driver = try AppDriver.open(.manor())
+        driver.tap("Ada")
+        driver.checkSays("People has no properties yet.")
+        driver.checkSays("No clues mention Ada")
+        driver.tap("Add Properties")
+        driver.tap("Add all 6 suggested properties")
+        driver.checkSays("Added 6 properties")
+        driver.tap("Done")
+        driver.value(of: "Left- or right-handed", is: "Not filled in")
+    }
+
+    /// "Find a Name" opens the same page, and goes back to All Clues.
+    func testFindANameOpensItsPageOverAllClues() throws {
+        let driver = try AppDriver.open(.garden())
+        driver.tap("All Clues")
+        driver.tap("Find a Name")
+        driver.tap("Kitchen")
+        driver.checkSays("2 clues mention Kitchen")
+        driver.tap("Return")
+        XCTAssertTrue(driver.app.buttons["Find a Name"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["Return"].isHittable)
+    }
+
     func testMatchThenCrossOutTheOthers() throws {
         let driver = try AppDriver.open(.garden())
         driver.choose("Match", from: "What Taps Do")

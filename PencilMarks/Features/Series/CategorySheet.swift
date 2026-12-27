@@ -12,6 +12,7 @@ struct CategorySheet: View {
     @State private var category: CategoryEditor
     @State private var box: CategoryBox?
     @State private var isAskingToDelete = false
+    @State private var showsProperties = false
     /// Whether a suggested name is still to be selected, so typing replaces it.
     @State private var selectsName: Bool
     @FocusState private var isNaming: Bool
@@ -28,6 +29,7 @@ struct CategorySheet: View {
         NavigationStack {
             Form {
                 nameSection
+                propertiesSection
                 itemsSection
                 if category.saved != nil {
                     Section {
@@ -47,6 +49,7 @@ struct CategorySheet: View {
                         .disabled(category.nameProblem != nil)
                 }
             }
+            .navigationDestination(isPresented: $showsProperties) { PropertiesPage(editor: category.list) }
             .alert("Delete the category “\(category.saved?.name ?? "")”?", isPresented: $isAskingToDelete) {
                 Button("Delete", role: .destructive, action: delete)
                 Button("Cancel", role: .cancel) {}
@@ -81,6 +84,23 @@ struct CategorySheet: View {
             if let failure = category.failure { SeriesProblemLabel(problem: failure) }
         } header: {
             Text("Category name")
+        }
+    }
+
+    private var propertiesSection: some View {
+        Section {
+            Button {
+                isNaming = false
+                if category.commitName() { showsProperties = true }
+            } label: {
+                PropertiesRowLabel(list: category.saved, categoryName: category.name)
+            }
+            .disabled(category.nameProblem != nil)
+            .accessibilityLabel("Properties")
+            .accessibilityValue(PropertiesRowLabel.spoken(category.saved))
+            .accessibilityHint("Chooses what can be filled in for each item")
+        } header: {
+            Text("Properties")
         }
     }
 
@@ -159,7 +179,7 @@ struct CategorySheet: View {
         case .adding:
             AddingBox(category: category, onClose: { self.box = nil })
         case .changing(let request):
-            ItemPopup(request: request, onSave: { category.changeItem(at: request.index, to: $0, $1) },
+            ItemPopup(request: request, onSave: { category.changeItem(at: request.index, to: $0, $1, values: $2) },
                       onDelete: { delete(itemAt: request.index) }, onClose: { self.box = nil })
         }
     }
@@ -181,10 +201,10 @@ struct CategorySheet: View {
         }
     }
 
-    /// An empty category holds nothing to lose, so it goes at once.
+    /// A category without items or properties holds nothing to lose, so it goes at once.
     private func askToDelete() {
         isNaming = false
-        if category.saved?.items.isEmpty == false { isAskingToDelete = true } else { delete() }
+        if category.saved.map({ !$0.items.isEmpty || !$0.properties.isEmpty }) == true { isAskingToDelete = true } else { delete() }
     }
 
     private func delete() {

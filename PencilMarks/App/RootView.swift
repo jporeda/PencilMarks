@@ -18,7 +18,8 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            LibraryScreen(onOpen: { path.append(.puzzle($0.id)) },
+            LibraryScreen(buildTime: BuildTime.value,
+                          onOpen: { path.append(.puzzle($0.id)) },
                           onNewPuzzle: { sheet = .setup(.blank(), seriesID: nil) },
                           onImportPuzzle: { sheet = .importer(seriesID: nil) },
                           onOpenSeries: { path.append(.series($0)) },
