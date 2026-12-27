@@ -187,12 +187,11 @@ struct SeriesRenameTests {
         #expect(series.lists.map(\.items) == [["Ada", "Ben", "Cy", "Dot"], ["Attic", "Barn", "Cellar"]])
     }
 
-    @Test func aFullSeriesSaysSo() {
-        var series = PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: ["x"])])
-        #expect(!series.hasFullList && !series.hasEveryList)
-        series = PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: (1...PuzzleSeries.maxItemsPerList).map { "n\($0)" })])
-        #expect(series.hasFullList)
-        series = PuzzleSeries(name: "S", lists: (1...PuzzleSeries.maxLists).map { SeriesList(name: "L\($0)") })
-        #expect(series.hasEveryList)
+    @Test func aCorrectedNameIsAddedToALongList() {
+        let names = (1...100).map { "n\($0)" }
+        var series = PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: names)])
+        let old = PuzzleCategory(name: "A", items: ["n1", "n2"])
+        series.takeRenames(from: [old], to: [PuzzleCategory(name: "A", items: ["Ada", "n2"])], otherPuzzles: [[old]])
+        #expect(series.lists[0].items == names + ["Ada"])
     }
 }

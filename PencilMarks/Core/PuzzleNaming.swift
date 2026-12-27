@@ -7,7 +7,7 @@ import Foundation
 /// The names of one made puzzle.
 struct PuzzleNames: Sendable {
     let title: String
-    /// The lead category first, the ordered category last.
+    /// For a theme, the lead category first and the ordered category last.
     let vocabulary: PuzzleVocabulary
 }
 
@@ -40,5 +40,25 @@ enum PuzzleNaming {
             phrases: named.map(\.phrases) + [ordered.phrases],
             comparisons: ordered.comparisons,
             gapTexts: gaps))
+    }
+
+    /// Names for a series' puzzle: `itemCount` items drawn from each list,
+    /// in the list's order. Nothing is known of how the lists relate, so
+    /// clues say only what goes with what.
+    static func names(from lists: [SeriesList], title: String, itemCount: Int,
+                      using random: inout SeededRandom) -> PuzzleNames {
+        let categories = lists.map { list -> PuzzleCategory in
+            let picks = random.shuffledIndices(list.items.count).prefix(itemCount).sorted()
+            return PuzzleCategory(name: list.name, items: picks.map { list.items[$0] })
+        }
+        let phrases = CategoryPhrases(subject: "{item}", positive: "goes with {item}",
+                                      negative: "does not go with {item}", either: "goes with {a} or {b}")
+        return PuzzleNames(title: title, vocabulary: PuzzleVocabulary(
+            entityPlural: nil,
+            categories: categories,
+            lowercasedInClues: categories.map { _ in false },
+            phrases: categories.map { _ in phrases },
+            comparisons: nil,
+            gapTexts: []))
     }
 }

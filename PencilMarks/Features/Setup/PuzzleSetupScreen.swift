@@ -13,6 +13,8 @@ struct PuzzleSetupScreen: View {
     /// Whether the Series row is shown. The saved series are read from
     /// the environment's model context only when it is.
     private let offersSeries: Bool
+    /// The series the form opens on; nil for the last one saved in.
+    private let seriesID: UUID?
     /// Where the series of the last saved puzzle is remembered.
     private let lastSeries: LastSeries
 
@@ -22,7 +24,7 @@ struct PuzzleSetupScreen: View {
     /// Set once the saved series are read, so the remembered series is
     /// only chosen as the form opens, never over the person's own choice.
     @State private var hasLoadedSeries = false
-    /// The category whose "Choose from Series" sheet is open.
+    /// The category whose "Choose Names" sheet is open.
     @State private var pickerTarget: SeriesPickerTarget?
     @FocusState private var focus: SetupField?
     @State private var isAskingToDiscard = false
@@ -33,11 +35,13 @@ struct PuzzleSetupScreen: View {
     /// A setup form with the Series row. `onSave` gets the chosen series,
     /// to pass to `PuzzleStore.createGridPuzzle(from:in:)`; a new series
     /// has been saved by then, and is deleted again if `onSave` throws.
-    /// The form opens on the series in `lastSeries`, and a save updates it.
-    init(draft: PuzzleDraft, lastSeries: LastSeries = LastSeries(),
+    /// The form opens on `seriesID`, or else on the series in
+    /// `lastSeries`, and a save updates that.
+    init(draft: PuzzleDraft, seriesID: UUID? = nil, lastSeries: LastSeries = LastSeries(),
          onSave: @escaping (PuzzleDraft, SeriesRecord?) throws -> Void,
          onCancel: @escaping () -> Void) {
         _form = State(initialValue: SetupForm(draft: draft))
+        self.seriesID = seriesID
         self.lastSeries = lastSeries
         self.onSave = onSave
         self.onCancel = onCancel
@@ -51,6 +55,7 @@ struct PuzzleSetupScreen: View {
         _form = State(initialValue: SetupForm(draft: draft))
         self.onSave = { draft, _ in try onSave(draft) }
         self.onCancel = onCancel
+        seriesID = nil
         lastSeries = LastSeries()
         offersSeries = false
     }
@@ -81,6 +86,9 @@ struct PuzzleSetupScreen: View {
                 .presentationSizing(.page)
         }
         .task { loadSeries() }
+        .onChange(of: series.choice) {
+            if let left = series.seriesLeft() { form.leave(left, for: series.selected) }
+        }
         .alert("The puzzle couldn't be saved", isPresented: isShowingSaveFailure) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -97,7 +105,7 @@ struct PuzzleSetupScreen: View {
 
     /// Return in a name field (see `ScrollViewProxy.advance`).
     private func advance(from field: SetupField, scrolling proxy: ScrollViewProxy) {
-        proxy.advance($focus, to: field.next(categoryCount: form.categoryCount, itemCount: form.itemCount))
+        proxy.advance($focus, to: series.next(after: field, in: form))
     }
 
     private func form(advance: @escaping (SetupField) -> Void) -> some View {
@@ -116,8 +124,11 @@ struct PuzzleSetupScreen: View {
             }
             SetupSizeSection(form: $form)
             ForEach(0..<form.categoryCount, id: \.self) { category in
-                SetupCategorySection(form: $form, category: category, focus: $focus,
-                                     onReturn: advance, onChooseFromSeries: chooseAction(for: category))
+                SetupCategorySection(form: $form, series: $series, category: category, focus: $focus,
+                                     onReturn: advance) {
+                    focus = nil
+                    pickerTarget = SeriesPickerTarget(category: category)
+                }
             }
             SetupCluesSection(form: $form, focus: $focus, status: status)
         }
@@ -202,29 +213,19 @@ private extension PuzzleSetupScreen {
         series.all = records.compactMap { try? $0.series() }
         if !hasLoadedSeries {
             hasLoadedSeries = true
-            series.start(with: lastSeries.id)
+            series.start(with: seriesID ?? lastSeries.id)
         }
     }
 
-    /// Opens the picker for a category, or nil when the chosen series has
-    /// no list the category could use.
-    func chooseAction(for category: Int) -> (() -> Void)? {
-        guard !series.usableLists(for: category, in: form.draft).isEmpty else { return nil }
-        return {
-            focus = nil
-            pickerTarget = SeriesPickerTarget(category: category)
-        }
-    }
-
-    func picker(for category: Int) -> some View {
-        SeriesPickerScreen(seriesName: series.selected?.name ?? "",
-                           lists: series.usableLists(for: category, in: form.draft),
-                           of: series.selected?.lists ?? [],
-                           category: category, in: form.draft) { picker in
-            picker.apply(to: &form, category: category)
-            pickerTarget = nil
-        } onCancel: {
-            pickerTarget = nil
+    /// The names of the series category this one is set to, and no others.
+    @ViewBuilder func picker(for category: Int) -> some View {
+        if let list = series.list(for: category, in: form.draft) {
+            SeriesPickerScreen(list: list, category: category, in: form.draft) { picker in
+                picker.apply(to: &form, category: category)
+                pickerTarget = nil
+            } onCancel: {
+                pickerTarget = nil
+            }
         }
     }
 }

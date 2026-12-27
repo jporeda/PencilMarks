@@ -11,6 +11,16 @@ enum SeriesChoice: Hashable {
     case new
 }
 
+/// What one category of the form is set to, when its puzzle's series has
+/// lists to choose from.
+enum SetupCategoryChoice: Hashable {
+    /// Nothing chosen yet.
+    case unset
+    case existing(SeriesList.ID)
+    /// A name of the person's own, which becomes a list when the puzzle is saved.
+    case new
+}
+
 /// The saved series to choose from and the choice made. A new series is
 /// only a name here until the puzzle is saved, so cancelling leaves nothing behind.
 struct SetupSeries: Equatable {
@@ -19,6 +29,11 @@ struct SetupSeries: Equatable {
     var choice: SeriesChoice = .none
     /// The name typed for a new series.
     var newName = ""
+    /// The categories, by position, whose name is being typed. Kept so a
+    /// name field does not vanish when what is typed so far matches a list.
+    private(set) var typedCategories: Set<Int> = []
+    /// The saved series the form may hold names from.
+    private var source: PuzzleSeries?
 
     init(all: [PuzzleSeries] = []) {
         self.all = all
@@ -68,6 +83,76 @@ struct SetupSeries: Equatable {
 
     /// Whether a typed series name would be lost by throwing the form away.
     var hasContent: Bool { choice == .new && !newName.trimmed.isEmpty }
+
+    // MARK: Moving between series
+
+    /// Call when `choice` has changed. Returns the series the form was
+    /// taking names from when the puzzle now goes in another one, so those
+    /// names can be cleared (`SetupForm.leave`). None is not another
+    /// series; going through it to another still returns the first.
+    mutating func seriesLeft() -> PuzzleSeries? {
+        guard choice != .none else { return nil }
+        let left = source
+        source = selected
+        guard let left, left.id != selected?.id else { return nil }
+        typedCategories = []
+        return left
+    }
+
+    // MARK: Categories
+
+    /// Whether the chosen series has lists, so categories are chosen from a menu.
+    var offersCategories: Bool { selected?.lists.isEmpty == false }
+
+    /// What a category is set to.
+    func categoryChoice(for category: Int, in draft: PuzzleDraft) -> SetupCategoryChoice {
+        guard let selected, !typedCategories.contains(category) else { return .new }
+        if let list = draft.list(for: category, in: selected) { return .existing(list.id) }
+        let name = draft.categories.indices.contains(category) ? draft.categories[category].name : ""
+        return name.trimmed.isEmpty ? .unset : .new
+    }
+
+    /// The series list a category's names can be chosen from. Nil when the
+    /// category has no list, or another category is using it.
+    func list(for category: Int, in draft: PuzzleDraft) -> SeriesList? {
+        guard let selected, let list = draft.list(for: category, in: selected) else { return nil }
+        return usableLists(for: category, in: draft).contains(list) ? list : nil
+    }
+
+    /// Whether a category's name is typed in a field: always without lists to choose from.
+    func typesName(of category: Int, in draft: PuzzleDraft) -> Bool {
+        !offersCategories || categoryChoice(for: category, in: draft) == .new
+    }
+
+    /// Where Return goes from a field, passing over the name of a category
+    /// chosen from the series, which has no field to stop at.
+    func next(after field: SetupField, in form: SetupForm) -> SetupField {
+        let next = field.next(categoryCount: form.categoryCount, itemCount: form.itemCount)
+        guard case .categoryName(let category) = next, !typesName(of: category, in: form.draft) else { return next }
+        return .item(category: category, item: 0)
+    }
+
+    /// Notes that the person is typing a category's name.
+    mutating func startTypingName(of category: Int) {
+        if offersCategories { typedCategories.insert(category) }
+    }
+
+    /// Sets a category to one of the series' lists, or to a new name.
+    mutating func choose(_ choice: SetupCategoryChoice, for category: Int, in form: inout SetupForm) {
+        guard let selected, choice != categoryChoice(for: category, in: form.draft) else { return }
+        let current = form.draft.list(for: category, in: selected)
+        switch choice {
+        case .unset:
+            return
+        case .existing(let id):
+            guard let list = selected.lists.first(where: { $0.id == id }) else { return }
+            typedCategories.remove(category)
+            form.move(category: category, from: current, to: list)
+        case .new:
+            typedCategories.insert(category)
+            form.move(category: category, from: current, to: nil)
+        }
+    }
 
     /// The chosen series' lists a category can take names from: those no
     /// other category of the draft is using.

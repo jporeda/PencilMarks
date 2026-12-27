@@ -27,16 +27,16 @@ struct SeriesScreensTests {
     @Test func entriesCountPuzzlesAndSortByName() {
         let a = UUID(), b = UUID(), c = UUID()
         let entries = SeriesEntries.make(series: [(b, "beach"), (c, "Cabin"), (a, "Attic")],
-                                         puzzleSeriesIDs: [b, nil, b, a, UUID()])
+                                         puzzles: [(b, false), (nil, false), (b, true), (b, false), (a, true),
+                                                   (UUID(), false)])
         #expect(entries.map(\.name) == ["Attic", "beach", "Cabin"])
-        #expect(entries.map(\.puzzleCount) == [1, 2, 0])
-        #expect(entries.map(\.puzzleCountText) == ["1 puzzle", "2 puzzles", "No puzzles"])
+        #expect(entries.map(\.countText) == ["1 finished", "2 in progress, 1 finished", "No puzzles yet"])
     }
 
     @Test func entriesWithOneNameKeepOneOrder() {
         let a = UUID(), b = UUID()
-        let one = SeriesEntries.make(series: [(a, "Same"), (b, "Same")], puzzleSeriesIDs: [])
-        let other = SeriesEntries.make(series: [(b, "Same"), (a, "Same")], puzzleSeriesIDs: [])
+        let one = SeriesEntries.make(series: [(a, "Same"), (b, "Same")], puzzles: [])
+        let other = SeriesEntries.make(series: [(b, "Same"), (a, "Same")], puzzles: [])
         #expect(one == other)
     }
 
@@ -44,55 +44,41 @@ struct SeriesScreensTests {
 
     @Test func eachEditStartsWithTheNameItChanges() {
         let series = series()
-        let people = series.lists[0].id
         #expect(SeriesNameEdit.renameSeries.startingText(in: series) == "Manor")
-        #expect(SeriesNameEdit.renameList(people).startingText(in: series) == "People")
-        #expect(SeriesNameEdit.renameItem(list: people, index: 1).startingText(in: series) == "Ben")
-        #expect(SeriesNameEdit.addList.startingText(in: series) == "")
-        #expect(SeriesNameEdit.addItem(list: people).startingText(in: series) == "")
-        #expect(SeriesNameEdit.renameItem(list: people, index: 9).startingText(in: series) == "")
-        #expect(SeriesNameEdit.renameList(UUID()).startingText(in: series) == "")
+        #expect(SeriesNameEdit.newSeries.startingText(in: series) == "")
     }
 
-    @Test func eachEditChangesOnlyWhatItNames() throws {
+    @Test func renamingChangesOnlyTheSeriesName() throws {
         var series = series()
-        let people = series.lists[0].id
+        let lists = series.lists
         try SeriesNameEdit.renameSeries.apply(" Lodge ", to: &series)
-        try SeriesNameEdit.renameList(people).apply("Guests", to: &series)
-        try SeriesNameEdit.addItem(list: people).apply("Cy", to: &series)
-        try SeriesNameEdit.renameItem(list: people, index: 0).apply("Adah", to: &series)
-        try SeriesNameEdit.addList.apply("Things", to: &series)
         #expect(series.name == "Lodge")
-        #expect(series.lists.map(\.name) == ["Guests", "Places", "Things"])
-        #expect(series.lists[0].items == ["Adah", "Ben", "Cy"])
-        #expect(series.lists[1].items == ["Attic"])
+        #expect(series.lists == lists)
+    }
+
+    @Test func anEditedCategoryTakesItsOwnPlace() throws {
+        var series = series()
+        let people = series.lists[0]
+        try series.renameList(people.id, to: " Guests ")
+        try series.editList(people.id) { try $0.addItem("Cy") }
+        #expect(series.lists.map(\.name) == ["Guests", "Places"])
+        #expect(series.lists[0].items == ["Ada", "Ben", "Cy"])
+
+        let before = series
+        #expect(series.problemWithList(named: "places", replacing: people.id) == .duplicateListName)
+        #expect(series.problemWithList(named: "GUESTS", replacing: people.id) == nil, "its own name")
+        #expect(throws: SeriesProblem.duplicateListName) { try series.renameList(people.id, to: "places") }
+        #expect(throws: SeriesProblem.notFound) { try series.renameList(UUID(), to: "New") }
+        #expect(series == before)
     }
 
     @Test func aRefusedNameLeavesTheSeriesAlone() {
         var series = series()
         let before = series
-        let people = series.lists[0].id
-        #expect(throws: SeriesProblem.duplicateItemName) {
-            try SeriesNameEdit.addItem(list: people).apply(" ada ", to: &series)
-        }
-        #expect(throws: SeriesProblem.duplicateListName) {
-            try SeriesNameEdit.addList.apply("places", to: &series)
-        }
         #expect(throws: SeriesProblem.missingSeriesName) {
             try SeriesNameEdit.renameSeries.apply("  ", to: &series)
         }
         #expect(series == before)
-    }
-
-    @Test func onlyANameInAListCanBeRemovedFromItsSheet() throws {
-        var series = series()
-        let people = series.lists[0].id
-        #expect(SeriesNameEdit.renameItem(list: people, index: 0).canRemove)
-        #expect(!SeriesNameEdit.renameList(people).canRemove)
-        try SeriesNameEdit.renameItem(list: people, index: 0).remove(from: &series)
-        #expect(series.lists[0].items == ["Ben"])
-        #expect(throws: SeriesProblem.notFound) { try SeriesNameEdit.renameList(people).remove(from: &series) }
-        #expect(series.lists.count == 2)
     }
 
     @Test func returnInANameFieldIsNotALineBreak() {

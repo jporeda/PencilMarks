@@ -31,10 +31,7 @@ struct GridWorkHistoryTests {
         for step in 0..<1_500 {
             let square = squares.randomElement(using: &random)!
             switch Int.random(in: 0..<10, using: &random) {
-            case 0...2:
-                work.cycleMark(at: square)
-                model.record((model.current[square] ?? .blank).next, at: square)
-            case 3...4:
+            case 0...4:
                 let mark = [CellMark.blank, .no, .yes].randomElement(using: &random)!
                 work.setMark(mark, at: square)
                 model.record(mark, at: square)
@@ -68,8 +65,8 @@ struct GridWorkHistoryTests {
 
     @Test func encodingKeepsMarksAndBothHistories() throws {
         var work = GridWork()
-        for square in squares.prefix(6) { work.cycleMark(at: square) }
-        work.cycleMark(at: squares[0])
+        for square in squares.prefix(6) { work.setMark(.no, at: square) }
+        work.setMark(.yes, at: squares[0])
         work.undo()
         work.undo()
         var copy = try JSONDecoder().decode(GridWork.self, from: JSONEncoder().encode(work))

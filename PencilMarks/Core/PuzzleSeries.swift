@@ -3,25 +3,6 @@
 
 import Foundation
 
-/// One list of a series (for example "People") and the names in it. A list
-/// may hold more names than one puzzle uses.
-struct SeriesList: Codable, Hashable, Identifiable, Sendable {
-    var id: UUID
-    var name: String
-    var items: [String]
-
-    init(id: UUID = UUID(), name: String, items: [String] = []) {
-        self.id = id
-        self.name = name
-        self.items = items
-    }
-
-    /// Where a name is in the list, ignoring case and surrounding spaces.
-    func index(ofItem name: String) -> Int? {
-        items.firstIndex { $0.nameKey == name.nameKey }
-    }
-}
-
 /// Something wrong with a series or with an edit to one. `errorDescription`
 /// words it for the person.
 enum SeriesProblem: LocalizedError, Hashable, Sendable {
@@ -32,8 +13,6 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
     case duplicateListName
     case missingItemName
     case duplicateItemName
-    case tooManyLists
-    case tooManyItems
     /// The list or item being edited is not in the series.
     case notFound
 
@@ -41,30 +20,23 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
         switch self {
         case .missingSeriesName: "The series needs a name."
         case .duplicateSeriesName: "Another series already has that name."
-        case .missingListName: "The list needs a name."
-        case .duplicateListName: "The series already has a list with that name."
+        case .missingListName: "The category needs a name."
+        case .duplicateListName: "The series already has a category with that name."
         case .missingItemName: "The name can't be empty."
-        case .duplicateItemName: "The list already has that name."
-        case .tooManyLists: "A series can have up to \(PuzzleSeries.maxLists) lists."
-        case .tooManyItems: "A list can have up to \(PuzzleSeries.maxItemsPerList) names."
+        case .duplicateItemName: "The category already has that name."
         case .notFound: "That is not in the series any more."
         }
     }
 }
 
-/// A series: its name and its lists. Names are compared ignoring case and
-/// surrounding spaces, the same way `PuzzleDraft.problems` finds duplicates.
+/// A series: its name and its lists, as many as the person likes. Names
+/// are compared ignoring case and surrounding spaces, the same way `PuzzleDraft.problems` finds duplicates.
 /// Edit it through its methods, which refuse empty and duplicate names;
 /// `PuzzleStore.updateSeries` saves the result.
 struct PuzzleSeries: Hashable, Identifiable, Sendable {
     let id: UUID
     private(set) var name: String
     private(set) var lists: [SeriesList]
-
-    /// The most lists a series may have.
-    static let maxLists = 12
-    /// The most names one list may have.
-    static let maxItemsPerList = 40
 
     init(id: UUID = UUID(), name: String, lists: [SeriesList] = []) {
         self.id = id
@@ -81,11 +53,9 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
     /// be saved. Whether another series has the same name is checked by `PuzzleStore`.
     var problem: SeriesProblem? {
         if name.trimmed.isEmpty { return .missingSeriesName }
-        if lists.count > Self.maxLists { return .tooManyLists }
         if lists.contains(where: { $0.name.trimmed.isEmpty }) { return .missingListName }
         if Set(lists.map(\.name.nameKey)).count != lists.count { return .duplicateListName }
         for list in lists {
-            if list.items.count > Self.maxItemsPerList { return .tooManyItems }
             if list.items.contains(where: { $0.trimmed.isEmpty }) { return .missingItemName }
             if Set(list.items.map(\.nameKey)).count != list.items.count { return .duplicateItemName }
         }
@@ -97,24 +67,15 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
     /// Adds a saved puzzle's names: a category whose name matches no list
     /// becomes a new list, and item names a list does not have yet are added
     /// at its end. The spelling already in the series wins and nothing is
-    /// reordered or removed. Empty names are skipped, and so is whatever
-    /// would go past `maxLists` or `maxItemsPerList`.
+    /// reordered or removed. Empty names are skipped.
     mutating func merge(_ categories: [PuzzleCategory]) {
         for category in categories {
             let listName = category.name.trimmed
             guard !listName.isEmpty else { continue }
-            var index = lists.firstIndex { $0.name.nameKey == listName.nameKey }
-            if index == nil, lists.count < Self.maxLists {
-                lists.append(SeriesList(name: listName))
-                index = lists.count - 1
-            }
-            guard let index else { continue }
-            for item in category.items.map(\.trimmed) {
-                let isNew = !item.isEmpty && lists[index].index(ofItem: item) == nil
-                if isNew, lists[index].items.count < Self.maxItemsPerList {
-                    lists[index].items.append(item)
-                }
-            }
+            let found = lists.firstIndex { $0.name.nameKey == listName.nameKey }
+            if found == nil { lists.append(SeriesList(name: listName)) }
+            let index = found ?? lists.count - 1
+            lists[index].addItems(category.items)
         }
     }
 
@@ -181,18 +142,12 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
             let isInUse = oldItem.nameKey != name.nameKey
                 && (stillUsedHere.contains(oldItem.nameKey) || usedElsewhere.contains(oldItem.nameKey))
             if let place, clash == nil || clash == place, !isInUse {
-                lists[index].items[place] = name
-            } else if clash == nil, lists[index].items.count < Self.maxItemsPerList {
-                lists[index].items.append(name)
+                lists[index].replaceItem(at: place, with: name)
+            } else if clash == nil {
+                lists[index].addItems([name])
             }
         }
     }
-
-    /// True when a list has as many names as it may, so `merge` adds no more to it.
-    var hasFullList: Bool { lists.contains { $0.items.count >= Self.maxItemsPerList } }
-
-    /// True when the series has as many lists as it may, so `merge` makes no more.
-    var hasEveryList: Bool { lists.count >= Self.maxLists }
 
     // MARK: Editing
 
@@ -205,10 +160,27 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
     /// Adds an empty list at the end and returns its id.
     @discardableResult
     mutating func addList(named name: String) throws -> SeriesList.ID {
-        guard lists.count < Self.maxLists else { throw SeriesProblem.tooManyLists }
-        let list = SeriesList(name: try checkedListName(name, replacing: nil))
+        try addList(SeriesList(name: name))
+    }
+
+    /// Adds a list that may already have items, at the end, and returns its id.
+    @discardableResult
+    mutating func addList(_ list: SeriesList) throws -> SeriesList.ID {
+        var list = list
+        list.name = try checkedListName(list.name, replacing: nil)
         lists.append(list)
         return list.id
+    }
+
+    /// What stops a list having this name, or nil when it can: a new one,
+    /// or the one with the id given.
+    func problemWithList(named name: String, replacing id: SeriesList.ID? = nil) -> SeriesProblem? {
+        do {
+            _ = try checkedListName(name, replacing: lists.firstIndex { $0.id == id })
+            return nil
+        } catch {
+            return error
+        }
     }
 
     /// Renames a list. Changing only the capitals of its own name is allowed.
@@ -217,30 +189,29 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
         lists[index].name = try checkedListName(name, replacing: index)
     }
 
+    /// Edits the names of the list with this id.
+    mutating func editList(_ id: SeriesList.ID, _ edit: (inout SeriesList) throws -> Void) throws {
+        try edit(&lists[try listIndex(id)])
+    }
+
     /// Removes a list and every name in it.
     mutating func removeList(_ id: SeriesList.ID) throws {
         lists.remove(at: try listIndex(id))
     }
 
-    /// Adds a name at the end of a list.
-    mutating func addItem(_ name: String, to id: SeriesList.ID) throws {
-        let index = try listIndex(id)
-        guard lists[index].items.count < Self.maxItemsPerList else { throw SeriesProblem.tooManyItems }
-        lists[index].items.append(try checkedItemName(name, in: lists[index], replacing: nil))
+    /// Adds a name at the end of a list, with the icon its name suggests unless given one.
+    mutating func addItem(_ name: String, icon: ItemIcon? = nil, to id: SeriesList.ID) throws {
+        try lists[try listIndex(id)].addItem(name, icon: icon)
     }
 
-    /// Renames the name at a position in a list. Changing only its capitals is allowed.
-    mutating func renameItem(at item: Int, in id: SeriesList.ID, to name: String) throws {
-        let index = try listIndex(id)
-        guard lists[index].items.indices.contains(item) else { throw SeriesProblem.notFound }
-        lists[index].items[item] = try checkedItemName(name, in: lists[index], replacing: item)
+    /// Changes the name at a position in a list, and its icon when given one.
+    mutating func renameItem(at item: Int, in id: SeriesList.ID, to name: String, icon: ItemIcon? = nil) throws {
+        try lists[try listIndex(id)].changeItem(at: item, to: name, icon: icon)
     }
 
     /// Removes the name at a position in a list.
     mutating func removeItem(at item: Int, in id: SeriesList.ID) throws {
-        let index = try listIndex(id)
-        guard lists[index].items.indices.contains(item) else { throw SeriesProblem.notFound }
-        lists[index].items.remove(at: item)
+        try lists[try listIndex(id)].removeItem(at: item)
     }
 
     private func listIndex(_ id: SeriesList.ID) throws -> Int {
@@ -250,18 +221,10 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
 
     /// A list name trimmed, refused when empty or when a list other than
     /// the one at `own` already has it.
-    private func checkedListName(_ name: String, replacing own: Int?) throws -> String {
-        guard !name.trimmed.isEmpty else { throw SeriesProblem.missingListName }
+    private func checkedListName(_ name: String, replacing own: Int?) throws(SeriesProblem) -> String {
+        guard !name.trimmed.isEmpty else { throw .missingListName }
         let taken = lists.enumerated().contains { $0.offset != own && $0.element.name.nameKey == name.nameKey }
-        if taken { throw SeriesProblem.duplicateListName }
-        return name.trimmed
-    }
-
-    /// An item name trimmed, refused when empty or when a position other
-    /// than `own` in the list already has it.
-    private func checkedItemName(_ name: String, in list: SeriesList, replacing own: Int?) throws -> String {
-        guard !name.trimmed.isEmpty else { throw SeriesProblem.missingItemName }
-        if let found = list.index(ofItem: name), found != own { throw SeriesProblem.duplicateItemName }
+        if taken { throw .duplicateListName }
         return name.trimmed
     }
 }

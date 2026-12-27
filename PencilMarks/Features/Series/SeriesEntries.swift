@@ -7,31 +7,33 @@ import Foundation
 struct SeriesEntry: Identifiable, Hashable {
     var id: UUID
     var name: String
-    /// How many saved puzzles are in the series.
-    var puzzleCount: Int
+    var inProgressCount: Int
+    var finishedCount: Int
 
-    /// The count in words, such as "3 puzzles".
-    var puzzleCountText: String {
-        switch puzzleCount {
-        case 0: "No puzzles"
-        case 1: "1 puzzle"
-        default: "\(puzzleCount) puzzles"
-        }
+    /// The counts in words, such as "2 in progress, 1 finished".
+    var countText: String {
+        let parts = [(inProgressCount, "in progress"), (finishedCount, "finished")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)" }
+        return parts.isEmpty ? "No puzzles yet" : parts.joined(separator: ", ")
     }
 }
 
 /// Builds the rows for the list of series.
 enum SeriesEntries {
-    /// One entry per series, by name, each with the number of puzzles
-    /// whose series it is. `puzzleSeriesIDs` holds every saved puzzle's
-    /// series, nil for a puzzle in none.
-    static func make(series: [(id: UUID, name: String)], puzzleSeriesIDs: [UUID?]) -> [SeriesEntry] {
-        var counts: [UUID: Int] = [:]
-        for id in puzzleSeriesIDs.compactMap({ $0 }) {
-            counts[id, default: 0] += 1
+    /// One entry per series, by name, counting the puzzles whose series it
+    /// is. `puzzles` holds every saved puzzle's series, nil for none.
+    static func make(series: [(id: UUID, name: String)],
+                     puzzles: [(seriesID: UUID?, isFinished: Bool)]) -> [SeriesEntry] {
+        var inProgress: [UUID: Int] = [:]
+        var finished: [UUID: Int] = [:]
+        for puzzle in puzzles {
+            guard let id = puzzle.seriesID else { continue }
+            if puzzle.isFinished { finished[id, default: 0] += 1 } else { inProgress[id, default: 0] += 1 }
         }
         return series
-            .map { SeriesEntry(id: $0.id, name: $0.name, puzzleCount: counts[$0.id] ?? 0) }
+            .map { SeriesEntry(id: $0.id, name: $0.name, inProgressCount: inProgress[$0.id] ?? 0,
+                               finishedCount: finished[$0.id] ?? 0) }
             .sorted {
                 // Ties are broken by id so the order never shuffles.
                 let order = $0.name.localizedCaseInsensitiveCompare($1.name)

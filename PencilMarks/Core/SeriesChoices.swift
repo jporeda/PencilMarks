@@ -4,6 +4,26 @@
 import Foundation
 
 extension PuzzleDraft {
+    /// Moves a category from one series list to another, or to none. The
+    /// names it took from `old` are blanked unless `new` has them too, so
+    /// one list's names are never saved into another; other names typed
+    /// stay. The category takes `new`'s name; with no new list it loses
+    /// `old`'s, and a name of its own stays.
+    mutating func move(category: Int, from old: SeriesList?, to new: SeriesList?) {
+        guard categories.indices.contains(category) else { return }
+        if let old {
+            for (index, item) in categories[category].items.enumerated()
+            where old.index(ofItem: item) != nil && new?.index(ofItem: item) == nil {
+                categories[category].items[index] = ""
+            }
+        }
+        if let new {
+            categories[category].name = new.name
+        } else if old != nil {
+            categories[category].name = ""
+        }
+    }
+
     /// Fills a category from a series list: the category takes the list's
     /// name, and its item slots take the chosen names in the list's order
     /// and spelling. Slots left over are blank; chosen names beyond the

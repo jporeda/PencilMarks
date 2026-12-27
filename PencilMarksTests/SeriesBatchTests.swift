@@ -74,7 +74,7 @@ struct SeriesPickerChooseAllTests {
         for (index, item) in typed.enumerated() {
             form.setItemName(item, category: 0, item: index)
         }
-        return SeriesPicker(list: list, of: [people, pets], category: 0, in: form.draft)
+        return SeriesPicker(list: list, category: 0, in: form.draft)
     }
 
     @Test func aListThatFitsIsChosenWhole() {
@@ -224,19 +224,11 @@ struct SeriesNameEntryTests {
         #expect(entry.problem == "empty")
     }
 
-    @Test func onlyAddingNamesKeepsItsSheetOpen() {
-        let list = UUID()
-        let edits: [SeriesNameEdit] = [.renameSeries, .addList, .renameList(list), .renameItem(list: list, index: 0)]
-        #expect(edits.allSatisfy { !$0.addsSeveral })
-        #expect(SeriesNameEdit.addItem(list: list).addsSeveral)
-    }
-
     /// Renaming a series does change what saved puzzles show (the library
     /// line), so its sheet must not say they keep the names they have.
     @Test func renamingASeriesDoesNotClaimPuzzlesKeepTheirNames() throws {
         let hint = try #require(SeriesNameEdit.renameSeries.hint)
         #expect(!hint.contains("keep the names"))
-        #expect(SeriesNameEdit.renameList(UUID()).hint?.contains("keep the names") == true)
     }
 }
 
@@ -244,14 +236,16 @@ struct SeriesNameEntryTests {
 struct RootRouteTests {
     private let deleted = UUID()
 
-    @Test func withSeriesLeftItGoesBackToTheListOfSeries() {
-        let path: [RootRoute] = [.seriesList, .series(deleted)]
-        #expect(RootRoute.path(path, afterDeletingSeries: deleted, seriesRemain: true) == [.seriesList])
+    @Test func itGoesBackToWhereTheSeriesWasOpened() {
+        #expect(RootRoute.path([.series(deleted)], afterDeletingSeries: deleted).isEmpty)
+        let puzzle = RootRoute.puzzle(UUID())
+        #expect(RootRoute.path([puzzle, .series(deleted)], afterDeletingSeries: deleted) == [puzzle])
     }
 
-    @Test func withNoSeriesLeftItGoesBackToTheLibrary() {
-        let path: [RootRoute] = [.seriesList, .series(deleted)]
-        #expect(RootRoute.path(path, afterDeletingSeries: deleted, seriesRemain: false).isEmpty)
+    @Test func backFromAPuzzleGoesToItsSeries() {
+        let puzzle = UUID(), series = UUID()
+        #expect(RootRoute.path(toPuzzle: puzzle, in: series) == [.series(series), .puzzle(puzzle)])
+        #expect(RootRoute.path(toPuzzle: puzzle, in: nil) == [.puzzle(puzzle)])
     }
 
     @Test func whatTheSheetSaysItDid() {

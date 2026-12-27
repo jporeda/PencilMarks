@@ -1,0 +1,202 @@
+// Drives the app the way a person does, for the walk-through tests. Every
+// step checks the app is still running, so a crash fails at the step that
+// caused it.
+
+import XCTest
+
+/// The app with an empty in-memory store, and the steps the tests share.
+@MainActor
+struct AppDriver {
+    let app: XCUIApplication
+
+    /// Starts the app with nothing saved but what the environment asks for, at the largest text size if asked.
+    static func launch(largestText: Bool = false, environment: [String: String] = [:]) -> AppDriver {
+        let app = XCUIApplication()
+        app.launchEnvironment = environment
+        app.launchArguments = ["-uiTestingInMemoryStore"]
+        if largestText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName",
+                                    "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        app.launch()
+        return AppDriver(app: app)
+    }
+
+    func checkRunning(_ step: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(app.state, .runningForeground, "The app stopped after: \(step)", file: file, line: line)
+    }
+
+    /// Taps a button by its exact label, scrolling to reach it.
+    func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(app.buttons.matching(NSPredicate(format: "label == %@", label)), named: label, file: file, line: line)
+    }
+
+    /// Taps the first match that is in front. One behind a sheet can have the same label.
+    func tap(_ matches: XCUIElementQuery, named name: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard let element = reach(matches) else {
+            checkRunning("looking for \(name)", file: file, line: line)
+            XCTFail("\(name) is not on screen. \(onScreen)", file: file, line: line)
+            return
+        }
+        element.tap()
+        checkRunning("tapping \(name)", file: file, line: line)
+    }
+
+    /// The buttons, words and typed text on screen, for a failure's message.
+    private var onScreen: String {
+        let typed = app.descendants(matching: .any).matching(NSPredicate(
+            format: "elementType == %d OR elementType == %d", XCUIElement.ElementType.textField.rawValue,
+            XCUIElement.ElementType.textView.rawValue))
+        return "Buttons: \(app.buttons.allElementsBoundByIndex.map(\.label)). "
+            + "Words: \(app.staticTexts.allElementsBoundByIndex.map(\.label)). "
+            + "Typed: \(typed.allElementsBoundByIndex.map { "\($0.label)=\($0.value ?? "")" })"
+    }
+
+    /// The first match that can be tapped now, or within a time in seconds.
+    /// Looks before it waits, since XCTest's own waits take at least a second.
+    /// `clearOfBar` passes over a row that is partly under the title bar,
+    /// where a tap lands on the bar.
+    func inFront(_ matches: XCUIElementQuery, within time: TimeInterval, clearOfBar: Bool = false) -> XCUIElement? {
+        let end = Date().addingTimeInterval(time)
+        repeat {
+            if let found = matches.allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable }),
+               !(clearOfBar && isUnderBar(found)) { return found }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        } while Date() < end && app.state == .runningForeground
+        return nil
+    }
+
+    /// Whether a row (anything wide, unlike a bar's own buttons) reaches under the front title bar.
+    private func isUnderBar(_ element: XCUIElement) -> Bool {
+        let frame = element.frame
+        guard frame.width > app.frame.width * 0.6, let bar = app.navigationBars.allElementsBoundByIndex.last else {
+            return false
+        }
+        return frame.minY < bar.frame.maxY
+    }
+
+    /// Finds a match, scrolling down and then back up to look for it.
+    private func reach(_ matches: XCUIElementQuery) -> XCUIElement? {
+        if let found = inFront(matches, within: 1.5, clearOfBar: true) { return found }
+        for (start, end, count) in [(0.6, 0.35, 8), (0.35, 0.6, 12)] {
+            for _ in 0..<count where app.state == .runningForeground {
+                drag(from: start, to: end)
+                if let found = inFront(matches, within: 0, clearOfBar: true) { return found }
+            }
+        }
+        return nil
+    }
+
+    private func drag(from start: CGFloat, to end: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: start))
+            .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: end)))
+    }
+
+    /// Fields with this accessibility label; a name that wraps is a text view.
+    func fields(_ label: String) -> XCUIElementQuery {
+        let wanted = NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", label,
+                                 XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue)
+        return app.descendants(matching: .any).matching(wanted)
+    }
+
+    func type(_ text: String, into label: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(fields(label), named: label, file: file, line: line)
+        app.typeText(text)
+        checkRunning("typing \(text) into \(label)", file: file, line: line)
+    }
+
+    /// Types lines into the field that has the keyboard, with Return after
+    /// each. Return goes on its own: sent with the text, letters are lost.
+    func typeLines(_ lines: [String], file: StaticString = #filePath, line: UInt = #line) {
+        for text in lines {
+            app.typeText(text)
+            app.typeText("\n")
+            checkRunning("typing \(text) and Return", file: file, line: line)
+        }
+    }
+
+    // MARK: Series
+
+    /// From the home screen: makes a series and stays on its page.
+    func startSeries(_ name: String) {
+        tap("New Series")
+        typeAtCursor(name, in: "Series name")
+        tap("Save")
+    }
+
+    /// From the home screen: makes a series with these categories, then goes back.
+    func makeSeries(_ name: String, _ categories: [(String, [String])]) {
+        startSeries(name)
+        for (category, names) in categories { addCategory(category, names) }
+        goBack()
+    }
+
+    /// On a series' page: adds a category and its items. Types without
+    /// tapping a field first, so the cursor must already be there. The
+    /// first names are added with Return, the last by Done.
+    func addCategory(_ category: String, _ names: [String]) {
+        tap("Add Category")
+        typeAtCursor(category, in: "Category name")
+        tap("Add Item")
+        for name in names {
+            typeAtCursor(name, in: "Item name")
+            if name != names.last { app.typeText("\n") }
+        }
+        tap("Done")
+        XCTAssertTrue(app.buttons["Delete Category"].waitForExistence(timeout: 4), "back on the category's sheet")
+        tap("Done")
+        XCTAssertTrue(app.navigationBars["Add Category"].waitForNonExistence(timeout: 4), "the sheet closes")
+    }
+
+    /// Pastes a text at the cursor through the field's own menu.
+    func paste(_ text: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
+        UIPasteboard.general.string = text
+        let field = fields(label).firstMatch
+        let item = app.menuItems["Paste"]
+        for _ in 0..<3 where !item.exists {
+            field.press(forDuration: 1.2)
+            _ = item.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(item.exists, "no Paste in \(label)", file: file, line: line)
+        item.tap()
+        checkRunning("pasting into \(label)", file: file, line: line)
+    }
+
+    /// The first button whose label starts this way.
+    func button(startingWith label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+    }
+
+    /// Types once the named field has the cursor. Fails if it never does, or
+    /// if what was typed does not arrive (a very busy machine can lose keys).
+    func typeAtCursor(_ text: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let focused = fields(label).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 4), "\(label) has no cursor", file: file, line: line)
+        app.typeText(text)
+        let filled = fields(label).matching(NSPredicate(format: "value CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(filled.waitForExistence(timeout: 4), "\(text) did not arrive in \(label)", file: file, line: line)
+        checkRunning("typing \(text) into \(label)", file: file, line: line)
+    }
+
+    func goBack() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        checkRunning("going back")
+    }
+
+    // MARK: Menus
+
+    /// Opens a menu and chooses an item. Opens it again if the first tap
+    /// was lost to an animation; never scrolls, which would close it.
+    func choose(_ item: String, from menu: String, file: StaticString = #filePath, line: UInt = #line) {
+        let items = app.buttons.matching(NSPredicate(format: "label == %@", item))
+        for _ in 0..<2 {
+            tap(menu, file: file, line: line)
+            if let found = inFront(items, within: 5) {
+                found.tap()
+                checkRunning("choosing \(item) from \(menu)", file: file, line: line)
+                return
+            }
+        }
+        XCTFail("\(item) is not in \(menu): \(app.buttons.allElementsBoundByIndex.map(\.label))", file: file, line: line)
+    }
+}

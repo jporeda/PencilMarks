@@ -48,28 +48,37 @@ private struct SetupCountStepper: View {
     }
 }
 
-/// One category's name and its items.
+/// One category's name and its items. In a series that has categories, the
+/// category is chosen from a menu and its names can be chosen too.
 struct SetupCategorySection: View {
     @Binding var form: SetupForm
+    /// The puzzle's series. A constant with no series gives plain name fields.
+    var series: Binding<SetupSeries> = .constant(SetupSeries())
     let category: Int
     let focus: FocusState<SetupField?>.Binding
     /// Return was pressed in this field; the screen moves on from it.
     let onReturn: (SetupField) -> Void
-    /// Opens the picker for this category. Nil when there is no series
-    /// list it could take names from, which hides the button.
-    var onChooseFromSeries: (() -> Void)?
+    /// Opens the names of the series category this one is set to.
+    var onChooseNames: () -> Void = {}
 
     var body: some View {
         Section("Category \(category + 1)") {
-            if let onChooseFromSeries {
-                Button("Choose from Series", systemImage: "list.bullet", action: onChooseFromSeries)
-                    .accessibilityLabel("Choose category \(category + 1) from series")
+            if series.wrappedValue.offersCategories {
+                SetupCategoryMenu(form: $form, series: series, category: category, focus: focus)
             }
-            field(.categoryName(category), prompt: "Category name",
-                  accessibilityName: "Category \(category + 1) name",
-                  text: Binding { form.categoryName(category) }
-                      set: { form.setCategoryName($0, category: category) })
-                .font(.headline)
+            if series.wrappedValue.typesName(of: category, in: form.draft) {
+                field(.categoryName(category), prompt: "Category name",
+                      accessibilityName: "Category \(category + 1) name",
+                      text: Binding { form.categoryName(category) } set: { name in
+                          series.wrappedValue.startTypingName(of: category)
+                          form.setCategoryName(name, category: category)
+                      })
+                    .font(.headline)
+            }
+            if series.wrappedValue.list(for: category, in: form.draft) != nil {
+                Button("Choose Names", systemImage: "list.bullet", action: onChooseNames)
+                    .accessibilityLabel("Choose names from \(form.categoryName(category))")
+            }
             // Positions are the identity: an item is "the third item".
             ForEach(0..<form.itemCount, id: \.self) { item in
                 field(.item(category: category, item: item), prompt: "Item \(item + 1)",

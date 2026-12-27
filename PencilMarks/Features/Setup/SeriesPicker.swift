@@ -1,6 +1,5 @@
-// What is ticked in the "Choose from Series" picker for one category: the
-// names of one series list, plus names already typed that no list of the
-// series has. No views here.
+// What is ticked in the "Choose Names" picker for one category: the
+// names of one series list, plus names typed that the list does not have. No views here.
 
 import Foundation
 
@@ -10,25 +9,22 @@ struct SeriesPicker: Equatable {
     let list: SeriesList
     /// The number of item slots in the category.
     let limit: Int
-    /// Names typed in the category that no list of the series has, in slot
-    /// order. They start ticked so choosing from the list never loses them.
-    let extras: [String]
+    /// Names typed that the list does not have: those in the category, in
+    /// slot order, then those added in the picker. They start ticked so
+    /// choosing from the list never loses them.
+    private(set) var extras: [String]
     /// The ticked names, in the form names are compared in.
     private var tickedKeys: Set<String>
 
     /// Starts with the list's names that are already in the category
     /// ticked, and typed names new to the series ticked as extras.
-    /// `seriesLists` holds every list of the series: a name that belongs
-    /// to another of them (the list the category used before) is dropped,
-    /// so it is not saved into this list.
-    init(list: SeriesList, of seriesLists: [SeriesList], category: Int, in draft: PuzzleDraft) {
+    init(list: SeriesList, category: Int, in draft: PuzzleDraft) {
         self.list = list
         let slots = draft.categories.indices.contains(category) ? draft.categories[category].items : []
         limit = slots.count
         var seen = Set<String>()
         extras = slots.map(\.trimmed).filter { name in
             !name.isEmpty && list.index(ofItem: name) == nil
-                && !seriesLists.contains { $0.index(ofItem: name) != nil }
                 && seen.insert(name.nameKey).inserted
         }
         let chosen = draft.chosenItems(of: list, in: category)
@@ -51,6 +47,20 @@ struct SeriesPicker: Equatable {
         } else if chosenCount < limit {
             tickedKeys.insert(name.nameKey)
         }
+    }
+
+    /// Ticks a name typed in the picker, adding it to the extras when it
+    /// is new. Returns what is wrong with it, in words, or nil.
+    mutating func add(_ text: String) -> String? {
+        let name = text.trimmed
+        if name.isEmpty { return SeriesProblem.missingItemName.errorDescription }
+        if isTicked(name) { return "That name is already chosen." }
+        guard chosenCount < limit else { return "Every place is taken. Untick a name first." }
+        if list.index(ofItem: name) == nil, !extras.contains(where: { $0.nameKey == name.nameKey }) {
+            extras.append(name)
+        }
+        tickedKeys.insert(name.nameKey)
+        return nil
     }
 
     // MARK: Choosing many at once

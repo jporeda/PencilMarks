@@ -24,15 +24,21 @@ leads to another screen takes a closure; `RootView` supplies it.
 - `GridDefinition`: categories and items, and the staircase layout
   (`rowCategories`, `columnCategories`, `blocks`).
 - `CellAddress`: one square, the pairing of two `ItemRef`s.
-- `GridWork`: the person's own marks with undo and redo.
+- `GridWork`: the person's own marks with undo and redo. Each step is a
+  `GridChange`: every square one Undo takes back together, and what it was.
 - `HelpSettings`: the three kinds of help.
 - `GridInference.evaluate`: the person's marks plus help marks, conflicts
   and whether the grid is filled, as a `GridEvaluation`.
 - `PuzzleDraft`: a puzzle being typed in or imported; `problems` lists
   what stops it being saved.
+- `ItemIcon`: the symbol and color of one name in a series, or the name's
+  letter and a color. A letter is saved as `ItemIcon.letterSymbol` and always
+  read from the name. `ItemIconBank` holds the symbols on offer, by group;
+  a name none of their words match starts as a letter. `SeriesList` stores
+  each item's icon by name.
 - `PuzzleSeries` and `SeriesList`: a series' name and its lists of names
   (people, places, things), with the rules for editing them. A list may
-  hold more names than one puzzle uses (up to 12 lists of 40 names).
+  hold any number of names, and a series any number of lists. The person sees a list called a category.
   `PuzzleSeries.merge` takes in a saved puzzle's names;
   `PuzzleDraft.fill(category:from:choosing:)` fills a category from a list.
 - `PuzzleGenerator.generate`: makes a puzzle from a `GeneratorRequest`
@@ -48,7 +54,16 @@ leads to another screen takes a closure; `RootView` supplies it.
 - `PuzzleStore`: creates and deletes records, and puts puzzles in and out
   of series.
 - `GridPuzzleSession`: one open puzzle. Views read its properties and
-  change the puzzle only through its methods.
+  change the puzzle only through its methods. See "Working on a puzzle".
+
+## Walk-through tests
+
+`PencilMarksUITests` runs the app with an empty in-memory store and goes
+through making series and setting up puzzles. `AppDriver` holds the steps
+and fails at the step after which the app stopped. The tests of the puzzle
+screen start with a ready puzzle: `PuzzleSeed` goes to the app as JSON in
+the environment, and `UITestingPuzzle` (debug builds only) saves it in the
+in-memory store.
 
 ## Series
 
@@ -56,26 +71,55 @@ A puzzle in a series keeps its own copy of every name. The series is only
 a source of names to choose from when setting a puzzle up, so editing or
 deleting a series never changes a saved puzzle or its marks; deleting one
 leaves its puzzles in no series. Names are matched ignoring case and
-surrounding spaces, and the spelling already in the series wins.
+surrounding spaces, and the spelling already in the series wins. No
+series sees another's names: when the setup form's series is changed,
+`SetupForm.leave` clears the names it took from the first one.
 
-Screens: the library row names a puzzle's series, and its Series button
-(shown once a series exists) opens `Features/Series/`: the list of
-series, then one series to edit. An open puzzle's More menu opens
+Screens: the home screen (`LibraryScreen`) shows Random at the top, then
+the series (`SeriesHomeSection`, with a + that makes one and
+`SeriesHomeDialogs` for its sheet and delete alert), then the saved
+puzzles that are in no series. The person's own puzzles are typed in or
+imported from the Add Puzzle menu.
+
+Tapping a series opens `SeriesDetailScreen`. A new series is guided
+(`SeriesGuideSections`, from `SeriesSetupGuide`): how many of 3 categories
+are ready, suggested ones, and one next step. The guide goes for good once
+3 are ready or the series has had a puzzle, which `SeriesRecord.isSetUp`
+remembers. Then New Puzzle is the main button, and from the first puzzle the
+categories fold to a row that opens `CategoriesScreen`; more than 3 finished
+puzzles fold to a row as well. The bar shows the series' name
+(`SeriesBarTitle`) once the one on the page has scrolled away. The puzzles are listed with
+`PuzzleListSections`, which the home screen also uses. New Puzzle opens
+`NewPuzzleSheet`, which asks who makes the puzzle: the app
+(`MakeSeriesPuzzleScreen`, off until `SeriesPuzzleForm.whatIsMissing` is
+nil), or the person, by typing or importing. `RootView` opens each of those
+set to the series. Back from a puzzle goes to its series
+(`RootRoute.path(toPuzzle:in:)`).
+
+A category is added and changed in `CategorySheet`, a full sheet that saves
+as it goes. `CategoryEditor` holds its rules: a new category is saved once
+its name is good and the person leaves the name, taps Add Item or taps Done;
+until then there is a Cancel. After that every item added, changed or
+deleted is saved at once, and a deleted item can be put back with Undo.
+Items are added in `AddingBox`, which stays open between names and takes a
+pasted list (`AddingEntry` and `PastedNames` hold its rules), and changed in
+`ItemPopup`. Both are a `SeriesBox`, which keeps its buttons above the
+keyboard at every text size. An open puzzle's More menu opens
 `PuzzleSeriesSheet` to put it in a series, move it or take it out. These
 screens save through `SeriesEditor`, which answers with the wording of
 what went wrong; `SeriesNameEdit` is each edit that asks for one name and
-`SeriesNameEntry` the rules for Return, Save and Done in its sheet (the
-sheet that adds names to a list stays open for several). The series sheet
+`SeriesNameEntry` the rules for Return, Save and Done in its sheet. The series sheet
 of a puzzle stays open after each change and shows the result at the top.
-Deleting a series from its own page goes back to the list of series, or
-to the library when none is left (`RootRoute.path`).
+Deleting a series from its own page goes back to the home screen
+(`RootRoute.path(_:afterDeletingSeries:)`).
 
 Setting a puzzle up (`Features/Setup/`): `SetupSeriesSection` is the
 Series row (none, a saved series, or a new one's name) and `SetupSeries`
-its state. `SeriesPickerScreen` is the "Choose from Series" sheet for one
-category and `SeriesPicker` its ticks, with "choose all" and "choose
-none". A new puzzle starts in the series the last one was saved in
-(`LastSeries`, in `UserDefaults`). `PuzzleSetupScreen` hands the
+its state. When the series has lists, `SetupCategoryMenu` sets each of the
+puzzle's categories to one of them or to a new one. `SeriesPickerScreen` is
+the "Choose Names" sheet, which offers only that list's names and takes
+new ones; `SeriesPicker` is its ticks, with "choose all" and "choose none". A new puzzle starts in the series the last one was saved in
+(`LastSeries`, in `UserDefaults`), or in the series it was started from. `PuzzleSetupScreen` hands the
 chosen series to `PuzzleStore.createGridPuzzle(from:in:)` through
 `RootView`. With a series chosen, two categories may not share a name.
 
@@ -91,7 +135,40 @@ puzzle's names are still saved and `saveError` says so.
 
 The stored shape changes only in ways SwiftData migrates by itself (a new
 optional field, a new record type). `SeriesMigrationTests` opens a store
-saved in the earlier shape.
+saved in the earlier shape, and `MadeCluesMigrationTests` one saved before
+made clues and places were kept.
+
+## Working on a puzzle
+
+`GridPuzzleSession.swift` holds the state, saves it, and has the few
+methods that may change it (`changeWork`, `changeClues`, `changePlace`).
+What the person can do is in its extensions: `+Marks`, `+Clues`, `+Place`
+and `+Check`. The rules and all wording are in `Core/`.
+
+- **Marks.** `tap` does what the chosen `MarkTool` says, and `slide` crosses
+  out several squares. Every action sets `status` (`PuzzleStatus`), the one
+  line above the bottom bar, with at most one button (`PuzzleOffer`, done by
+  `accept`). What a match crosses out joins the match's own `GridChange`.
+  Crosses that "came with" a match are not recorded: they are the crosses
+  in its row and column that no other match explains (`MarkRules`).
+- **Restart** is a `GridChange` too, with the clue states and whether the
+  puzzle was finished. No other step touches clues.
+- **Clues.** `ClueState` is read from the two flags `Clue` stores.
+  `ClueSubject` is the names in a clue and its places in the grid, from the
+  made clue's data or else from its words (`NameFinder`).
+- **Place.** `PuzzlePlace` is the section, clue and square the person was at.
+  Saving it leaves `PuzzleRecord.updatedAt` alone.
+- **Checking.** A made puzzle's clues are kept as `MadeClue`s in
+  `PuzzleRecord.madeCluesData`, written once, so deleting a clue loses
+  nothing. `CheckBlocker` says why a puzzle can't be checked. When the
+  person asks, `AnswerKey` solves the clues off the main thread and
+  `MarkCheck` compares; the answer stays in memory and is never saved. A
+  result goes when a mark or a clue changes, also while it is worked out.
+- **Hints.** `HintFinder` gives the easiest next mark from the marks and
+  the made clues, never from the answer. `PlacesToLook` uses the marks only.
+
+A history saved before `GridChange` existed has one square per step;
+`GridChange.init(from:)` reads both shapes.
 
 ## Making a puzzle
 
@@ -100,7 +177,8 @@ thread). `PuzzleGenerator.generate` draws names from
 a `PuzzleTheme` (`PuzzleNaming`), then tries a few times
 (`ClueSelection.attempt`): pick a random answer, draw true clues
 (`CluePool`), add them until the level's rules finish the grid, then take
-away every clue those rules can do without. The answer is not kept.
+away every clue those rules can do without. The answer is not kept; the
+clues are, as data.
 
 The rules work on a `CandidateGrid` (which pairings are still possible)
 and come in three levels, which are also the three `PuzzleDifficulty`
@@ -116,11 +194,69 @@ from `SeededRandom`, and nothing on the way iterates a `Set` or
 The order of `ThemeBank.all`, of each theme's lists, and of the draws in
 `CluePool` and `PuzzleNaming` is part of what a seed means.
 
-The screen is `Features/Make/`: `MakePuzzleScreen` is the "Make a
-Puzzle" sheet, `PuzzleMaker` its state (generates off the main thread,
-saves once, holds back to say when the level came out different), and
-`MakePuzzleForm` (Core) the choices. `PuzzleStore.createMadePuzzle` saves
+A series' puzzle goes through the same steps from a
+`SeriesGeneratorRequest`. Nothing is known of how its categories relate or
+whether one is in order, so its clues say only what goes with what, there
+are no comparison clues, and it is made easy or hard, never medium (whose
+rules re-read comparisons).
+
+The screens are in `Features/Make/`: `MakePuzzleScreen` is the "Random
+Puzzle" sheet and `MakeSeriesPuzzleScreen` the one for a series. Both are a
+`MakeSheet`, with `PuzzleMaker` as its state (generates off the main thread,
+saves once), and `MakePuzzleForm` (Core) the choices: how many categories
+and how many items. The seed draws the level and the theme. `PuzzleStore.createMadePuzzle` saves
 the result, numbering a title the library already has (`MadeTitle`).
+
+## The puzzle screen
+
+`GridPuzzleScreen` (`Features/Puzzle/`) is the title bar, its menu and the
+page that is open (`PuzzlePage`, one full-screen cover whose content
+changes in place, without animation). `PuzzleWorkspace` is everything
+under the bar, in one column at most 600 points wide.
+
+- `PuzzleRoom.fit` shares out the height and picks the form by the room
+  there is, never by the puzzle's size: `.list` (tabs over the clue list,
+  `CluesArea`), `.short` when the list would get under 120 points
+  (`ShortClueArea`, one clue), and `.card` at the accessibility text sizes
+  (`ClueCard`). 3 categories of 3 are played as a whole grid.
+- `BoardLayout` (`Features/Board/`) sizes the squares and the names around
+  them from measured words. It measures every name of the puzzle, so each
+  section has the same sizes; `showing(_:of:)` gives it the open section's
+  squares. Icons go first when room is short, then the text gets smaller,
+  and only then do the squares scroll under their names.
+  Squares are 38 points wide or more, or 36 when that keeps every column in
+  view. When rows scroll, the last one is cut near its middle on purpose.
+- `GridBoard` draws it. `BoardSquares` is one drawing plus an
+  accessibility element for each square. `BoardTouch` holds the finger in
+  an object of its own, so a slide redraws the names, the pressed squares
+  and the status row only.
+- `BoardTouchTracker` decides what a finger means, as pure maths.
+  `SquareTouchRecognizer` takes a touch as soon as it lands, so sliding
+  right never swipes back, and gives a drag along a scrolling axis to the
+  scroll view.
+- `StatusRow` says one thing at a time: the square under the finger, a
+  check that is running, or `session.status` with at most one button. A
+  full grid that is wrong shows a `HelpCard`; a solved one opens
+  `SolvedPage`.
+
+## The puzzle's pages
+
+`Features/PuzzlePages/` holds the pages over the grid. Each is given the
+`GridPuzzleSession` and an `onClose` closure; a page that leads somewhere
+in the grid opens it through the session first, then closes. The folder
+depends on no other feature.
+
+- `HelpPage`: `PlacesToLook`, a hint, a check, and `HelpSwitches`.
+  `HelpRequest` times the wait and drops cancelled results. What was found
+  shows on a `HelpCard`; `HelpCardContent` is its words and buttons at each
+  step, as data. A solved puzzle closes the page and has no card.
+- `AllCluesPage`: tabs for the clues (`ClueList`), `MatchesTable` and
+  `NotesEditor`. `NameCluesPage` is the same page for one name's clues.
+- `ClueDetailPage`: one clue; with `onOpenAllClues` it is also the "More"
+  page of the largest text sizes.
+
+A page speaks its own results to VoiceOver (`PageAnnouncement`), so the
+screen under it should not speak `session.status` while a page is open.
 
 ## Rules for screens
 
@@ -130,9 +266,9 @@ the result, numbering a title the library already has (`MadeTitle`).
   in full, on every device size and at every text size. Wrap or give the
   name its own row; never truncate.
 - Marks that help added look different from the person's own marks.
-- An open puzzle's name is drawn beside Back at every width
-  (`.toolbarRole(.editor)`); `PuzzleTitleHostedTests` checks it, and
-  should be run on an iPad simulator as well as an iPhone.
+- An open puzzle's name is a `PuzzleTitle` beside Back, not the system's
+  title, so it can take two lines. A title bar holds its own text size
+  down, so what is in it is told about the largest text sizes.
 - Return in the setup and Edit Names forms moves on through
   `ScrollViewProxy.advance`, which scrolls the next field into view.
 

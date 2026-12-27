@@ -35,13 +35,24 @@ struct GeneratedPuzzle: Sendable {
     let matchesRequest: Bool
     /// Attempts used, 1 or more.
     let attempts: Int
-    let themeID: String
+    /// The theme its names came from; nil for a puzzle made from a series.
+    let themeID: String?
 }
 
 /// Why a request could not be answered.
 enum GeneratorError: Error, Equatable {
     case sizeOutOfRange
     case unknownTheme
+}
+
+/// What to make a series' puzzle from: the categories to use, each with at
+/// least `itemCount` items.
+struct SeriesGeneratorRequest: Hashable, Sendable {
+    var title: String
+    var lists: [SeriesList]
+    var itemCount: Int
+    var difficulty: PuzzleDifficulty
+    var seed: UInt64
 }
 
 /// The puzzle maker.
@@ -62,21 +73,43 @@ enum PuzzleGenerator {
         var naming = SeededRandom(seed: master.next())
         let theme = try theme(for: request, using: &naming)
         let names = PuzzleNaming.names(from: theme, shape: shape, using: &naming)
+        return make(names, shape: shape, difficulty: request.difficulty, themeID: theme.id, using: &master)
+    }
 
+    /// The same for a series' puzzle. Its categories have no order, so it
+    /// has no comparison clues. Throws only for an unsupported size or a
+    /// category with too few items.
+    static func generate(_ request: SeriesGeneratorRequest) throws -> GeneratedPuzzle {
+        let shape = GridShape(categoryCount: request.lists.count, itemCount: request.itemCount)
+        guard shape.isSupported, request.lists.allSatisfy({ $0.items.count >= request.itemCount }) else {
+            throw GeneratorError.sizeOutOfRange
+        }
+        var master = SeededRandom(seed: request.seed)
+        var naming = SeededRandom(seed: master.next())
+        let names = PuzzleNaming.names(from: request.lists, title: request.title,
+                                       itemCount: request.itemCount, using: &naming)
+        return make(names, shape: shape, difficulty: request.difficulty, themeID: nil, using: &master)
+    }
+
+    /// Tries for clues of the asked level and words them with `names`.
+    private static func make(_ names: PuzzleNames, shape: GridShape, difficulty: PuzzleDifficulty,
+                             themeID: String?, using master: inout SeededRandom) -> GeneratedPuzzle {
+        let isLastOrdered = names.vocabulary.comparisons != nil
         var best: ClueAttempt?
         var bestIsSound = false
         var work = 0
         var used = 0
         for number in 1...attemptLimit(for: shape) {
             var random = SeededRandom(seed: master.next())
-            let attempt = ClueSelection.attempt(shape: shape, target: request.difficulty, using: &random)
+            let attempt = ClueSelection.attempt(shape: shape, target: difficulty,
+                                                isLastOrdered: isLastOrdered, using: &random)
             used = number
             work += attempt.solverRuns * shape.categoryCount * shape.itemCount
             let isSound = hasOneAnswer(attempt, shape: shape)
-            let isMatch = isSound && attempt.grade.level == request.difficulty
+            let isMatch = isSound && attempt.grade.level == difficulty
             // An unsound attempt (a bug) is kept only until a sound one turns up.
             if best == nil || isMatch || (isSound && !bestIsSound)
-                || (isSound && isCloser(attempt.grade, than: best?.grade, to: request.difficulty)) {
+                || (isSound && isCloser(attempt.grade, than: best?.grade, to: difficulty)) {
                 best = attempt
                 bestIsSound = isSound
             }
@@ -89,8 +122,8 @@ enum PuzzleGenerator {
         return GeneratedPuzzle(
             draft: PuzzleDraft(title: names.title, categories: names.vocabulary.categories, clueTexts: texts),
             clues: best.clues, grade: best.grade,
-            matchesRequest: bestIsSound && best.grade.level == request.difficulty,
-            attempts: used, themeID: theme.id)
+            matchesRequest: bestIsSound && best.grade.level == difficulty,
+            attempts: used, themeID: themeID)
     }
 
     /// Most attempts one call may make: max(8, 960 / (K * N)).

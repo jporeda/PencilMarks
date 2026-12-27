@@ -1,31 +1,31 @@
-// The fonts the board's names are both measured and drawn in, so the
-// room worked out for a name is the room it really takes.
+// The fonts the grid's names are measured and drawn in, so the room worked
+// out for a name is the room it takes.
 
 import SwiftUI
 import UIKit
 
-/// The two fonts of the board at one text size: one for item names and
-/// one (heavier) for category names. Layout measures with the same
-/// `UIFont` values that the labels are drawn with.
+/// The sizes of the names beside the squares, down the side and across the top.
 struct BoardFonts: Equatable {
-    /// Item names.
-    let label: UIFont
-    /// Category names.
-    let header: UIFont
+    var side: CGFloat
+    var head: CGFloat
 
-    /// Fonts for a Dynamic Type size. Narrow screens use a slightly
-    /// smaller style so eight columns and their names fit side by side.
-    init(dynamicTypeSize: DynamicTypeSize, isCompact: Bool) {
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
-        label = UIFont.preferredFont(forTextStyle: isCompact ? .caption1 : .footnote, compatibleWith: traits)
-        header = UIFont.systemFont(ofSize: label.pointSize, weight: .semibold)
+    /// The largest a name beside the squares grows to.
+    static let largest: CGFloat = 22
+
+    /// The font a name is drawn in. A name in the clue being read is heavier.
+    static func font(size: CGFloat, isBold: Bool) -> Font {
+        Font(uiFont(size: size, isBold: isBold) as CTFont)
     }
 
-    var labelFont: Font { Font(label as CTFont) }
-    var headerFont: Font { Font(header as CTFont) }
+    private static func uiFont(size: CGFloat, isBold: Bool) -> UIFont {
+        .systemFont(ofSize: size, weight: isBold ? .bold : .regular)
+    }
 
-    var labelMeasurer: BoardTextMeasurer { Self.measurer(for: label) }
-    var headerMeasurer: BoardTextMeasurer { Self.measurer(for: header) }
+    /// Measures names in the heavier weight, so a name keeps its place and
+    /// its lines when it turns bold.
+    static func measurer(size: CGFloat) -> BoardTextMeasurer {
+        measurer(for: uiFont(size: size, isBold: true))
+    }
 
     /// Measurements of a font for `BoardTextFitting`.
     static func measurer(for font: UIFont) -> BoardTextMeasurer {

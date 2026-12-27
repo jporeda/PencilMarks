@@ -3,57 +3,35 @@
 
 import Foundation
 
-/// One edit that needs a name typed: renaming the series, a list or a
-/// name, or adding a list or a name.
+/// One edit that needs a name typed: naming a new series, or renaming one.
 enum SeriesNameEdit: Identifiable, Hashable {
+    /// Naming a series that is not saved yet; `SeriesEditor.create` saves it.
+    case newSeries
     case renameSeries
-    case addList
-    case renameList(SeriesList.ID)
-    case addItem(list: SeriesList.ID)
-    case renameItem(list: SeriesList.ID, index: Int)
 
     var id: Self { self }
 
     /// The heading shown while typing.
     var title: String {
         switch self {
+        case .newSeries: "New Series"
         case .renameSeries: "Rename Series"
-        case .addList: "New List"
-        case .renameList: "Rename List"
-        case .addItem: "Add Names"
-        case .renameItem: "Change Name"
         }
     }
 
     /// What the text field is called, shown while it is empty and read by VoiceOver.
     var fieldName: String {
         switch self {
-        case .renameSeries: "Series name"
-        case .addList, .renameList: "List name"
-        case .addItem, .renameItem: "Name"
+        case .newSeries, .renameSeries: "Series name"
         }
     }
 
     /// A line of explanation under the field, where one helps.
     var hint: String? {
         switch self {
-        case .addList: "A list is a group of names to choose from, such as People or Places."
-        case .renameSeries: "Only the series' name changes. Its puzzles and lists stay as they are."
-        case .renameList, .renameItem: "Puzzles you have already saved keep the names they have."
-        case .addItem: "Press Return to add the name and type another. Tap Done when you have finished."
+        case .newSeries: "Next you add its categories, such as People, Places or Things."
+        case .renameSeries: "Only the series' name changes. Its puzzles and categories stay as they are."
         }
-    }
-
-    /// True for the edit whose sheet stays open to take one name after another.
-    var addsSeveral: Bool {
-        if case .addItem = self { return true }
-        return false
-    }
-
-    /// True for the edit that can also remove what it names.
-    var canRemove: Bool {
-        if case .renameItem = self { return true }
-        return false
     }
 
     /// The text the field starts with: the name being changed, or nothing
@@ -62,14 +40,8 @@ enum SeriesNameEdit: Identifiable, Hashable {
         switch self {
         case .renameSeries:
             return series.name
-        case .addList, .addItem:
+        case .newSeries:
             return ""
-        case .renameList(let id):
-            return series.lists.first { $0.id == id }?.name ?? ""
-        case .renameItem(let id, let index):
-            guard let list = series.lists.first(where: { $0.id == id }),
-                  list.items.indices.contains(index) else { return "" }
-            return list.items[index]
         }
     }
 
@@ -77,18 +49,8 @@ enum SeriesNameEdit: Identifiable, Hashable {
     /// leaves the series alone when the name is refused.
     func apply(_ text: String, to series: inout PuzzleSeries) throws {
         switch self {
-        case .renameSeries: try series.rename(to: text)
-        case .addList: try series.addList(named: text)
-        case .renameList(let id): try series.renameList(id, to: text)
-        case .addItem(let id): try series.addItem(text, to: id)
-        case .renameItem(let id, let index): try series.renameItem(at: index, in: id, to: text)
+        case .newSeries, .renameSeries: try series.rename(to: text)
         }
-    }
-
-    /// Removes what the edit names. Only `renameItem` can.
-    func remove(from series: inout PuzzleSeries) throws {
-        guard case .renameItem(let id, let index) = self else { throw SeriesProblem.notFound }
-        try series.removeItem(at: index, in: id)
     }
 }
 

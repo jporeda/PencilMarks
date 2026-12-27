@@ -23,7 +23,7 @@ struct SetupSeriesSection: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                row
+                SetupMenuRow(title: "Series", value: series.label)
             }
             .accessibilityLabel("Series")
             .accessibilityValue(series.label)
@@ -40,20 +40,26 @@ struct SetupSeriesSection: View {
             Text(SetupWording.seriesFooter(for: series))
         }
     }
+}
 
-    /// "Series" and the choice side by side, or one above the other when a
-    /// long name or large text needs the width, so the name is never cut off.
-    private var row: some View {
+/// A menu's row: what it sets and what it is set to, side by side, or one
+/// above the other when a long name or large text needs the width, so the
+/// name is never cut off.
+struct SetupMenuRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack {
-                Text("Series").foregroundStyle(Color.primary)
+                Text(title).foregroundStyle(Color.primary)
                 Spacer(minLength: 12)
-                Text(series.label)
+                Text(value)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Series").foregroundStyle(Color.primary)
-                Text(series.label)
+                Text(title).foregroundStyle(Color.primary)
+                Text(value)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -15,6 +15,10 @@ final class SeriesRecord {
     var createdAt: Date = Date()
     /// When the series' name or lists last changed.
     var updatedAt: Date = Date()
+    /// True once the series has been ready for the app to make a puzzle, or
+    /// has had one; its page then never goes back to guiding the person. Nil
+    /// until then, and in a series saved before this was stored.
+    var isSetUp: Bool?
 
     init(title: String) {
         self.title = title

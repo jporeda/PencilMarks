@@ -6,15 +6,16 @@ import Foundation
 
 /// The names and phrases of one made puzzle.
 struct PuzzleVocabulary: Sendable {
-    /// What the first category's items are, e.g. "people".
-    let entityPlural: String
+    /// What the first category's items are, e.g. "people"; nil when that is not known.
+    let entityPlural: String?
     /// As in the draft.
     let categories: [PuzzleCategory]
     /// Per category: whether its items are lowercased inside a sentence.
     let lowercasedInClues: [Bool]
     /// Per category.
     let phrases: [CategoryPhrases]
-    let comparisons: ComparisonPhrases
+    /// Nil when no category is ordered, so there are no comparison clues.
+    let comparisons: ComparisonPhrases?
     /// Index steps-1, for steps 1...N-1.
     let gapTexts: [String]
 }
@@ -35,7 +36,6 @@ enum ClueWording {
     }
 
     private static func body(for clue: GridClue, in words: PuzzleVocabulary, variant: Int) -> String {
-        let comparisons = words.comparisons
         switch clue {
         case let .same(a, b):
             return subject(a, words) + " " + fill(words.phrases[b.category].positive, item: b, words)
@@ -45,6 +45,16 @@ enum ClueWording {
             return subject(a, words) + " " + either(b, c, words)
         case let .allDifferent(list):
             return differentOnes(list, words)
+        case .before, .exactly, .adjacent:
+            return comparison(clue, words, variant: variant)
+        }
+    }
+
+    private static func comparison(_ clue: GridClue, _ words: PuzzleVocabulary, variant: Int) -> String {
+        guard let comparisons = words.comparisons else { return "" }
+        switch clue {
+        case .same, .different, .either, .allDifferent:
+            return ""
         case let .before(a, b, _):
             return variant == 0 ? fill(comparisons.lower, a, b, words) : fill(comparisons.higher, b, a, words)
         case let .exactly(a, b, steps, _):
@@ -56,10 +66,15 @@ enum ClueWording {
         }
     }
 
-    /// An item's name as written inside a sentence.
+    /// An item's name as written inside a sentence. A name two categories
+    /// share is followed by its category: "Rose (Flowers)".
     private static func name(_ ref: ItemRef, _ words: PuzzleVocabulary) -> String {
         let name = words.categories[ref.category].items[ref.item]
-        return words.lowercasedInClues[ref.category] ? name.lowercased() : name
+        let written = words.lowercasedInClues[ref.category] ? name.lowercased() : name
+        let isShared = words.categories.enumerated().contains { index, category in
+            index != ref.category && category.items.contains { $0.nameKey == name.nameKey }
+        }
+        return isShared ? "\(written) (\(words.categories[ref.category].name))" : written
     }
 
     /// The phrase that points at an item's row: "the person who baked the scones".
@@ -97,8 +112,12 @@ enum ClueWording {
     /// and Ben". The count comes first and semicolons keep long parts apart.
     private static func differentOnes(_ list: [ItemRef], _ words: PuzzleVocabulary) -> String {
         let parts = list.map { shortened(subject($0, words)) }
+        guard let entityPlural = words.entityPlural else {
+            // Bare names, short enough for commas.
+            return "No two of these go together: " + parts.dropLast().joined(separator: ", ") + " and " + (parts.last ?? "")
+        }
         let joined = parts.dropLast().joined(separator: "; ") + "; and " + (parts.last ?? "")
-        return "These are \(OrderedScale.word(for: list.count)) different \(words.entityPlural): " + joined
+        return "These are \(OrderedScale.word(for: list.count)) different \(entityPlural): " + joined
     }
 
     /// "the person who baked the scones" as "the one who baked the scones".

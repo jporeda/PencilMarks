@@ -10,7 +10,13 @@ struct PencilMarksApp: App {
 
     init() {
         let inMemory = ProcessInfo.processInfo.arguments.contains("-uiTestingInMemoryStore")
-        container = Result { try PuzzleStore.makeContainer(inMemory: inMemory) }
+        container = Result {
+            let container = try PuzzleStore.makeContainer(inMemory: inMemory)
+            #if DEBUG
+            if inMemory { try UITestingPuzzle.addIfAsked(to: container) }
+            #endif
+            return container
+        }
     }
 
     var body: some Scene {

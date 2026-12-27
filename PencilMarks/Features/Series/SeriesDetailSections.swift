@@ -1,71 +1,168 @@
-// The sections of the series screen: the series' name, and one per list.
+// The pieces of a series' page: its name with New Puzzle, the guide to
+// setting it up, and its categories.
 
 import SwiftUI
 
-/// The series' name, which wraps, and how many puzzles are in the series.
-struct SeriesNameSection: View {
+/// The series' name, which wraps, and once it is set up the button that starts a puzzle in it.
+struct SeriesTopSection: View {
     let name: String
-    let puzzleCount: Int
-    let onRename: () -> Void
+    /// Nil while the series is still being set up, when another button is the one to press.
+    let onNewPuzzle: (() -> Void)?
+    /// Told whether the name can be seen as the page scrolls.
+    var onNameVisible: (Bool) -> Void = { _ in }
 
     var body: some View {
         Section {
-            Button(action: onRename) {
-                SeriesEditableName(name: name, font: .title3.weight(.semibold))
+            VStack(alignment: .leading, spacing: 14) {
+                Text(name)
+                    .font(.title.weight(.bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .onScrollVisibilityChange(threshold: 0.1, onNameVisible)
+                if let onNewPuzzle {
+                    SeriesMainButton(action: onNewPuzzle) {
+                        // Not a Label: in a list its symbol takes the button's own blue.
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.grid.3x3.fill").accessibilityHidden(true)
+                            Text("New Puzzle")
+                        }
+                    }
+                }
             }
-            .tint(.primary)
-            .accessibilityLabel("Series name: \(name)")
-            .accessibilityHint("Renames the series")
-        } footer: {
-            Text(footer)
-        }
-    }
-
-    private var footer: String {
-        switch puzzleCount {
-        case 0: "No puzzles are in this series yet."
-        case 1: "1 puzzle is in this series."
-        default: "\(puzzleCount) puzzles are in this series."
         }
     }
 }
 
-/// One list: its name, each name in it, and the buttons to add a name and
-/// remove the list. Tapping a name opens it for changing.
-struct SeriesListSection: View {
-    let list: SeriesList
-    let onEdit: (SeriesNameEdit) -> Void
-    let onRemoveItem: (Int) -> Void
-    let onRemoveList: () -> Void
+/// The title in the bar: "Series" while the page shows the series' name,
+/// then the name itself. A long one takes two lines, made smaller to fit.
+struct SeriesBarTitle: View {
+    let name: String?
+
+    var body: some View {
+        Text(name ?? "Series")
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The one solid, full-width button of the page. Its words wrap.
+struct SeriesMainButton<Words: View>: View {
+    let action: () -> Void
+    @ViewBuilder let label: Words
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .font(.headline)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 24))
+    }
+}
+
+/// Setting up a new series: how far it is, its categories and suggested
+/// ones, the one next step, and a puzzle of the person's own meanwhile.
+struct SeriesGuideSections: View {
+    let series: PuzzleSeries
+    let onEdit: (CategoryEdit) -> Void
+    let onRemove: (SeriesList) -> Void
+    let onNewPuzzle: () -> Void
+
+    var body: some View {
+        let guide = SeriesSetupGuide(series)
+        Section {
+            CategoryRows(lists: series.lists, showsReadiness: true, onOpen: { onEdit(.existing($0.id)) },
+                         onRemove: onRemove)
+            ForEach(guide.suggestions, id: \.self) { name in
+                SuggestedCategoryRow(name: name) { onEdit(.new(suggestion: name)) }
+            }
+            AddCategoryButton { onEdit(.new()) }
+        } header: {
+            header(guide).textCase(nil)
+        }
+        if let step = guide.nextStep {
+            Section {
+                SeriesMainButton { take(step) } label: { Text(step.title) }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
+        Section("Puzzles") {
+            Button(action: onNewPuzzle) {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("New Puzzle")
+                        Text(Self.newPuzzleDetail)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.primary.opacity(0.7))
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "square.grid.3x3.fill")
+                }
+            }
+            .accessibilityLabel("New Puzzle")
+            .accessibilityHint(Self.newPuzzleDetail)
+        }
+    }
+
+    private static let newPuzzleDetail = "Type one in or scan one now. Its names are added here."
+
+    private func header(_ guide: SeriesSetupGuide) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Categories").font(.headline).accessibilityAddTraits(.isHeader)
+            Text(SeriesSetupGuide.explanation).font(.subheadline)
+            Text(guide.progressText).font(.subheadline.weight(.bold))
+            HStack(spacing: 6) {
+                ForEach(0..<SeriesSetupGuide.neededCount, id: \.self) { part in
+                    Capsule().fill(part < guide.readyCount ? Color.green : Color(.systemFill)).frame(height: 8)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.primary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 8)
+    }
+
+    private func take(_ step: SeriesSetupGuide.Step) {
+        switch step {
+        case .addItems(let list): onEdit(.existing(list.id))
+        case .setUp(let name): onEdit(.new(suggestion: name))
+        }
+    }
+}
+
+/// The row that leads to a series' categories once it has puzzles.
+struct SeriesCategoriesLink: View {
+    let lists: [SeriesList]
+    let action: () -> Void
 
     var body: some View {
         Section {
-            Button { onEdit(.renameList(list.id)) } label: {
-                SeriesEditableName(name: list.name, font: .headline)
+            Button(action: action) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Categories").foregroundStyle(Color.primary)
+                        if !lists.isEmpty { NameSummaryText(names: lists.map(\.name)) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    RowChevron()
+                }
+                .contentShape(.rect)
             }
             .tint(.primary)
-            .accessibilityLabel("List: \(list.name)")
-            .accessibilityHint("Renames the list")
-            ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
-                Button { onEdit(.renameItem(list: list.id, index: index)) } label: {
-                    SeriesEditableName(name: item, font: .body)
-                }
-                .tint(.primary)
-                .accessibilityLabel("\(item), in \(list.name)")
-                .accessibilityHint("Changes or removes the name")
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button("Remove", systemImage: "trash", role: .destructive) { onRemoveItem(index) }
-                }
-            }
-            Button("Add a Name", systemImage: "plus") { onEdit(.addItem(list: list.id)) }
-                .accessibilityLabel("Add a name to \(list.name)")
-            SeriesDestructiveButton(title: "Remove List", systemImage: "trash", action: onRemoveList)
-                .accessibilityLabel("Remove the list \(list.name)")
-        } footer: {
-            if list.items.count >= PuzzleSeries.maxItemsPerList {
-                Text("This list is full. A list can have up to \(PuzzleSeries.maxItemsPerList) names, "
-                     + "so new names from puzzles are not added to it.")
-            }
+            .accessibilityLabel("Categories")
+            .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name), inLargeText: false).spoken)
         }
     }
 }

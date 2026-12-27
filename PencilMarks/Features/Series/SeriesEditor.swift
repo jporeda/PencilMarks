@@ -24,6 +24,23 @@ struct SeriesEditor {
         }
     }
 
+    /// The same for a series known by its id. `onSaved` gets the series as it is saved.
+    func change(seriesWithID id: UUID, _ edit: (inout PuzzleSeries) throws -> Void,
+                onSaved: (PuzzleSeries) -> Void) -> String? {
+        failure {
+            guard let record = try store.series(withID: id) else { throw SeriesProblem.notFound }
+            var series = try record.series()
+            try edit(&series)
+            try store.updateSeries(record, to: series)
+            onSaved(series)
+        }
+    }
+
+    /// Makes a series with no categories yet. `onCreated` gets its id once it is saved.
+    func create(named name: String, onCreated: (UUID) -> Void) -> String? {
+        failure { onCreated(try store.createSeries(named: name).id) }
+    }
+
     /// Deletes a series. Its puzzles stay and are in no series afterwards.
     func delete(_ record: SeriesRecord) -> String? {
         failure { try store.deleteSeries(record) }

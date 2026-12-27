@@ -1,0 +1,312 @@
+// Walks through the series screens in the running app.
+
+import XCTest
+
+@MainActor
+final class SeriesWalkthroughTests: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    func testMakeEditAndDeleteASeries() {
+        let driver = AppDriver.launch()
+        driver.tap("New Series")
+        driver.type("Manor", into: "Series name")
+        driver.tap("Save")
+        driver.addCategory("People", ["Ada", "Ben"])
+        driver.addCategory("Places", ["Attic", "Barn"])
+        driver.tap("Category: People")
+        driver.tap("Ada")
+        driver.typeAtCursor("h", in: "Item name")
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label == 'Save'")), named: "Save in the popup")
+        driver.app.buttons["Adah"].swipeLeft()
+        driver.tap("Delete")
+        XCTAssertTrue(driver.app.buttons["Adah"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(driver.app.staticTexts["Deleted Adah"].exists)
+        driver.tap("Undo")
+        XCTAssertTrue(driver.app.buttons["Adah"].waitForExistence(timeout: 4), "Undo puts it back")
+        driver.tap("Done")
+        driver.app.buttons["Category: Places"].swipeLeft()
+        driver.tap("Delete")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete"), named: "Delete in the alert")
+        XCTAssertTrue(driver.app.buttons["Category: Places"].waitForNonExistence(timeout: 4))
+        driver.choose("Rename Series", from: "Series Options")
+        driver.type(" House", into: "Series name")
+        driver.tap("Save")
+        XCTAssertTrue(driver.app.staticTexts["Manor House"].waitForExistence(timeout: 4))
+        driver.choose("Delete Series", from: "Series Options")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete"), named: "Delete in the alert")
+        XCTAssertTrue(driver.app.staticTexts["No Series Yet"].waitForExistence(timeout: 4))
+        driver.checkRunning("deleting the only series")
+    }
+
+    func testDeleteFromTheListAndCancelNaming() {
+        let driver = AppDriver.launch()
+        driver.makeSeries("Manor", [("People", ["Ada"])])
+        driver.makeSeries("Farm", [("People", ["Cy"])])
+        driver.tap("New Series")
+        driver.tap("Cancel")
+        let row = driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Farm'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        row.swipeLeft()
+        driver.tap("Delete")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete"), named: "Delete in the alert")
+        sleep(1)
+        driver.checkRunning("deleting a series from the list")
+    }
+
+    func testAPuzzleMovesBetweenSeries() {
+        let driver = AppDriver.launch()
+        driver.makeSeries("Manor", [("People", ["Ada"])])
+        driver.choose("Try the Sample Puzzle", from: "Add Puzzle")
+        driver.choose("Add to a Series", from: "More")
+        driver.tap("Manor")
+        driver.type("Farm", into: "Series name")
+        driver.tap("Move to New Series")
+        driver.tap("Remove from Series")
+        driver.tap("Done")
+        driver.choose("Edit Names", from: "More")
+        driver.tap("Cancel")
+        driver.goBack()
+        driver.checkRunning("returning to the home screen")
+    }
+
+    func testACategoryNeedsItsOwnNameAndItsItemsCanBeChanged() {
+        let driver = AppDriver.launch()
+        driver.makeSeries("Manor", [("People", ["Ada"])])
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Manor'")), named: "Manor")
+        driver.tap("Add Category")
+        let bar = driver.app.navigationBars["Add Category"]
+        XCTAssertFalse(bar.buttons["Done"].isEnabled, "an empty name can't be saved")
+        XCTAssertFalse(driver.app.buttons["Add Item"].isEnabled)
+        driver.typeAtCursor("people", in: "Category name")
+        XCTAssertFalse(bar.buttons["Done"].isEnabled, "a name the series has can't be saved")
+        XCTAssertTrue(bar.buttons["Cancel"].exists)
+        driver.app.typeText(" two")
+        XCTAssertTrue(bar.buttons["Done"].isEnabled)
+
+        driver.tap("Add Item")
+        driver.typeAtCursor("Cat", in: "Item name")
+        driver.tap("Done")
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Icon for Cat'")),
+                   named: "the icon of Cat")
+        XCTAssertFalse(driver.app.keyboards.firstMatch.exists, "the icons open without the keyboard")
+        driver.tap("Purple")
+        driver.type("puppy", into: "Search icons")
+        driver.tap("Dog")
+        driver.tap("Save")
+        XCTAssertTrue(driver.app.buttons["Icon for Cat: Dog, purple"].waitForExistence(timeout: 4))
+        XCTAssertFalse(bar.buttons["Cancel"].exists, "a saved category has nothing to cancel")
+
+        driver.tap("Cat")
+        driver.tap("Delete Item")
+        XCTAssertTrue(driver.app.buttons["Cat"].waitForNonExistence(timeout: 4))
+        bar.buttons["Done"].tap()
+        XCTAssertTrue(driver.app.buttons["Category: people two"].waitForExistence(timeout: 4))
+        driver.tap("Category: people two")
+        driver.tap("Delete Category")
+        XCTAssertTrue(driver.app.buttons["Category: people two"].waitForNonExistence(timeout: 4),
+                      "an empty category goes without asking")
+    }
+
+    func testASuggestedNameIsSelectedAndCancelLeavesNothing() {
+        let driver = AppDriver.launch()
+        driver.startSeries("Manor")
+        driver.tap("Set Up People")
+        let field = driver.fields("Category name").matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4), "the cursor is in the name")
+        XCTAssertEqual(field.value as? String, "People")
+        driver.tap("Cancel")
+        XCTAssertTrue(driver.app.buttons["Set Up People"].waitForExistence(timeout: 4))
+        XCTAssertFalse(driver.app.buttons["Category: People"].exists)
+
+        driver.tap("Set Up People")
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        driver.typeAtCursor("Guests", in: "Category name")
+        XCTAssertEqual(field.value as? String, "Guests", "typing replaces the suggestion")
+        driver.tap("Done")
+        XCTAssertTrue(driver.app.buttons["Category: Guests"].waitForExistence(timeout: 4))
+        driver.tap("Add Items to Guests")
+        XCTAssertTrue(driver.app.staticTexts["Edit Category"].waitForExistence(timeout: 4))
+        // On the end of the word: a tap in the empty part of the field puts the cursor before it.
+        driver.fields("Category name").firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4), "the cursor is in the name")
+        driver.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
+        XCTAssertTrue(driver.app.buttons["Keep Guests"].waitForExistence(timeout: 4), "\(field.value ?? "")")
+        XCTAssertFalse(driver.app.navigationBars["Edit Category"].buttons["Done"].isEnabled)
+        driver.tap("Keep Guests")
+        driver.tap("Done")
+        XCTAssertTrue(driver.app.buttons["Category: Guests"].waitForExistence(timeout: 4))
+    }
+
+    func testTheAddingBoxTakesReturnsRepeatsAndAPastedList() {
+        let driver = AppDriver.launch()
+        driver.startSeries("Manor")
+        driver.tap("Set Up People")
+        driver.tap("Add Item")
+        XCTAssertTrue(driver.app.staticTexts["Add to People"].waitForExistence(timeout: 4))
+        let buttonsAt = driver.app.buttons["Add"].frame
+        driver.typeAtCursor("Ada", in: "Item name")
+        // Quick Returns add one name once.
+        driver.app.typeText("\n\n\n")
+        driver.typeAtCursor("Ben", in: "Item name")
+        driver.tap("Add")
+        XCTAssertTrue(driver.app.staticTexts["2 added"].waitForExistence(timeout: 4))
+        driver.typeAtCursor("ada", in: "Item name")
+        driver.tap("Done")
+        XCTAssertTrue(driver.app.staticTexts["People already has Ada."].waitForExistence(timeout: 4), "it stays open")
+        driver.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+
+        driver.paste("• Cy\n2) Dot\n\nBen\nEve", in: "Item name")
+        XCTAssertTrue(driver.app.staticTexts["Added 3. Left out 1 already here."].waitForExistence(timeout: 4))
+        XCTAssertEqual(driver.fields("Item name").firstMatch.value as? String ?? "", "", "the list leaves the field")
+        driver.tap("Undo")
+        XCTAssertTrue(driver.app.staticTexts["2 added"].waitForExistence(timeout: 4))
+        driver.paste("Cy, Dot, Eve", in: "Item name")
+        XCTAssertTrue(driver.app.staticTexts["Added 3."].waitForExistence(timeout: 4))
+        XCTAssertEqual(driver.app.buttons["Add"].frame, buttonsAt, "nothing moves as names go in")
+        driver.tap("Done")
+        for name in ["Ada", "Ben", "Cy", "Dot", "Eve"] {
+            XCTAssertEqual(driver.app.buttons.matching(identifier: name).count, 1, name)
+        }
+        driver.tap("Done")
+        let row = driver.app.buttons["Category: People"]
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        XCTAssertEqual(row.value as? String, "5 items. Ready. Ada, Ben, Cy, Dot, Eve")
+        XCTAssertTrue(driver.app.staticTexts["1 of 3 categories ready"].exists)
+        XCTAssertTrue(driver.app.buttons["Set Up Places"].exists)
+    }
+
+    func testTheBarShowsTheNameOnceItHasScrolledAwayAndSaveNeedsAName() {
+        let driver = AppDriver.launch(largestText: true)
+        driver.tap("New Series")
+        let save = driver.app.navigationBars["New Series"].buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 4))
+        XCTAssertFalse(save.isEnabled, "an empty name can't be saved")
+        driver.typeAtCursor("Alexandra Montgomery", in: "Series name")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        let bar = driver.app.navigationBars["Series"]
+        XCTAssertTrue(bar.staticTexts["Series"].waitForExistence(timeout: 4))
+        driver.app.swipeUp()
+        XCTAssertTrue(bar.staticTexts["Alexandra Montgomery"].waitForExistence(timeout: 4))
+        for _ in 0..<3 { driver.app.swipeDown() }
+        XCTAssertTrue(bar.staticTexts["Series"].waitForExistence(timeout: 4))
+    }
+
+    func testRandomAsksOnlyForTheSizeAndOpensAPuzzle() {
+        let driver = AppDriver.launch()
+        driver.tap("Random")
+        XCTAssertTrue(driver.app.steppers.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(driver.app.steppers.count, 2)
+        XCTAssertFalse(driver.app.staticTexts["Level"].exists)
+        XCTAssertFalse(driver.app.staticTexts["Theme"].exists)
+        driver.tap("Make Puzzle")
+        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 15))
+    }
+
+    func testTheBoxesKeepTheirButtonsInViewAtTheLargestTextSize() {
+        let driver = AppDriver.launch(largestText: true)
+        driver.startSeries("Manor")
+        driver.tap("Add Category")
+        driver.typeAtCursor("People", in: "Category name")
+        driver.tap("Add Item")
+        driver.typeAtCursor("Alexandra Montgomery", in: "Item name")
+        let field = driver.fields("Item name").firstMatch
+        let (add, done) = (driver.app.buttons["Add"], driver.app.buttons["Done"].firstMatch)
+        func checkInView(_ when: String) {
+            let keyboard = driver.app.keyboards.firstMatch.frame
+            XCTAssertGreaterThan(field.frame.width, driver.app.frame.width * 0.8, when)
+            for button in [add, done] {
+                XCTAssertTrue(button.isHittable, when)
+                XCTAssertGreaterThanOrEqual(button.frame.minY, field.frame.maxY, when)
+                XCTAssertLessThanOrEqual(button.frame.maxY, keyboard.minY, when)
+            }
+        }
+        checkInView("with a name on two lines")
+        add.tap()
+        driver.typeAtCursor("Wwwwwwwwwwwwwwwwwwww", in: "Item name")
+        checkInView("with twenty wide letters")
+        add.tap()
+        driver.typeAtCursor("alexandra montgomery", in: "Item name")
+        add.tap()
+        XCTAssertTrue(driver.app.staticTexts["People already has Alexandra Montgomery."].waitForExistence(timeout: 4))
+        checkInView("with a repeat's message")
+        driver.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+        done.tap()
+        driver.tap("Alexandra Montgomery")
+        XCTAssertTrue(driver.app.buttons["Save"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["Save"].isHittable && driver.app.buttons["Cancel"].isHittable)
+        driver.tap("Cancel")
+        driver.tap("Done")
+        driver.checkRunning("adding items at the largest text size")
+    }
+
+    func testEverythingIsThereAfterTheAppIsLeftHalfway() {
+        let driver = AppDriver.launch()
+        driver.startSeries("Manor")
+        driver.tap("Set Up People")
+        driver.tap("Add Item")
+        driver.typeAtCursor("Ada", in: "Item name")
+        driver.app.typeText("\n")
+        driver.typeAtCursor("Be", in: "Item name")
+        XCUIDevice.shared.press(.home)
+        driver.app.activate()
+        XCTAssertTrue(driver.app.staticTexts["1 added"].waitForExistence(timeout: 4))
+        XCTAssertEqual(driver.fields("Item name").firstMatch.value as? String, "Be")
+        driver.tap("Done")
+        XCTAssertTrue(driver.app.buttons["Be"].waitForExistence(timeout: 4))
+    }
+
+    func testMakeAndPlayAPuzzleInASeries() {
+        let driver = AppDriver.launch()
+        driver.makeSeries("Manor", [("People", ["Ada", "Ben", "Cy"]), ("Rooms", ["Attic", "Barn", "Den"])])
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Manor'")), named: "Manor")
+        driver.tap("New Puzzle")
+        XCTAssertTrue(driver.app.buttons["Make One for Me"].waitForExistence(timeout: 4))
+        XCTAssertFalse(driver.app.buttons["Make One for Me"].isEnabled, "two categories are not enough")
+        driver.tap("Cancel")
+        driver.addCategory("Things", ["Map", "Coin", "Key"])
+        XCTAssertTrue(driver.app.staticTexts["3 of 3 categories ready"].waitForNonExistence(timeout: 4))
+        XCTAssertFalse(driver.button(startingWith: "Set Up").exists, "the guide goes once 3 are ready")
+
+        driver.tap("New Puzzle")
+        driver.tap("Make One for Me")
+        driver.tap("Make Puzzle")
+        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 15))
+        driver.goBack()
+        let made = driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Manor 1'")).firstMatch
+        XCTAssertTrue(made.waitForExistence(timeout: 4), "the puzzle is listed in its series")
+        XCTAssertFalse(driver.app.buttons["Category: People"].exists, "with a puzzle, categories fold to a row")
+        driver.tap("Categories")
+        driver.tap("Category: Rooms")
+        driver.tap("Done")
+        driver.app.buttons["Category: Rooms"].swipeLeft()
+        driver.tap("Delete")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Cancel"), named: "Cancel in the alert")
+        XCTAssertTrue(driver.app.buttons["Category: Rooms"].exists)
+        driver.goBack()
+        made.tap()
+        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 6))
+        driver.goBack()
+        driver.goBack()
+        let row = driver.app.buttons.matching(NSPredicate(format: "label CONTAINS '1 in progress'"))
+        XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertFalse(made.exists, "a series' puzzle is not in the home screen's own list")
+    }
+
+    func testTypingInFromASeriesStartsInIt() {
+        let driver = AppDriver.launch()
+        driver.makeSeries("Farm", [("Pets", ["Rex"])])
+        driver.makeSeries("Manor", [("People", ["Ada"])])
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Farm'")), named: "Farm")
+        driver.tap("New Puzzle")
+        driver.tap("Type In My Own")
+        let series = driver.app.buttons.matching(NSPredicate(format: "label == 'Series' AND value == 'Farm'"))
+        XCTAssertTrue(series.firstMatch.waitForExistence(timeout: 4), "the form is set to this series")
+        driver.tap("Cancel")
+        driver.tap("New Puzzle")
+        driver.tap("Scan or Import a Page")
+        XCTAssertTrue(driver.app.navigationBars["Import Puzzle"].waitForExistence(timeout: 4))
+        driver.tap("Cancel")
+        driver.checkRunning("leaving the importer")
+    }
+}

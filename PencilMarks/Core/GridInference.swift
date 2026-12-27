@@ -101,7 +101,7 @@ enum GridInference {
     }
 
     /// Every item in a category other than the two categories a square pairs.
-    private static func thirdItems(for address: CellAddress, definition: GridDefinition) -> [ItemRef] {
+    static func thirdItems(for address: CellAddress, definition: GridDefinition) -> [ItemRef] {
         definition.categories.indices
             .filter { $0 != address.a.category && $0 != address.b.category }
             .flatMap { category in
@@ -144,7 +144,7 @@ enum GridInference {
 
     /// Every row and every column of every pairing of two categories, each
     /// as the list of its squares.
-    private static func lines(of definition: GridDefinition) -> [[CellAddress]] {
+    static func lines(of definition: GridDefinition) -> [[CellAddress]] {
         let count = definition.itemCount
         var result: [[CellAddress]] = []
         for first in definition.categories.indices {

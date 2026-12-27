@@ -35,7 +35,7 @@ struct PuzzleSeriesSheet: View {
             }
             // With no series to choose, the only thing to do is name one.
             .onAppear { if series.isEmpty { isTyping = true } }
-            .background { SeriesErrorAlert(message: $errorMessage) }
+            .background { ErrorAlert(message: $errorMessage) }
         }
     }
 
@@ -76,7 +76,7 @@ struct PuzzleSeriesSheet: View {
         } header: {
             Text(current == nil ? "Choose a series" : "Move to another series")
         } footer: {
-            Text("The puzzle's names are added to the series' lists, ready to choose in its other puzzles. "
+            Text("The puzzle's names are added to the series' categories, ready to choose in its other puzzles. "
                  + "The puzzle itself doesn't change.")
         }
     }
@@ -95,7 +95,7 @@ struct PuzzleSeriesSheet: View {
     private var editor: SeriesEditor { SeriesEditor(context: modelContext) }
 
     private var entries: [SeriesEntry] {
-        SeriesEntries.make(series: series.map { ($0.id, $0.title) }, puzzleSeriesIDs: [])
+        SeriesEntries.make(series: series.map { ($0.id, $0.title) }, puzzles: [])
     }
 
     /// The series the puzzle is in, if it is still saved.

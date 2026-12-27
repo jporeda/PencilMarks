@@ -1,0 +1,92 @@
+// The clues of an open puzzle: their state, words and order, and what each
+// one is about.
+
+import Foundation
+
+extension GridPuzzleSession {
+    /// A clue's number in the list, from 1.
+    func number(of id: Clue.ID) -> Int? {
+        clues.firstIndex { $0.id == id }.map { $0 + 1 }
+    }
+
+    /// The button back to a skipped clue, or else to the partly done ones.
+    var clueShortcut: ClueShortcut? { ClueShortcut.next(in: clues, reading: place.clueID) }
+
+    var doneClueCount: Int { clues.filter { $0.state == .done }.count }
+
+    /// The names a clue mentions.
+    func items(in clue: Clue) -> [ItemRef] { subjects[clue.id]?.items ?? [] }
+
+    /// The places in the grid a clue is about.
+    func places(in clue: Clue) -> [CluePlace] { subjects[clue.id]?.places ?? [] }
+
+    /// Whether the clue needs a button for each of its places.
+    func hasSeveralSections(_ clue: Clue) -> Bool { subjects[clue.id]?.hasSeveralSections ?? false }
+
+    /// The clues that mention a name, in list order.
+    func clues(about item: ItemRef) -> [Clue] {
+        clues.filter { items(in: $0).contains(item) }
+    }
+
+    /// Sets how far the person is with a clue. Not part of Undo.
+    func setClueState(_ state: ClueState, id: Clue.ID) {
+        guard let number = number(of: id) else { return }
+        updateClue(id) { $0.state = state }
+        say(PuzzleStatus("Clue \(number) is \(state.word.lowercased()).",
+                         offer: state == .done ? .markNotDone(id) : nil))
+    }
+
+    func setClueNote(_ note: String, id: Clue.ID) {
+        updateClue(id) { $0.note = note }
+    }
+
+    func setClueText(_ text: String, id: Clue.ID) {
+        updateClue(id) { $0.text = text }
+    }
+
+    /// Adds a clue at the end. Does nothing when the text is empty.
+    func addClue(text: String) {
+        guard !text.trimmed.isEmpty else { return }
+        let clue = Clue(text: text.trimmed)
+        changeClues { $0.append(clue) }
+        if place.clueID == nil { changePlace { $0.clueID = clue.id } }
+    }
+
+    /// Deletes a clue and offers to bring it back. Not part of Undo. When
+    /// it was being read, the one after it is read instead.
+    func deleteClue(id: Clue.ID) {
+        guard let index = clues.firstIndex(where: { $0.id == id }) else { return }
+        let wasBeingRead = place.clueID == id
+        deletedClue = (clues[index], index, wasBeingRead)
+        changeClues { $0.remove(at: index) }
+        if wasBeingRead {
+            let next = clues.isEmpty ? nil : clues[min(index, clues.count - 1)].id
+            changePlace { $0.clueID = next }
+        }
+        say(PuzzleStatus("Clue \(index + 1) deleted.", offer: .bringBackClue))
+    }
+
+    /// Puts the clue deleted last back where it was.
+    func bringBackClue() {
+        guard let (clue, index, wasBeingRead) = deletedClue else { return }
+        deletedClue = nil
+        changeClues { $0.insert(clue, at: min(index, $0.count)) }
+        if wasBeingRead { changePlace { $0.clueID = clue.id } }
+        say(PuzzleStatus("Clue \(min(index + 1, clues.count)) is back."))
+    }
+
+    /// Moves clues within the list; the arguments are those of a SwiftUI list move.
+    func moveClues(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let moving = source.map { clues[$0] }
+        var remaining = clues
+        for index in source.sorted(by: >) { remaining.remove(at: index) }
+        let insertAt = destination - source.filter { $0 < destination }.count
+        remaining.insert(contentsOf: moving, at: insertAt)
+        changeClues { $0 = remaining }
+    }
+
+    private func updateClue(_ id: Clue.ID, _ change: (inout Clue) -> Void) {
+        guard let index = clues.firstIndex(where: { $0.id == id }) else { return }
+        changeClues { change(&$0[index]) }
+    }
+}

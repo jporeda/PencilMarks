@@ -1,11 +1,17 @@
-// One series: its name and its lists of names, and the ways to change them.
+// One series: where its puzzles are made and played, and its setup, the
+// categories those puzzles use.
 
 import SwiftData
 import SwiftUI
 
-/// Shows one series and lets the person rename it, edit its lists and
-/// names, and delete it. Every change goes through `SeriesEditor`.
+/// Guides a new series' setup, then shows its puzzles, with its categories
+/// one tap away once it has some. Opening a puzzle, starting one and the
+/// categories' page are passed in, so this screen does not name them.
+/// Every change to the series goes through `SeriesEditor`.
 struct SeriesDetailScreen: View {
+    private let onOpenPuzzle: (UUID) -> Void
+    private let onNewPuzzle: () -> Void
+    private let onOpenCategories: () -> Void
     /// Leaves the screen once its series has been deleted.
     private let onDeleted: () -> Void
 
@@ -14,13 +20,25 @@ struct SeriesDetailScreen: View {
     @Query private var puzzles: [PuzzleRecord]
     /// The name being typed, if any.
     @State private var nameEdit: SeriesNameEdit?
-    /// The list waiting for the person to confirm its removal.
+    /// The category being added or changed, if any.
+    @State private var categoryEdit: CategoryEdit?
+    @State private var pendingPuzzleDeletion: PuzzleEntry?
+    /// The category the person asked to delete.
     @State private var listPendingRemoval: SeriesList?
+    /// Whether this series' finished puzzles are shown, kept on this device.
+    @AppStorage private var showsFinished: Bool
+    /// Whether the name at the top of the page is in view.
+    @State private var showsName = true
     @State private var isConfirmingDelete = false
     @State private var errorMessage: String?
 
-    init(seriesID: UUID, onDeleted: @escaping () -> Void) {
+    init(seriesID: UUID, onOpenPuzzle: @escaping (UUID) -> Void, onNewPuzzle: @escaping () -> Void,
+         onOpenCategories: @escaping () -> Void, onDeleted: @escaping () -> Void) {
+        self.onOpenPuzzle = onOpenPuzzle
+        self.onNewPuzzle = onNewPuzzle
+        self.onOpenCategories = onOpenCategories
         self.onDeleted = onDeleted
+        _showsFinished = AppStorage(wrappedValue: false, "showsFinished.\(seriesID.uuidString)")
         let wanted: UUID? = seriesID
         _records = Query(filter: #Predicate<SeriesRecord> { $0.id == seriesID })
         _puzzles = Query(filter: #Predicate<PuzzleRecord> { $0.seriesID == wanted })
@@ -28,8 +46,14 @@ struct SeriesDetailScreen: View {
 
     var body: some View {
         content
-            .navigationTitle("Edit Series")
+            .navigationTitle("Series")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { SeriesBarTitle(name: showsName ? nil : records.first?.title) }
+                if !records.isEmpty {
+                    ToolbarItem(placement: .primaryAction) { optionsMenu }
+                }
+            }
             .sheet(item: $nameEdit) { edit in nameSheet(for: edit) }
             .alert("Delete “\(records.first?.title ?? "")”?", isPresented: $isConfirmingDelete) {
                 Button("Delete", role: .destructive, action: deleteSeries)
@@ -37,29 +61,15 @@ struct SeriesDetailScreen: View {
             } message: {
                 Text(SeriesWording.deleteMessage)
             }
-            .background { removeListAlertHost }
-            .background { SeriesErrorAlert(message: $errorMessage) }
+            .modifier(CategoryDialogs(series: try? records.first?.series(), edit: $categoryEdit,
+                                      pendingRemoval: $listPendingRemoval))
+            .modifier(PuzzleDeletionDialogs(pending: $pendingPuzzleDeletion, puzzles: puzzles))
+            .background { ErrorAlert(message: $errorMessage) }
     }
 
     @ViewBuilder private var content: some View {
         if let record = records.first, let series = try? record.series() {
-            List {
-                SeriesNameSection(name: series.name, puzzleCount: puzzles.count) { nameEdit = .renameSeries }
-                ForEach(series.lists) { list in
-                    SeriesListSection(list: list,
-                                      onEdit: { nameEdit = $0 },
-                                      onRemoveItem: { index in change { try $0.removeItem(at: index, in: list.id) } },
-                                      onRemoveList: { listPendingRemoval = list })
-                }
-                Section {
-                    Button("Add a List", systemImage: "plus") { nameEdit = .addList }
-                } footer: {
-                    Text("A list is a group of names to choose from, such as People or Places.")
-                }
-                Section {
-                    SeriesDestructiveButton(title: "Delete Series", systemImage: "trash") { isConfirmingDelete = true }
-                }
-            }
+            List { sections(of: series, isSetUp: isSetUp(record, series)) }
         } else if records.isEmpty {
             ContentUnavailableView("This series can't be shown", systemImage: "square.stack",
                                    description: Text("It has been deleted."))
@@ -75,34 +85,49 @@ struct SeriesDetailScreen: View {
         }
     }
 
+    /// While it is being set up, the guide; then its categories until it
+    /// has a puzzle, and after that its puzzles.
+    @ViewBuilder private func sections(of series: PuzzleSeries, isSetUp: Bool) -> some View {
+        SeriesTopSection(name: series.name, onNewPuzzle: isSetUp ? onNewPuzzle : nil,
+                         onNameVisible: { showsName = $0 })
+        if !isSetUp {
+            SeriesGuideSections(series: series, onEdit: { categoryEdit = $0 },
+                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: onNewPuzzle)
+        } else if puzzles.isEmpty {
+            Section {
+                CategoryRows(lists: series.lists, showsReadiness: false,
+                             onOpen: { categoryEdit = .existing($0.id) }, onRemove: { listPendingRemoval = $0 })
+                AddCategoryButton { categoryEdit = .new() }
+            }
+        } else {
+            SeriesCategoriesLink(lists: series.lists, action: onOpenCategories)
+            PuzzleListSections(puzzles, folding: $showsFinished, onOpen: onOpenPuzzle,
+                               onDelete: { pendingPuzzleDeletion = $0 })
+        }
+    }
+
+    /// The guide goes for good once the series has been ready or had a puzzle.
+    private func isSetUp(_ record: SeriesRecord, _ series: PuzzleSeries) -> Bool {
+        record.isSetUp == true || !puzzles.isEmpty || SeriesSetupGuide.isReady(series)
+    }
+
+    /// Changes to the series itself, out of the way of playing.
+    private var optionsMenu: some View {
+        Menu("Series Options", systemImage: "ellipsis.circle") {
+            Button("Rename Series", systemImage: "pencil") { nameEdit = .renameSeries }
+            Button("Delete Series", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+        }
+    }
+
     private func nameSheet(for edit: SeriesNameEdit) -> some View {
         let series = try? records.first?.series()
         return SeriesNameSheet(edit: edit, startingText: series.map(edit.startingText(in:)) ?? "") { text in
             save { try edit.apply(text, to: &$0) }
-        } onRemove: {
-            nameEdit = nil
-            change(afterClosing: true) { try edit.remove(from: &$0) }
         } onClose: {
             nameEdit = nil
         }
         .presentationDetents([.medium, .large])
         .presentationSizing(.page)
-    }
-
-    /// A separate view for this alert, so it does not compete with the delete alert.
-    private var removeListAlertHost: some View {
-        Color.clear.alert("Remove the list “\(listPendingRemoval?.name ?? "")”?",
-                          isPresented: isAskingToRemoveList,
-                          presenting: listPendingRemoval) { list in
-            Button("Remove", role: .destructive) { change(afterClosing: true) { try $0.removeList(list.id) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("The list and the names in it leave the series. Puzzles you have already saved keep their names.")
-        }
-    }
-
-    private var isAskingToRemoveList: Binding<Bool> {
-        Binding { listPendingRemoval != nil } set: { if !$0 { listPendingRemoval = nil } }
     }
 
     /// Makes a change and saves it. Returns what went wrong, or nil.
@@ -111,29 +136,18 @@ struct SeriesDetailScreen: View {
         return SeriesEditor(context: modelContext).change(record, edit)
     }
 
-    /// Makes a change and shows an alert if it fails. `afterClosing` is
-    /// for a change made as a sheet or alert closes.
-    private func change(afterClosing: Bool = false, _ edit: (inout PuzzleSeries) throws -> Void) {
-        guard let problem = save(edit) else { return }
-        show(problem, afterClosing: afterClosing)
-    }
-
     private func deleteSeries() {
         guard let record = records.first else { return }
         if let problem = SeriesEditor(context: modelContext).delete(record) {
-            show("The series couldn't be deleted. \(problem)", afterClosing: true)
+            show("The series couldn't be deleted. \(problem)")
         } else {
             onDeleted()
         }
     }
 
-    private func show(_ message: String, afterClosing: Bool) {
-        guard afterClosing else {
-            errorMessage = message
-            return
-        }
+    private func show(_ message: String) {
         Task {
-            // SwiftUI drops an alert asked for while an alert or sheet is still closing.
+            // SwiftUI drops an alert asked for while another is still closing.
             try? await Task.sleep(for: .milliseconds(500))
             errorMessage = message
         }

@@ -20,10 +20,11 @@ struct ClueAttempt: Sendable {
 enum ClueSelection {
     /// Makes one puzzle aimed at `target`. Its level can come out lower,
     /// never higher. Everything random comes from `random`.
-    static func attempt(shape: GridShape, target: PuzzleDifficulty,
+    static func attempt(shape: GridShape, target: PuzzleDifficulty, isLastOrdered: Bool = true,
                         using random: inout SeededRandom) -> ClueAttempt {
         let answer = CluePool.randomAnswer(shape: shape, using: &random)
-        let candidates = CluePool.clues(for: answer, shape: shape, target: target, using: &random)
+        let candidates = CluePool.clues(for: answer, shape: shape, target: target,
+                                        isLastOrdered: isLastOrdered, using: &random)
         var selection = Selection(shape: shape, target: target,
                                   clues: cluesThatHelp(candidates, shape: shape, target: target))
         selection.sortForRemoval()

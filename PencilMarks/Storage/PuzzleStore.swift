@@ -26,9 +26,12 @@ struct PuzzleStore {
 
     /// Saves a new logic grid puzzle from a draft. The draft must have no
     /// `problems`. Given a series, the puzzle is put in it and its names
-    /// are added to the series' lists in the same save.
+    /// are added to the series' lists in the same save. `made` is the clues
+    /// as data for a puzzle the app made, one for each of the draft's clue
+    /// texts; without it the puzzle can't be checked.
     @discardableResult
-    func createGridPuzzle(from draft: PuzzleDraft, in series: SeriesRecord? = nil) throws -> PuzzleRecord {
+    func createGridPuzzle(from draft: PuzzleDraft, in series: SeriesRecord? = nil,
+                          made: [GridClue] = []) throws -> PuzzleRecord {
         let clean = draft.cleaned
         guard clean.problems.isEmpty else {
             throw PuzzleStoreError(message: "The puzzle isn't complete yet.")
@@ -36,7 +39,12 @@ struct PuzzleStore {
         let definition = GridDefinition(categories: clean.categories)
         let record = PuzzleRecord(title: clean.title, kind: .logicGrid)
         record.definitionData = try JSONEncoder().encode(definition)
-        record.cluesData = try JSONEncoder().encode(clean.clueTexts.map { Clue(text: $0) })
+        let clues = clean.clueTexts.map { Clue(text: $0) }
+        record.cluesData = try JSONEncoder().encode(clues)
+        // Clue data that doesn't line up with the texts is worse than none.
+        let madeClues = made.count == clues.count
+            ? zip(clues, made).map { MadeClue(id: $0.id, clue: $1, text: $0.text) } : []
+        record.madeCluesData = try JSONEncoder().encode(madeClues)
         record.workData = try JSONEncoder().encode(GridWork())
         record.helpData = try JSONEncoder().encode(HelpSettings.none)
         record.summary = "\(definition.categories.count) categories, \(definition.itemCount) items each"
@@ -57,6 +65,7 @@ struct PuzzleStore {
 
     /// Deletes a puzzle and all the work on it.
     func delete(_ record: PuzzleRecord) throws {
+        try markSetUp(seriesOf: record)
         context.delete(record)
         try saveOrRollBack()
     }

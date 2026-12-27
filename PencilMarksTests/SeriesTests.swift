@@ -47,13 +47,13 @@ struct SeriesTests {
         #expect(series == once)
     }
 
-    @Test func mergeStopsAtTheCaps() {
+    @Test func mergeTakesAnyNumberOfListsAndNames() {
         var series = PuzzleSeries(name: "S")
-        series.merge((1...PuzzleSeries.maxLists + 3).map { PuzzleCategory(name: "List \($0)", items: ["a"]) })
-        #expect(series.lists.count == PuzzleSeries.maxLists)
+        series.merge((1...200).map { PuzzleCategory(name: "List \($0)", items: ["a"]) })
+        #expect(series.lists.count == 200)
         series.merge([PuzzleCategory(name: "List 1",
-                                     items: (1...PuzzleSeries.maxItemsPerList + 5).map { "n\($0)" })])
-        #expect(series.lists[0].items.count == PuzzleSeries.maxItemsPerList)
+                                     items: (1...500).map { "n\($0)" })])
+        #expect(series.lists[0].items.count == 501)
         #expect(series.lists[0].items.first == "a")
         #expect(series.problem == nil)
     }
@@ -102,13 +102,15 @@ struct SeriesTests {
         #expect(series.lists[0].items[0] == "ADA")
     }
 
-    @Test func addingStopsAtTheCaps() throws {
+    @Test func listsAndNamesAreUnlimited() throws {
         var series = PuzzleSeries(name: "S")
-        for number in 1...PuzzleSeries.maxLists { try series.addList(named: "List \(number)") }
-        #expect(throws: SeriesProblem.tooManyLists) { try series.addList(named: "One more") }
+        for number in 1...200 { try series.addList(named: "List \(number)") }
+        #expect(series.lists.count == 200)
+        #expect(series.problem == nil)
         let first = series.lists[0].id
-        for number in 1...PuzzleSeries.maxItemsPerList { try series.addItem("n\(number)", to: first) }
-        #expect(throws: SeriesProblem.tooManyItems) { try series.addItem("One more", to: first) }
+        for number in 1...500 { try series.addItem("n\(number)", to: first) }
+        #expect(series.lists[0].items.count == 500)
+        #expect(series.problem == nil)
     }
 
     @Test(arguments: [
@@ -116,11 +118,7 @@ struct SeriesTests {
         (PuzzleSeries(name: "S", lists: [SeriesList(name: "")]), .missingListName),
         (PuzzleSeries(name: "S", lists: [SeriesList(name: "A"), SeriesList(name: " a")]), .duplicateListName),
         (PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: ["x", " "])]), .missingItemName),
-        (PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: ["x", "X "])]), .duplicateItemName),
-        (PuzzleSeries(name: "S", lists: (0...PuzzleSeries.maxLists).map { SeriesList(name: "L\($0)") }),
-         .tooManyLists),
-        (PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: (0...PuzzleSeries.maxItemsPerList).map { "n\($0)" })]),
-         .tooManyItems)
+        (PuzzleSeries(name: "S", lists: [SeriesList(name: "A", items: ["x", "X "])]), .duplicateItemName)
     ])
     func aWholeSeriesIsChecked(series: PuzzleSeries, expected: SeriesProblem) {
         #expect(series.problem == expected)

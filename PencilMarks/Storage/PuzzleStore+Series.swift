@@ -12,10 +12,15 @@ extension PuzzleStore {
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
+    /// The series with this id, or nil when it has been deleted.
+    func series(withID id: UUID) throws -> SeriesRecord? {
+        try context.fetch(FetchDescriptor<SeriesRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
     /// The series a puzzle is in, or nil when it is in none.
     func series(for puzzle: PuzzleRecord) throws -> SeriesRecord? {
         guard let id = puzzle.seriesID else { return nil }
-        return try context.fetch(FetchDescriptor<SeriesRecord>(predicate: #Predicate { $0.id == id })).first
+        return try series(withID: id)
     }
 
     /// The puzzles in a series, oldest first.
@@ -33,6 +38,7 @@ extension PuzzleStore {
         try check(series, replacing: nil)
         let record = SeriesRecord(title: series.name)
         record.listsData = try JSONEncoder().encode(series.lists)
+        if SeriesSetupGuide.isReady(series) { record.isSetUp = true }
         context.insert(record)
         try saveOrRollBack()
         return record
@@ -50,6 +56,9 @@ extension PuzzleStore {
     func updateSeries(_ record: SeriesRecord, to series: PuzzleSeries) throws {
         try check(series, replacing: record)
         let data = try JSONEncoder().encode(series.lists)
+        // As it was counts too, for one saved before this was stored.
+        let wasReady = (try? record.series()).map(SeriesSetupGuide.isReady) ?? false
+        if wasReady || SeriesSetupGuide.isReady(series) { record.isSetUp = true }
         record.title = series.name.trimmed
         record.listsData = data
         record.updatedAt = Date()
@@ -76,14 +85,21 @@ extension PuzzleStore {
         }
         let definition = try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData)
         try merge(definition.categories, into: series)
+        try markSetUp(seriesOf: puzzle)
         puzzle.seriesID = series.id
         try saveOrRollBack()
     }
 
     /// Takes a puzzle out of its series. The series keeps the names it has.
     func removeFromSeries(_ puzzle: PuzzleRecord) throws {
+        try markSetUp(seriesOf: puzzle)
         puzzle.seriesID = nil
         try saveOrRollBack()
+    }
+
+    /// Notes, without saving, that the series a puzzle is about to leave has had one.
+    func markSetUp(seriesOf puzzle: PuzzleRecord) throws {
+        try series(for: puzzle)?.isSetUp = true
     }
 
     /// Tells a puzzle's series that the puzzle's names were edited, so a
@@ -113,11 +129,12 @@ extension PuzzleStore {
         try saveOrRollBack()
     }
 
-    /// Adds a puzzle's names to a series' lists without saving. Throws
-    /// before changing anything when the series cannot be read.
+    /// Adds the names of a puzzle joining a series to its lists, without
+    /// saving. Throws before changing anything when the series cannot be read.
     func merge(_ categories: [PuzzleCategory], into record: SeriesRecord) throws {
         var series = try record.series()
         let before = series
+        record.isSetUp = true
         series.merge(categories)
         guard series != before else { return }
         record.listsData = try JSONEncoder().encode(series.lists)

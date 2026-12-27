@@ -10,32 +10,25 @@ enum CellMark: String, Codable, Sendable {
     case blank
     /// A cross: these two items do not go together.
     case no
-    /// A dot: these two items go together.
+    /// A match: these two items go together.
     case yes
 
-    /// The next mark when a square is tapped: blank, cross, dot, then blank again.
-    var next: CellMark {
+    /// The mark as a word, to read and to hear.
+    var word: String {
         switch self {
-        case .blank: .no
-        case .no: .yes
-        case .yes: .blank
+        case .blank: "blank"
+        case .no: "cross"
+        case .yes: "match"
         }
     }
-}
-
-/// One change to one square, kept so the change can be undone and redone.
-struct MarkChange: Codable, Hashable, Sendable {
-    var address: CellAddress
-    var from: CellMark
-    var to: CellMark
 }
 
 /// A person's marks on a logic grid, and the history of changes to them.
 struct GridWork: Codable, Hashable, Sendable {
     /// The person's marks. A square that is not in the dictionary is blank.
     private(set) var marks: [CellAddress: CellMark] = [:]
-    private(set) var undoStack: [MarkChange] = []
-    private(set) var redoStack: [MarkChange] = []
+    private(set) var undoStack: [GridChange] = []
+    private(set) var redoStack: [GridChange] = []
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
@@ -47,38 +40,68 @@ struct GridWork: Codable, Hashable, Sendable {
         marks[address] ?? .blank
     }
 
-    /// Sets a square, records the change for undo, and clears redo.
+    /// Sets a square as one change of its own, and clears redo.
     /// Does nothing when the square already has that mark.
     mutating func setMark(_ mark: CellMark, at address: CellAddress) {
-        let old = self.mark(at: address)
-        guard old != mark else { return }
-        write(mark, at: address)
-        undoStack.append(MarkChange(address: address, from: old, to: mark))
+        setMarks(mark, at: [address], as: .mark)
+    }
+
+    /// Sets squares to one mark as one change, and clears redo. With
+    /// `joiningLast` the squares become part of the latest change, so one
+    /// Undo takes both back. Squares that already have the mark are left
+    /// out; when that is all of them, nothing happens.
+    mutating func setMarks(_ mark: CellMark, at addresses: [CellAddress], as action: GridAction,
+                           joiningLast: Bool = false) {
+        var changes: [MarkChange] = []
+        for address in addresses where self.mark(at: address) != mark {
+            changes.append(MarkChange(address: address, from: self.mark(at: address), to: mark))
+            write(mark, at: address)
+        }
+        guard !changes.isEmpty else { return }
+        if joiningLast, !undoStack.isEmpty {
+            undoStack[undoStack.count - 1].squares += changes
+        } else {
+            undoStack.append(GridChange(action: action, squares: changes))
+        }
         redoStack.removeAll()
     }
 
-    /// Moves a square to its next mark (see `CellMark.next`).
-    mutating func cycleMark(at address: CellAddress) {
-        setMark(mark(at: address).next, at: address)
+    /// Clears every mark as one change, keeping the history under it.
+    /// `state` is what else the restart takes away, for Undo to bring back.
+    mutating func restart(from state: RestartedState) {
+        undoStack.append(GridChange(action: .restart, squares: clearAll(), restarted: state))
+        redoStack.removeAll()
     }
 
-    /// Takes back the most recent change, if there is one.
-    mutating func undo() {
-        guard let change = undoStack.popLast() else { return }
-        write(change.from, at: change.address)
+    /// Takes back the most recent change and returns it.
+    @discardableResult
+    mutating func undo() -> GridChange? {
+        guard let change = undoStack.popLast() else { return nil }
+        for square in change.squares.reversed() { write(square.from, at: square.address) }
         redoStack.append(change)
+        return change
     }
 
-    /// Puts back the most recently undone change, if there is one.
-    mutating func redo() {
-        guard let change = redoStack.popLast() else { return }
-        write(change.to, at: change.address)
+    /// Puts back the most recently undone change and returns it. A restart
+    /// takes away `state`, as clues may have changed since it was undone.
+    @discardableResult
+    mutating func redo(restartingFrom state: RestartedState? = nil) -> GridChange? {
+        guard var change = redoStack.popLast() else { return nil }
+        for square in change.squares { write(square.to, at: square.address) }
+        if change.action == .restart, let state { change.restarted = state }
         undoStack.append(change)
+        return change
     }
 
     /// Clears every mark and all history.
     mutating func reset() {
         self = GridWork()
+    }
+
+    private mutating func clearAll() -> [MarkChange] {
+        let changes = marks.keys.sorted().map { MarkChange(address: $0, from: mark(at: $0), to: .blank) }
+        marks = [:]
+        return changes
     }
 
     private mutating func write(_ mark: CellMark, at address: CellAddress) {

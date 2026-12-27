@@ -1,0 +1,85 @@
+// The white box shown over a dimmed screen for one item or for adding
+// items: its place above the keyboard, and the two buttons at its bottom.
+
+import SwiftUI
+
+/// A box as tall as the room above the keyboard (or the whole screen), so
+/// nothing in it moves as it fills. `buttons` stay in view at its bottom.
+struct SeriesBox<Content: View, Buttons: View>: View {
+    /// Whether to keep clear of the keyboard. Its room is kept from the
+    /// start, before the keyboard has come up.
+    let isTyping: Bool
+    @ViewBuilder let content: Content
+    @ViewBuilder let buttons: Buttons
+
+    @AppStorage(KeyboardRoom.heightKey) private var keyboardHeight = KeyboardRoom.usualHeight
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let isLarge = typeSize.isAccessibilitySize
+        GeometryReader { room in
+            ZStack {
+                Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true)
+                VStack(spacing: isLarge ? 8 : 16) {
+                    content.frame(maxHeight: .infinity, alignment: .top)
+                    HStack(spacing: 10) { buttons }
+                }
+                .padding(.vertical, isLarge ? 10 : 20)
+                .padding(.horizontal, isLarge ? 8 : 20)
+                .frame(maxWidth: 480)
+                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 28))
+                .padding(.horizontal, isLarge ? 4 : 14)
+                .padding(.bottom, isTyping ? max(keyboardHeight - room.safeAreaInsets.bottom, 0) + 12 : 0)
+            }
+        }
+        .ignoresSafeArea(.keyboard)
+        .modifier(KeyboardRoom())
+    }
+}
+
+/// Remembers how tall the keyboard is, for a box that opens before it comes up.
+struct KeyboardRoom: ViewModifier {
+    static let heightKey = "keyboardHeight"
+    static let usualHeight = 336.0
+
+    @AppStorage(Self.heightKey) private var height = Self.usualHeight
+
+    func body(content: Content) -> some View {
+        content.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            // With a hardware keyboard only a thin bar shows.
+            if frame.height > 150 { height = frame.height }
+        }
+    }
+}
+
+/// One of a box's two buttons, equally wide. Its words stop growing at a
+/// size where both still fit side by side.
+struct SeriesBoxButton: View {
+    let title: String
+    var isMain = false
+    let action: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(words)
+                .fixedSize()
+                .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 60 : 48)
+                .background(isMain && isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.secondarySystemFill)),
+                            in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    private var words: AnyShapeStyle {
+        guard isEnabled else { return AnyShapeStyle(.secondary) }
+        return isMain ? AnyShapeStyle(.white) : AnyShapeStyle(.tint)
+    }
+}

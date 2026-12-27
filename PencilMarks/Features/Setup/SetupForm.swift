@@ -82,6 +82,26 @@ struct SetupForm: Equatable {
         remembered[category] = draft.categories[category]
     }
 
+    /// Moves a category to another series list, or to none (see
+    /// `PuzzleDraft.move`). Names hidden by a lower item count are forgotten for it.
+    mutating func move(category: Int, from old: SeriesList?, to new: SeriesList?) {
+        guard draft.categories.indices.contains(category) else { return }
+        remember()
+        draft.move(category: category, from: old, to: new)
+        remembered[category] = draft.categories[category]
+    }
+
+    /// The puzzle is being put in another series: names chosen from `old`
+    /// leave the form, so they are not saved into `new`. Hidden categories
+    /// and items are forgotten, since they may hold such names too.
+    mutating func leave(_ old: PuzzleSeries, for new: PuzzleSeries?) {
+        for category in draft.categories.indices {
+            guard let list = draft.list(for: category, in: old) else { continue }
+            draft.move(category: category, from: list, to: new?.list(named: list.name))
+        }
+        remembered = draft.categories
+    }
+
     mutating func resize(categoryCount newCategoryCount: Int, itemCount newItemCount: Int) {
         remember()
         let oldCategoryCount = categoryCount

@@ -1,0 +1,89 @@
+// What is typed in the adding box and what came of each name, kept apart
+// from the box so the rules for Return, paste and Done can be tested.
+
+import Foundation
+
+/// The state of the box that adds items to a category, one after another.
+struct AddingEntry: Equatable {
+    /// What one edit of the name field was.
+    enum Edit: Equatable {
+        case typed
+        case pressedReturn
+        case pasted([String])
+    }
+
+    private(set) var text = ""
+    /// What the field last reported. It differs from `text` after a change
+    /// made here, until the field has been redrawn with it.
+    private var shown = ""
+    /// The icon the person chose for the name being typed.
+    var chosenIcon: ItemIcon?
+    /// What is wrong with the name in the field.
+    private(set) var problem: String?
+    /// Every name added since the box opened, newest first.
+    private(set) var added: [String] = []
+    /// The list just pasted, until something else is added.
+    private(set) var paste: PasteOutcome?
+
+    var isEmpty: Bool { text.trimmed.isEmpty }
+
+    /// Takes a new value of the field and says what the edit was. A line
+    /// break at the end of one name is Return; a list pasted in is taken
+    /// out of the field, which keeps what was typed before it.
+    mutating func edit(to reported: String) -> Edit {
+        // Keys pressed before the field is redrawn come after its old text.
+        let isStale = shown != text && reported.hasPrefix(shown)
+        let new = isStale ? text + reported.dropFirst(shown.count) : reported
+        shown = reported
+        let inserted = PastedNames.inserted(from: text, to: new)
+        let names = PastedNames.names(in: inserted) ?? []
+        if inserted.last?.isNewline == true, inserted.count(where: \.isNewline) == 1 {
+            text = text.isEmpty ? names.first ?? "" : String(new.filter { !$0.isNewline })
+            return .pressedReturn
+        }
+        if names.count > 1 { return .pasted(names) }
+        let line = String(new.filter { !$0.isNewline })
+        if line != text { problem = nil }
+        text = line
+        return .typed
+    }
+
+    /// Notes that the field has been redrawn and shows `text`.
+    mutating func fieldWasRedrawn() {
+        if shown != text { shown = text }
+    }
+
+    /// Return or Add: adds the name and clears the field for the next one.
+    /// Does nothing with an empty field. Returns the name when it was added.
+    mutating func add(suggesting icon: ItemIcon, _ save: (String, ItemIcon) -> String?) -> String? {
+        guard !isEmpty else { return nil }
+        let name = text.trimmed
+        problem = save(name, chosenIcon ?? icon)
+        guard problem == nil else { return nil }
+        added.insert(name, at: 0)
+        text = ""
+        chosenIcon = nil
+        paste = nil
+        return name
+    }
+
+    /// Notes what came of a pasted list.
+    mutating func take(_ outcome: PasteOutcome) {
+        problem = outcome.problem
+        guard problem == nil else { return }
+        added.insert(contentsOf: outcome.added.reversed(), at: 0)
+        paste = outcome
+    }
+
+    /// Takes the pasted names out again; `remove` answers with what went wrong, or nil.
+    mutating func undoPaste(_ remove: ([String]) -> String?) {
+        guard let paste else { return }
+        problem = remove(paste.added)
+        guard problem == nil else { return }
+        let names = Set(paste.added)
+        added.removeAll { names.contains($0) }
+        self.paste = nil
+    }
+
+    var countText: String { added.isEmpty ? "No names added yet" : "\(added.count) added" }
+}

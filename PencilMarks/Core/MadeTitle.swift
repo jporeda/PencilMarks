@@ -18,4 +18,13 @@ enum MadeTitle {
         }
         return title
     }
+
+    /// `name` with the first number from 1 up that no existing title uses:
+    /// "Manor 1", then "Manor 2".
+    static func numbered(_ name: String, among existing: [String]) -> String {
+        let taken = Set(existing.map(\.nameKey))
+        var number = 1
+        while taken.contains("\(name) \(number)".nameKey) { number += 1 }
+        return "\(name) \(number)"
+    }
 }

@@ -3,6 +3,40 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-26, Morgan: On the largest puzzles names shrink to 13 pt before squares go under 38 pt wide, and squares go to 36 only to avoid scrolling sideways. Why: it keeps every column in view on a 390 pt phone.
+- 2026-12-26, lead: On 6 x 8 the arrows for the next and previous clue may be about 31 pt high. Why: a taller pair would take room from the clue. Open for the owner after trying it.
+- 2026-12-26, owner: The puzzle screen and series setup are built from the reviewed mockups (`docs/design/`), and Rosie decides the questions left open. Her answers are in section 19 of `docs/design/puzzle-screen.md`.
+- 2026-12-26, owner: The app may keep the clues of a puzzle it makes as data, so it can check marks when asked. It still stores no answer. Typed, scanned and earlier puzzles can't be checked.
+- 2026-12-26, owner: Series setup saves as you go. Replaces "saved together by Save".
+- 2026-12-26, lead: The new puzzle screen replaces four earlier decisions: the clues panel that is closed, half or full; the small overview; the 36 pt smallest square; and tapping through cross, dot and blank. Why: testers preferred one section with the clues below it, and choosing the mark first.
+- 2026-12-26, Rosie: A dot is called a "Match" everywhere, VoiceOver included. A puzzle checked and right moves to Finished by itself. Restart can be undone. "Do This Every Time" is for one puzzle. "Clear Them" appears only after the wrong matches are shown.
+- 2026-12-26, Rosie: Not now: scanning clues into a started puzzle, iPad carry-over, time, streaks, sharing, understanding typed clues.
+- 2026-12-26, Morgan: Made clues are stored apart from the clue list and written once. Why: deleting a clue must not stop checking.
+- 2026-12-26, Morgan: Crosses that came with a match are worked out, not recorded. Why: it also works for old puzzles.
+- 2026-12-26, Morgan: A slide with Match or Clear chosen marks only its last square. Why: it must not cross out squares unasked.
+- 2026-12-26, Morgan: Hints never use the answer. Why: each must have a reason the person can follow.
+- 2026-12-26, Morgan: Help lists three places per group, then "Show All". Why: Hint and Check stay near.
+- 2026-12-26, Morgan: Grid sizes are measured over the whole puzzle, so changing section never moves the squares. The puzzle's pages share one cover, without animation, so no tap is lost.
+- 2026-12-26, Morgan: A letter icon is saved as the symbol "letter" and drawn from the name. Unknown saved symbols show as letters, unknown colors as gray. Why: it follows corrected names, and one odd icon can't make a series unreadable.
+- 2026-12-26, Morgan: `SeriesRecord.isSetUp` ends the new series guide for good. Why: deleting items or puzzles must not bring it back.
+- 2026-12-26, owner: A series is where its puzzles are created and played, not only their setup. New Puzzle on its page asks each time: the app makes one, or the person types one in or scans it. Its puzzles are listed on its page and not on the home screen, which shows how many it has.
+- 2026-12-26, lead: A puzzle made from a series has no "earlier" or "later" clues, and is easy or hard, never medium. Why: the app doesn't know the order of a series' categories, and medium depends on those clues.
+- 2026-12-26, lead: A category's items are edited in its sheet, not on the series' page, and are saved together by Save. Why: the page is for playing; the setup took it over.
+- 2026-12-26, lead: A made puzzle in a series is named after it with a number ("Manor 1"). Why: the person did not name it, and rows in one series must differ.
+- 2026-12-26, owner: No testing on iPad until the owner asks for it. Its baselines for the changed screens are out of date until then.
+- 2026-12-26, owner: The home screen starts with Random, then a Series section with a + that makes a series. Random asks only for the number of categories and items. Replaces the Series button and list screen, and the level and theme choices.
+- 2026-12-26, lead: Random draws its level from the seed, among those the size can have, and opens the puzzle whatever level it came out at. Why: the person did not ask for a level. Replaces "This one came out Medium".
+- 2026-12-26, lead: Typing in, importing and the sample puzzle are in the home screen's Add Puzzle menu, which has a pencil symbol. Why: the + on that screen makes a series.
+- 2026-12-26, owner: Add Category opens a full sheet with the cursor in the name, which can't be empty or already in the series. Items can be added there, or later. Each item has an icon and a color, picked from its name and changeable. Items are added and changed in a popup box and deleted by swiping left.
+- 2026-12-26, lead: The item popup has Add Another as well as Add. Why: several items can be typed in a row, as the earlier Add Names sheet allowed.
+- 2026-12-26, owner: Baselines are updated as needed after a change. Replaces waiting for the owner to say when.
+- 2026-12-26, lead: `PencilMarksUITests` walks through the series and setup screens in the running app and checks after every step that it is still running. Why: the owner reported crashes and asked for simulator coverage. They check behaviour, not looks.
+- 2026-12-26, owner: A category holds any number of names. Replaces the limit of 40.
+- 2026-12-26, owner: A series is a first-class object: made on its own from the library's Series button, which is always shown. Replaces "shows only once a series exists".
+- 2026-12-26, owner: A series has unlimited categories the person names (`SeriesList` in code, "category" on screen). Replaces the limit of 12.
+- 2026-12-26, owner: Each set of labels in a puzzle is set to one category of the puzzle's series, and only that category's names are offered. New categories and names can be added from the puzzle.
+- 2026-12-26, owner: No series has access to another's names. So, lead: changing the series while setting a puzzle up clears names chosen from the first one; names the person typed stay.
+- 2026-12-26, owner: No UI breakage testing in this app yet (testers, simulator walk-throughs, baseline captures or comparisons); the owner will say when. The baselines in `docs/baselines/` were approved as they are, and several predate the last series fixes, so recapture them before the first comparison. Automated tests still run.
 - 2026-12-26, Riley: In made clues, gaps in hours are written in words and other units in digits ("exactly 1 mile more"); 12:00 is "noon"; every exact gap says "exactly". Why: matches the item labels, and "three hours after" alone can be read as "at least".
 - 2026-12-26, Riley: A made puzzle that came out at another level is still saved, and the Make sheet says so ("This one came out Medium.") with an "Open Puzzle" button. Why: an alert or second sheet can be dropped while the sheet closes.
 - 2026-12-26, Riley: A made puzzle whose title is already in the library gets a number ("The Bake Sale 2"). Why: two library rows would look the same.

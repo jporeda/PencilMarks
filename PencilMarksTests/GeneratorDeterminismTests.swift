@@ -13,7 +13,7 @@ private struct Fingerprint: Hashable {
     let items: [[String]]
     let clueTexts: [String]
     let clues: [GridClue]
-    let themeID: String
+    let themeID: String?
 
     init(_ puzzle: GeneratedPuzzle) {
         title = puzzle.draft.title

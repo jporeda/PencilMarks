@@ -1,0 +1,50 @@
+// Puzzles and phone sizes the tests of the puzzle screen's layout share.
+
+import CoreGraphics
+@testable import PencilMarks
+
+/// Makes definitions and room requests like the ones the puzzle screen makes.
+@MainActor
+enum BoardTest {
+    /// Every name is 20 characters, with words as long as real names have.
+    static let longNames = ["Alexandra Montgomery", "Bartholomew Winthrop", "Christopher Kingsley",
+                            "Dorothea Abernathy X", "Servants' Staircase.", "Mechanical Songbird.",
+                            "Grandmother's Locket", "Unfinished Symphony."]
+
+    /// The names of a puzzle of the largest size, as a person had it on a phone.
+    static let weekend = GridDefinition(categories: [
+        PuzzleCategory(name: "Guests", items: ["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery", "Esme", "Farid", "Gus"]),
+        PuzzleCategory(name: "Rooms", items: ["Library", "Kitchen", "Attic", "Cellar", "Hall", "Study", "Nursery",
+                                              "Garden Room"]),
+        PuzzleCategory(name: "Things", items: ["Map", "Key", "Lantern", "Teapot", "Bell", "Compass", "Umbrella", "Violin"]),
+        PuzzleCategory(name: "Cakes", items: ["Lemon", "Plum", "Cherry", "Ginger", "Walnut", "Honey", "Carrot",
+                                              "Chocolate"]),
+        PuzzleCategory(name: "Hobbies", items: ["Chess", "Painting", "Sailing", "Knitting", "Archery", "Birdwatching",
+                                                "Pottery", "Dancing"]),
+        PuzzleCategory(name: "Trains", items: ["Early Mail", "Coast Line", "Night Express", "Slow Local", "Royal Scot",
+                                               "Blue Arrow", "Market Train", "Sunday Special"])
+    ])
+
+    /// The room under the title bar on an iPhone SE (3rd generation), 13 mini, 15, 17 Pro and 17 Pro Max.
+    static let phones = [CGSize(width: 375, height: 603), CGSize(width: 375, height: 694),
+                         CGSize(width: 390, height: 709), CGSize(width: 402, height: 738),
+                         CGSize(width: 440, height: 820)]
+
+    /// Text sizes as the screen measures them, from the smallest to the largest.
+    static let scales: [(scale: CGFloat, isLargest: Bool)] = [
+        (0.8, false), (1, false), (1.13, false), (1.4, false), (1.67, true), (2.2, true), (3.27, true)
+    ]
+
+    static func definition(categories: Int, items: Int, names: [String]? = nil) -> GridDefinition {
+        let short = ["Ada", "Ben", "Cy", "Dot", "Eve", "Fay", "Gus", "Hal"]
+        return GridDefinition(categories: (0..<categories).map { category in
+            PuzzleCategory(name: "Group \(category)", items: Array((names ?? short).prefix(items)))
+        })
+    }
+
+    static func room(_ definition: GridDefinition, _ size: CGSize, scale: CGFloat = 1, isLargest: Bool = false,
+                     hasIcons: Bool = true) -> PuzzleRoom {
+        PuzzleRoom.fit(PuzzleRoomRequest(definition: definition, size: size, hasIcons: hasIcons, textScale: scale,
+                                         isLargestText: isLargest), measurer: BoardFonts.measurer(size:))
+    }
+}

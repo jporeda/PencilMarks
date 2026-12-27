@@ -1,18 +1,61 @@
 // The open, in-memory form of one logic grid puzzle. Screens show what a
 // session holds and change the puzzle only through its methods; every
 // change is written back to the puzzle's `PuzzleRecord`.
+//
+// This file holds the state, how it is saved, and the few ways the rest of
+// the session may change it. What the person can do is in the extensions:
+// marks (+Marks), clues and notes (+Clues), checks and hints (+Check) and
+// moving around (+Place).
 
 import Foundation
 import Observation
 import SwiftData
+
+/// How a check stands. A result goes as soon as a mark or a clue changes.
+enum CheckState: Hashable, Sendable {
+    case none
+    /// Working out the answer, for a check or a hint.
+    case checking
+    case done(CheckResult)
+    /// The clues don't lead to one answer, so nothing can be said.
+    case failed
+
+    static let failedText = "The app couldn't work out this puzzle, so it can't check your marks."
+}
+
+/// What asking for a hint gave.
+enum HintState: Hashable, Sendable {
+    case none
+    case found(GridHint)
+    /// Some marks are wrong, so there is no hint on top of them.
+    case wrongMarks(CheckResult)
+    /// Without made clues: marks that can't all be true.
+    case disagree([CellAddress])
+    case nothing
+
+    /// The sentence for a hint that isn't one; nil for the others.
+    var text: String? {
+        switch self {
+        case .none, .found: nil
+        case let .wrongMarks(result): result.headline
+        case let .disagree(squares): squares.count == 2 ? "Two of your marks disagree." : "Some of your marks disagree."
+        case .nothing: "Your marks alone don't lead to another one. Try reading the clues again."
+        }
+    }
+}
 
 /// One logic grid puzzle while it is open: its shape, the person's marks,
 /// clues, notes and help settings, and what the grid shows as a result.
 @MainActor
 @Observable
 final class GridPuzzleSession {
-    private let record: PuzzleRecord
-    private let context: ModelContext
+    let record: PuzzleRecord
+    let context: ModelContext
+    @ObservationIgnored let slideTip: SlideTip
+    @ObservationIgnored let now: () -> Date
+    /// The clues as the app made them; empty when typed in or scanned, nil
+    /// when the puzzle was saved before they were kept.
+    let made: [MadeClue]?
 
     private(set) var definition: GridDefinition
     private(set) var title: String
@@ -21,14 +64,35 @@ final class GridPuzzleSession {
     private(set) var clues: [Clue]
     private(set) var notes: String
     private(set) var isFinished: Bool
+    /// Where the person is: section, clue and last tapped square.
+    private(set) var place: PuzzlePlace
     /// What the grid shows: the person's marks with the switched-on help applied.
     private(set) var evaluation: GridEvaluation
     /// Why the most recent save failed, worded for the person. Nil when it worked.
     private(set) var saveError: String?
 
-    /// Opens a saved logic grid puzzle. Throws when the record is not a
-    /// logic grid or its stored data cannot be read.
-    init(record: PuzzleRecord, context: ModelContext) throws {
+    /// What the next tap does. Goes back to crossing out after one tap.
+    private(set) var tool: MarkTool = .cross
+    /// The line above the bottom bar.
+    private(set) var status: PuzzleStatus?
+    private(set) var check: CheckState = .none
+    private(set) var hint: HintState = .none
+    /// Squares to draw red, because the person asked to be shown them.
+    private(set) var flagged: Set<CellAddress> = []
+    /// The names and sections of each clue.
+    private(set) var subjects: [Clue.ID: ClueSubject] = [:]
+
+    /// The answer once worked out. In memory only, while the puzzle is open.
+    @ObservationIgnored var answerKey: AnswerKey?
+    /// Goes up when a check starts or its result can't count any more.
+    @ObservationIgnored private(set) var checkRun = 0
+    /// The clue deleted last, and where it was, for bringing it back.
+    @ObservationIgnored var deletedClue: (clue: Clue, index: Int, wasBeingRead: Bool)?
+
+    /// Opens a saved logic grid puzzle where the person left it. Throws
+    /// when the record is not a logic grid or its stored data cannot be read.
+    init(record: PuzzleRecord, context: ModelContext, slideTip: SlideTip = SlideTip(),
+         now: @escaping () -> Date = Date.init) throws {
         guard record.kind == .logicGrid else {
             throw PuzzleStoreError(message: "This puzzle was made by a newer version of Pencil Marks.")
         }
@@ -36,73 +100,53 @@ final class GridPuzzleSession {
         let loadedDefinition: GridDefinition
         let loadedWork: GridWork
         let loadedHelp: HelpSettings
+        let loadedClues: [Clue]
         do {
             loadedDefinition = try decoder.decode(GridDefinition.self, from: record.definitionData)
             loadedWork = try decoder.decode(GridWork.self, from: record.workData)
             loadedHelp = try decoder.decode(HelpSettings.self, from: record.helpData)
-            clues = try decoder.decode([Clue].self, from: record.cluesData)
+            loadedClues = try decoder.decode([Clue].self, from: record.cluesData)
         } catch {
             throw PuzzleStoreError(message: "This puzzle's saved data couldn't be read.")
         }
         self.record = record
         self.context = context
+        self.slideTip = slideTip
+        self.now = now
+        // Neither of these is worth refusing to open a puzzle for.
+        made = record.madeCluesData.map { (try? decoder.decode([MadeClue].self, from: $0)) ?? [] }
+        let savedPlace = record.placeData.flatMap { try? decoder.decode(PuzzlePlace.self, from: $0) }
         definition = loadedDefinition
         work = loadedWork
         help = loadedHelp
+        clues = loadedClues
         title = record.title
         notes = record.notes
         isFinished = record.isFinished
         evaluation = GridInference.evaluate(definition: loadedDefinition, marks: loadedWork.marks, help: loadedHelp)
-    }
-
-    // MARK: Grid
-
-    var canUndo: Bool { work.canUndo }
-    var canRedo: Bool { work.canRedo }
-
-    /// The mark a square shows, with help applied.
-    func mark(at address: CellAddress) -> EffectiveMark {
-        evaluation.mark(at: address)
-    }
-
-    /// True when the square is flagged as a mistake.
-    func isConflict(at address: CellAddress) -> Bool {
-        evaluation.conflicts.contains(address)
-    }
-
-    /// Moves a square to the person's next mark: blank, cross, dot, blank.
-    func cycleMark(at address: CellAddress) {
-        work.cycleMark(at: address)
-        gridChanged()
-    }
-
-    /// Sets the person's mark at a square.
-    func setMark(_ mark: CellMark, at address: CellAddress) {
-        work.setMark(mark, at: address)
-        gridChanged()
-    }
-
-    func undo() {
-        guard work.canUndo else { return }
-        work.undo()
-        gridChanged()
-    }
-
-    func redo() {
-        guard work.canRedo else { return }
-        work.redo()
-        gridChanged()
-    }
-
-    /// Clears every mark and the undo history, and unticks every clue.
-    /// Clue notes and the free-form notes are kept.
-    func restart() {
-        work.reset()
-        for index in clues.indices {
-            clues[index].isDone = false
-            clues[index].isHighlighted = false
+        place = PuzzlePlace(section: GridBlock(rowCategory: 0, columnCategory: 1), clueID: loadedClues.first?.id,
+                            square: loadedWork.undoStack.last?.squares.first?.address, day: record.updatedAt)
+        readSubjects()
+        if let savedPlace {
+            place = savedPlace
+        } else if let section = place.square.flatMap(loadedDefinition.section(of:))
+                    ?? place.clueID.flatMap({ subjects[$0]?.places.first?.section }) {
+            place.section = section
         }
-        isFinished = false
+        place = place.fitted(to: loadedDefinition, clues: loadedClues)
+        status = openingStatus()
+    }
+
+    // MARK: Ways to change the puzzle, for the extensions
+    //
+    // Each closure gets a copy, so it may read the session while changing it.
+
+    /// Changes the marks, shows what they lead to, and saves. A check or a
+    /// hint from before goes.
+    func changeWork(_ change: (inout GridWork) -> Void) {
+        var changed = work
+        change(&changed)
+        work = changed
         gridChanged()
     }
 
@@ -111,44 +155,17 @@ final class GridPuzzleSession {
         gridChanged()
     }
 
-    // MARK: Clues and notes
-
-    func setClueDone(_ isDone: Bool, id: Clue.ID) {
-        updateClue(id) { $0.isDone = isDone }
-    }
-
-    func setClueHighlighted(_ isHighlighted: Bool, id: Clue.ID) {
-        updateClue(id) { $0.isHighlighted = isHighlighted }
-    }
-
-    func setClueNote(_ note: String, id: Clue.ID) {
-        updateClue(id) { $0.note = note }
-    }
-
-    func setClueText(_ text: String, id: Clue.ID) {
-        updateClue(id) { $0.text = text }
-    }
-
-    /// Adds a clue at the end. Does nothing when the text is empty.
-    func addClue(text: String) {
-        guard !text.trimmed.isEmpty else { return }
-        clues.append(Clue(text: text.trimmed))
-        save()
-    }
-
-    func deleteClue(id: Clue.ID) {
-        clues.removeAll { $0.id == id }
-        save()
-    }
-
-    /// Moves clues within the list; the arguments are those of a SwiftUI list move.
-    func moveClues(fromOffsets source: IndexSet, toOffset destination: Int) {
-        let moving = source.map { clues[$0] }
-        var remaining = clues
-        for index in source.sorted(by: >) { remaining.remove(at: index) }
-        let insertAt = destination - source.filter { $0 < destination }.count
-        remaining.insert(contentsOf: moving, at: insertAt)
-        clues = remaining
+    /// Changes the clue list and saves. When clues came, went or were
+    /// reworded, what was worked out from them is done again.
+    func changeClues(_ change: (inout [Clue]) -> Void) {
+        let old = clues
+        var changed = clues
+        change(&changed)
+        clues = changed
+        if old.map(\.id) != clues.map(\.id) || old.map(\.text) != clues.map(\.text) {
+            readSubjects()
+            forgetCheck()
+        }
         save()
     }
 
@@ -161,6 +178,43 @@ final class GridPuzzleSession {
         isFinished = finished
         save()
     }
+
+    /// Changes where the person is. Saved, but not as work on the puzzle.
+    func changePlace(_ change: (inout PuzzlePlace) -> Void) {
+        var changed = place
+        change(&changed)
+        changed.day = now()
+        place = changed
+        savePlace()
+    }
+
+    func say(_ status: PuzzleStatus?) { self.status = status }
+
+    func use(_ tool: MarkTool) { self.tool = tool }
+
+    func flag(_ squares: [CellAddress]) { flagged = Set(squares) }
+
+    func showCheck(_ state: CheckState) { check = state }
+
+    func showHint(_ state: HintState) { hint = state }
+
+    /// Starts a check, dropping any that is still running. Its number
+    /// tells whether the result still counts when it comes.
+    func startCheck() -> Int {
+        forgetCheck()
+        check = .checking
+        return checkRun
+    }
+
+    /// Drops a check's or hint's result, or the one being worked out.
+    func forgetCheck() {
+        checkRun += 1
+        check = .none
+        hint = .none
+        flagged = []
+    }
+
+    // MARK: Names
 
     /// Renames the puzzle. Does nothing when the new title is empty.
     func rename(to newTitle: String) {
@@ -181,6 +235,10 @@ final class GridPuzzleSession {
         let old = definition.categories
         definition = renamed
         title = draft.cleaned.title
+        readSubjects()
+        // A result's sentences have the old names in them.
+        forgetCheck()
+        status = nil
         save()
         // The puzzle's own names are saved by now, so the edit stands. A
         // series that could not take the change is reported like any other
@@ -198,32 +256,48 @@ final class GridPuzzleSession {
 
     // MARK: Saving
 
-    private func updateClue(_ id: Clue.ID, _ change: (inout Clue) -> Void) {
-        guard let index = clues.firstIndex(where: { $0.id == id }) else { return }
-        change(&clues[index])
+    private func gridChanged() {
+        evaluation = GridInference.evaluate(definition: definition, marks: work.marks, help: help)
+        forgetCheck()
         save()
     }
 
-    private func gridChanged() {
-        evaluation = GridInference.evaluate(definition: definition, marks: work.marks, help: help)
-        save()
+    private func readSubjects() {
+        let originals = Dictionary((made ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        subjects = Dictionary(clues.map { clue in
+            // A reworded clue is read by its new words.
+            let original = originals[clue.id].flatMap { $0.isUnchanged(clue) ? $0.clue : nil }
+            return (clue.id, ClueSubject(text: clue.text, made: original, definition: definition))
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func savePlace() {
+        write { record.placeData = try JSONEncoder().encode(place) }
     }
 
     private func save() {
+        write {
+            let encoder = JSONEncoder()
+            place.day = now()
+            record.definitionData = try encoder.encode(definition)
+            record.workData = try encoder.encode(work)
+            record.helpData = try encoder.encode(help)
+            record.cluesData = try encoder.encode(clues)
+            record.placeData = try encoder.encode(place)
+            record.title = title
+            record.notes = notes
+            record.isFinished = isFinished
+            record.updatedAt = now()
+        }
+    }
+
+    private func write(_ change: () throws -> Void) {
         guard !record.isDeleted, record.modelContext != nil else {
             saveError = "This puzzle has been deleted, so your latest change wasn't saved."
             return
         }
         do {
-            let encoder = JSONEncoder()
-            record.definitionData = try encoder.encode(definition)
-            record.workData = try encoder.encode(work)
-            record.helpData = try encoder.encode(help)
-            record.cluesData = try encoder.encode(clues)
-            record.title = title
-            record.notes = notes
-            record.isFinished = isFinished
-            record.updatedAt = Date()
+            try change()
             try context.save()
             saveError = nil
         } catch {

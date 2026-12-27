@@ -17,6 +17,7 @@ private struct Snapshot: Equatable {
     var clues: [Clue]
     var notes: String
     var isFinished: Bool
+    var place: PuzzlePlace
     var cells: [CellAddress: EffectiveMark]
 
     @MainActor init(_ session: GridPuzzleSession) {
@@ -27,25 +28,24 @@ private struct Snapshot: Equatable {
         clues = session.clues
         notes = session.notes
         isFinished = session.isFinished
+        place = session.place
         cells = session.evaluation.cells
     }
 }
 
 enum SessionChange: CaseIterable, Sendable {
-    case cycle, set, undo, redo, restart, help, clueDone, clueHighlighted, clueNote, clueText
+    case set, undo, redo, restart, help, clueNote, clueText
     case addClue, deleteClue, moveClues, notes, finished, rename, names
+    case tap, slide, clueState, openSection, readClue
 
     @MainActor func apply(to session: GridPuzzleSession) {
         let id = session.clues[0].id
         switch self {
-        case .cycle: session.cycleMark(at: cell(0, 1, 1, 1))
         case .set: session.setMark(.yes, at: cell(0, 2, 1, 2))
         case .undo: session.undo()
         case .redo: session.redo()
         case .restart: session.restart()
         case .help: session.setHelp(HelpSettings(flagMistakes: true, carryMatches: true))
-        case .clueDone: session.setClueDone(false, id: id)
-        case .clueHighlighted: session.setClueHighlighted(true, id: id)
         case .clueNote: session.setClueNote("note", id: id)
         case .clueText: session.setClueText("new words", id: id)
         case .addClue: session.addClue(text: "  another  ")
@@ -58,6 +58,11 @@ enum SessionChange: CaseIterable, Sendable {
             var draft = PuzzleDraft(title: session.title, definition: session.definition)
             draft.categories[1].items[2] = " Scullery "
             session.setNames(from: draft)
+        case .tap: session.tap(cell(0, 2, 1, 2))
+        case .slide: session.slide(over: [cell(0, 2, 1, 2), cell(0, 2, 1, 3)])
+        case .clueState: session.setClueState(.partlyDone, id: id)
+        case .openSection: session.stepSection(by: 1)
+        case .readClue: session.read(session.clues[2].id)
         }
     }
 }
@@ -89,7 +94,7 @@ struct StorageSessionTests {
         session.setMark(.yes, at: cell(0, 0, 1, 0))
         session.setMark(.no, at: cell(0, 3, 1, 3))
         session.undo()
-        session.setClueDone(true, id: session.clues[0].id)
+        session.setClueState(.done, id: session.clues[0].id)
         session.setFinished(true)
         let before = Snapshot(session)
 
@@ -104,8 +109,11 @@ struct StorageSessionTests {
     /// to `Snapshot` and `SessionChange` (or listed as not stored).
     @Test func everySessionPropertyIsAccountedFor() throws {
         let labels = Set(Mirror(reflecting: try open()).children.compactMap(\.label))
-        let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished"]
-        let notSaved: Set = ["record", "context", "_evaluation", "_saveError",
+        let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished",
+                          "_place"]
+        let notSaved: Set = ["record", "context", "_evaluation", "_saveError", "slideTip", "now", "made",
+                             "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
+                             "answerKey", "checkRun", "deletedClue",
                              "_$observationRegistrar"]
         #expect(labels == saved.union(notSaved))
     }
@@ -115,8 +123,8 @@ struct StorageSessionTests {
     @Test func everyRecordFieldIsAccountedFor() throws {
         let entity = try #require(PuzzleStore.schema.entities.first { $0.name == "PuzzleRecord" })
         let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData",
-                                  "workData", "helpData", "definitionData"]
-        let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary"]
+                                  "workData", "helpData", "definitionData", "placeData"]
+        let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary", "madeCluesData"]
         let setByTheStore: Set = ["seriesID"]
         #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation).union(setByTheStore))
     }
@@ -216,7 +224,7 @@ struct StorageSessionTests {
     @Test func editingADeletedPuzzleSaysItWasNotSaved() throws {
         let session = try open()
         try PuzzleStore(context: container.mainContext).delete(record)
-        session.cycleMark(at: cell(0, 0, 1, 0))
+        session.setMark(.no, at: cell(0, 0, 1, 0))
         #expect(session.saveError != nil)
     }
 }

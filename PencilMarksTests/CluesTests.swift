@@ -37,11 +37,6 @@ struct CluesDraftTests {
         #expect(ClueDrafts.newClues(from: "3: the hour Ben left\n") == ["3: the hour Ben left"])
         #expect(ClueDrafts.newClues(from: "1. First\n2. Second\nstill second") == ["First", "Second still second"])
     }
-
-    @Test func progressCountsDoneClues() {
-        #expect(ClueDrafts.progress(of: []) == "0 of 0 done")
-        #expect(ClueDrafts.progress(of: [Clue(text: "a", isDone: true), Clue(text: "b")]) == "1 of 2 done")
-    }
 }
 
 @MainActor
@@ -102,11 +97,11 @@ struct CluesViewSmokeTests {
         let session = try GridPuzzleSession(record: record, context: context)
         if let id = session.clues.first?.id {
             session.setClueNote("A note", id: id)
-            session.setClueHighlighted(true, id: id)
-            session.setClueDone(true, id: id)
+            session.setClueState(.done, id: id)
         }
-        let views: [AnyView] = [AnyView(CluesPanel(session: session)), AnyView(ResultsTable(session: session)),
-                                AnyView(NotesEditor(session: session)), AnyView(HelpSettingsView(session: session))]
+        let views = [AnyView(AllCluesPage(session: session, onClose: {})),
+                     AnyView(MatchesTable(session: session, onOpen: {})), AnyView(NotesEditor(session: session)),
+                     AnyView(HelpPage(session: session, onClose: {}))]
         for view in views {
             let host = UIHostingController(rootView: view.dynamicTypeSize(.accessibility5))
             let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 340))

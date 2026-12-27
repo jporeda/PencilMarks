@@ -2,13 +2,26 @@
 
 import Foundation
 
+/// How far the person is with a clue. Only the person sets it.
+enum ClueState: String, Codable, Sendable {
+    case notDone, partlyDone, done
+
+    var word: String {
+        switch self {
+        case .notDone: "Not done"
+        case .partlyDone: "Partly done"
+        case .done: "Done"
+        }
+    }
+}
+
 /// One clue of a puzzle, with the person's working notes on it.
 struct Clue: Codable, Hashable, Identifiable, Sendable {
     var id: UUID
     var text: String
     /// The person has finished with this clue.
     var isDone: Bool
-    /// The person has highlighted this clue to come back to.
+    /// The person has marked this clue as partly done.
     var isHighlighted: Bool
     /// The person's note on this clue. Empty when there is none.
     var note: String
@@ -20,6 +33,15 @@ struct Clue: Codable, Hashable, Identifiable, Sendable {
         self.isDone = isDone
         self.isHighlighted = isHighlighted
         self.note = note
+    }
+
+    /// Done, partly done or neither. Setting it settles both stored flags.
+    var state: ClueState {
+        get { isDone ? .done : isHighlighted ? .partlyDone : .notDone }
+        set {
+            isDone = newValue == .done
+            isHighlighted = newValue == .partlyDone
+        }
     }
 }
 

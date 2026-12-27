@@ -1,52 +1,25 @@
-// Tests the choices for making a puzzle and the title numbering rule.
+// Tests the choices for making a random puzzle and the title numbering rule.
 
 import Testing
 @testable import PencilMarks
 
 struct MakePuzzleFormTests {
-    @Test func startsWithFourByFourEasySurprise() {
-        let request = MakePuzzleForm().request(seed: 7)
-        #expect(request == GeneratorRequest(categoryCount: 4, itemCount: 4, difficulty: .easy, seed: 7))
-    }
-
-    @Test func requestCarriesTheChoices() {
+    @Test func requestCarriesTheSizeAndLeavesTheThemeToTheSeed() {
         var form = MakePuzzleForm()
+        #expect(form.categoryCount == 4 && form.itemCount == 4)
         form.categoryCount = 6
         form.itemCount = 8
-        form.choose(.hard)
-        form.themeID = "library"
-        #expect(form.request(seed: 1) == GeneratorRequest(categoryCount: 6, itemCount: 8, difficulty: .hard,
-                                                          seed: 1, themeID: "library"))
+        let request = form.request(seed: 7)
+        #expect(request.categoryCount == 6 && request.itemCount == 8 && request.seed == 7)
+        #expect(request.themeID == nil)
+        #expect(request == form.request(seed: 7), "one seed gives one puzzle")
     }
 
-    @Test func hardBecomesMediumAtThreeItemsAndStaysThere() {
+    @Test func theSeedDrawsEveryLevelTheSizeCanHave() {
         var form = MakePuzzleForm()
-        form.choose(.hard)
+        #expect(Set((0..<100).map { form.request(seed: $0).difficulty }) == [.easy, .medium, .hard])
         form.itemCount = 3
-        #expect(form.level == .medium)
-        form.itemCount = 4
-        #expect(form.level == .medium)
-    }
-
-    @Test func hardCannotBeChosenAtThreeItems() {
-        var form = MakePuzzleForm()
-        form.itemCount = 3
-        form.choose(.hard)
-        #expect(!form.canChoose(.hard))
-        #expect(form.level == .easy)
-    }
-
-    @Test func otherLevelsSurviveShrinking() {
-        var form = MakePuzzleForm()
-        form.itemCount = 3
-        #expect(form.level == .easy)
-    }
-
-    @Test func everyThemeHasAShortName() {
-        for theme in ThemeBank.all {
-            #expect(!MakePuzzleForm.name(of: theme).isEmpty)
-            #expect(MakePuzzleForm.name(of: theme).count <= 20)
-        }
+        #expect(Set((0..<100).map { form.request(seed: $0).difficulty }) == [.easy, .medium])
     }
 
     @Test(arguments: [

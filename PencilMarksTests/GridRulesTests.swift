@@ -28,23 +28,20 @@ struct GridRulesTests {
         #expect(pairs.count == 6)
     }
 
-    @Test func tappingCyclesBlankCrossDotBlank() {
+    @Test func clearingASquareLeavesNoMarkBehind() {
         var work = GridWork()
         let square = cell(0, 0, 1, 0)
-        work.cycleMark(at: square)
-        #expect(work.mark(at: square) == .no)
-        work.cycleMark(at: square)
+        work.setMark(.yes, at: square)
         #expect(work.mark(at: square) == .yes)
-        work.cycleMark(at: square)
-        #expect(work.mark(at: square) == .blank)
+        work.setMark(.blank, at: square)
         #expect(work.marks.isEmpty)
     }
 
     @Test func undoAndRedoWalkTheHistory() {
         var work = GridWork()
         let square = cell(0, 0, 1, 0)
-        work.cycleMark(at: square)
-        work.cycleMark(at: square)
+        work.setMark(.no, at: square)
+        work.setMark(.yes, at: square)
         work.undo()
         #expect(work.mark(at: square) == .no)
         work.undo()

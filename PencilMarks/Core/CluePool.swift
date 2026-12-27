@@ -16,6 +16,12 @@ enum CluePool {
         }
     }
 
+    /// The same for a puzzle with no ordered category, which can have no
+    /// comparisons. Medium is not made: its rules re-read comparisons.
+    static func weightsWithoutOrder(for target: PuzzleDifficulty) -> [Int] {
+        target == .hard ? [2, 32, 44, 22, 0, 0, 0] : [22, 28, 38, 12, 0, 0, 0]
+    }
+
     /// A random answer: every category after the first in a shuffled order.
     static func randomAnswer(shape: GridShape, using random: inout SeededRandom) -> GridSolution {
         var items = [Array(0..<shape.itemCount)]
@@ -28,10 +34,11 @@ enum CluePool {
     /// Clues true of `answer`, to be tried in this order: up to
     /// `4 * K * N + 20` different drawn clues, then every direct match the
     /// draw missed (shuffled), so the list always pins the answer down.
+    /// Comparisons are drawn only when the last category is ordered.
     static func clues(for answer: GridSolution, shape: GridShape, target: PuzzleDifficulty,
-                      using random: inout SeededRandom) -> [GridClue] {
+                      isLastOrdered: Bool = true, using random: inout SeededRandom) -> [GridClue] {
         let wanted = 4 * shape.categoryCount * shape.itemCount + 20
-        let weights = weights(for: target)
+        let weights = isLastOrdered ? weights(for: target) : weightsWithoutOrder(for: target)
         var pool: [GridClue] = []
         var seen: Set<GridClue> = []
         var draws = 0

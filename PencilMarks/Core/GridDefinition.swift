@@ -45,7 +45,7 @@ struct CellAddress: Codable, Hashable, Sendable {
 
 /// One block of the staircase grid: every pairing of the items of
 /// `rowCategory` (down the side) with the items of `columnCategory` (across the top).
-struct GridBlock: Hashable, Sendable {
+struct GridBlock: Codable, Hashable, Sendable {
     var rowCategory: Int
     var columnCategory: Int
 

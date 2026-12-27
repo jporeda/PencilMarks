@@ -78,7 +78,7 @@ struct PuzzleThemeTests {
     @Test(arguments: generatorSweep)
     func theOrderedCategoryIsLastAndEvenlyStepped(request: GeneratorRequest) async throws {
         let puzzle = try await SweepPuzzles.shared.puzzle(request)
-        let theme = try #require(ThemeBank.theme(id: puzzle.themeID))
+        let theme = try #require(ThemeBank.theme(id: puzzle.themeID ?? ""))
         let categories = puzzle.draft.categories
         let orderedNames = Set(theme.ordered.map(\.name))
         #expect(categories.filter { orderedNames.contains($0.name) }.count == 1)
@@ -95,7 +95,7 @@ struct PuzzleThemeTests {
     @Test(arguments: generatorSweep)
     func namedItemsKeepTheThemesOrder(request: GeneratorRequest) async throws {
         let puzzle = try await SweepPuzzles.shared.puzzle(request)
-        let theme = try #require(ThemeBank.theme(id: puzzle.themeID))
+        let theme = try #require(ThemeBank.theme(id: puzzle.themeID ?? ""))
         for category in puzzle.draft.categories.dropLast() {
             let bank = try #require(([theme.lead] + theme.others).first { $0.name == category.name })
             let places = category.items.compactMap { bank.items.firstIndex(of: $0) }

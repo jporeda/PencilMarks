@@ -1,4 +1,4 @@
-// Tests the setup form's series parts: what the "Choose from Series" picker
+// Tests the setup form's series parts: what the "Choose Names" picker
 // ticks, caps and hands back, and what the Series row allows.
 
 import Foundation
@@ -23,7 +23,7 @@ struct SeriesPickerTests {
     }
 
     private func picker(_ list: SeriesList, in form: SetupForm) -> SeriesPicker {
-        SeriesPicker(list: list, of: [people, places], category: 0, in: form.draft)
+        SeriesPicker(list: list, category: 0, in: form.draft)
     }
 
     @Test func namesAlreadyInTheCategoryStartTicked() {
@@ -83,6 +83,10 @@ struct SeriesPickerTests {
 
     @Test func switchingListsDropsTheOtherListsNamesAndKeepsTypedOnes() {
         var form = form(category: "People", items: ["Ada", " ben", "Zed", ""])
+        var row = row()
+        row.choice = .existing(row.all[0].id)
+        row.choose(.existing(places.id), for: 0, in: &form)
+        #expect(form.categoryName(0) == "Places")
         var picker = picker(places, in: form)
         #expect(picker.extras == ["Zed"], "People's names are not carried into Places")
         #expect(picker.chosenCount == 1)
@@ -112,7 +116,7 @@ struct SeriesPickerTests {
 
     @Test func aCategoryThatIsNotThereHasNoSlots() {
         var form = form()
-        var picker = SeriesPicker(list: people, of: [people, places], category: 9, in: form.draft)
+        var picker = SeriesPicker(list: people, category: 9, in: form.draft)
         #expect(picker.limit == 0)
         picker.toggle("Ada")
         #expect(picker.chosenCount == 0)
@@ -204,17 +208,15 @@ struct SeriesPickerTests {
         #expect(row.problemMessage(for: form.draft) == SeriesProblem.missingSeriesName.errorDescription)
     }
 
-    @Test func theFooterSaysWhenTheSeriesHasNoRoom() {
-        let full = SeriesList(name: "Full", items: (1...PuzzleSeries.maxItemsPerList).map { "n\($0)" })
-        var row = SetupSeries(all: [PuzzleSeries(name: "Roomy", lists: [people]),
-                                    PuzzleSeries(name: "Packed", lists: [people, full])])
-        let plain = "New names you type are added to the series when you save."
+    @Test func theFooterSaysNewNamesAreAddedOnlyInASeries() {
+        var row = row()
+        let none = SetupWording.seriesFooter(for: row)
         row.choice = .existing(row.all[0].id)
-        #expect(SetupWording.seriesFooter(for: row) == plain)
-        row.choice = .existing(row.all[1].id)
-        #expect(SetupWording.seriesFooter(for: row) == plain + " A list that already has 40 names takes no more.")
+        let inSeries = SetupWording.seriesFooter(for: row)
+        #expect(inSeries == "New categories and names are added to the series when you save.")
+        #expect(none != inSeries)
         row.choice = .new
-        #expect(SetupWording.seriesFooter(for: row) == plain)
+        #expect(SetupWording.seriesFooter(for: row) == inSeries)
     }
 
     @Test func returnGoesFromTheSeriesNameToThePuzzleName() {

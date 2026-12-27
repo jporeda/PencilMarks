@@ -27,6 +27,12 @@ final class PuzzleRecord {
     var workData: Data = Data()
     /// The puzzle's `HelpSettings`, JSON encoded.
     var helpData: Data = Data()
+    /// The clues as the app made them, JSON encoded `MadeClue`s. Empty list
+    /// for a puzzle typed in or scanned; nil for one saved before the app
+    /// kept them. Holds no answer. Written once, when the puzzle is made.
+    var madeCluesData: Data?
+    /// Where the person was, a JSON encoded `PuzzlePlace`; nil until they open it.
+    var placeData: Data?
     /// A short description for lists, such as "4 categories, 5 items each".
     var summary: String = ""
     /// The `SeriesRecord` this puzzle belongs to, or nil for none. Set

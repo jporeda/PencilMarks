@@ -74,7 +74,7 @@ struct ClueWordingTests {
     @Test(arguments: generatorSweep)
     func everyClueNamesItsItemsAndLeavesNothingUnfilled(request: GeneratorRequest) async throws {
         let puzzle = try await SweepPuzzles.shared.puzzle(request)
-        let theme = try #require(ThemeBank.theme(id: puzzle.themeID))
+        let theme = try #require(ThemeBank.theme(id: puzzle.themeID ?? ""))
         let lowercased = ([theme.lead] + theme.others).filter(\.lowercasedInClues).map(\.name)
         let categories = puzzle.draft.categories
         for (clue, text) in zip(puzzle.clues, puzzle.draft.clueTexts) {

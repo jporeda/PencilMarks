@@ -5,12 +5,21 @@ import Foundation
 import SwiftData
 
 extension PuzzleStore {
-    /// Saves a generated draft as a new puzzle, in no series.
+    /// Saves a made puzzle and its clues as data, in no series.
     @discardableResult
-    func createMadePuzzle(from draft: PuzzleDraft) throws -> PuzzleRecord {
+    func createMadePuzzle(from puzzle: GeneratedPuzzle) throws -> PuzzleRecord {
         let titles = try context.fetch(FetchDescriptor<PuzzleRecord>()).map(\.title)
-        var numbered = draft
-        numbered.title = MadeTitle.unique(draft.title, among: titles)
-        return try createGridPuzzle(from: numbered)
+        var numbered = puzzle.draft
+        numbered.title = MadeTitle.unique(puzzle.draft.title, among: titles)
+        return try createGridPuzzle(from: numbered, made: puzzle.clues)
+    }
+
+    /// Saves a puzzle made from a series in it, titled with the series' name and a number.
+    @discardableResult
+    func createMadePuzzle(from puzzle: GeneratedPuzzle, in series: SeriesRecord) throws -> PuzzleRecord {
+        let titles = try context.fetch(FetchDescriptor<PuzzleRecord>()).map(\.title)
+        var numbered = puzzle.draft
+        numbered.title = MadeTitle.numbered(series.title, among: titles)
+        return try createGridPuzzle(from: numbered, in: series, made: puzzle.clues)
     }
 }
