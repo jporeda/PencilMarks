@@ -22,6 +22,7 @@ struct AllCluesPage: View {
     @State private var name: ItemRef?
     @State private var isTypingClues: Bool
     @State private var isTypingNotes = false
+    @State private var isPasteEmpty = false
     @FocusState private var focus: ClueListField?
 
     /// Opens at `tab`. `name` limits the clues to those about one name until
@@ -37,13 +38,15 @@ struct AllCluesPage: View {
     }
 
     var body: some View {
-        PuzzlePageFrame(title: title, isTyping: focus != nil || isTypingNotes, onClose: onClose) {
+        PuzzlePageFrame(title: title, isTyping: focus != nil || isTypingNotes, hasReturn: true, onClose: onClose) {
+            if tab == .clues, name == nil { addMenu }
+        } content: {
             VStack(spacing: 0) {
                 if name == nil { AllCluesTabs(tab: $tab) }
                 switch tab {
                 case .clues:
                     ClueList(session: session, name: $name, isTypingClues: $isTypingClues,
-                             focus: $focus, onRead: onClose)
+                             focus: $focus, onPaste: paste, onRead: onClose)
                 case .matches:
                     MatchesTable(session: session, onOpen: onClose)
                 case .notes:
@@ -52,6 +55,28 @@ struct AllCluesPage: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { deletedClue }
         }
+        .nothingToPasteAlert(isPresented: $isPasteEmpty)
+    }
+
+    /// The ways to add clues.
+    private var addMenu: some View {
+        Menu {
+            Button("Type Clues", systemImage: "keyboard") { isTypingClues = true }
+            Button("Paste Clues", systemImage: "doc.on.clipboard", action: paste)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(PageColor.link)
+                .frame(width: 44, height: 44)
+                .background(PageColor.card, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add Clues")
+    }
+
+    private func paste() {
+        isPasteEmpty = !CluePaste.add(to: session)
     }
 
     private var title: String {

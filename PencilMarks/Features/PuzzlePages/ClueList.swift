@@ -11,13 +11,13 @@ struct ClueList: View {
     /// True while the field for typing clues is open.
     @Binding var isTypingClues: Bool
     var focus: FocusState<ClueListField?>.Binding
+    let onPaste: () -> Void
     /// Called after a clue was chosen, to go back to the grid.
     let onRead: () -> Void
 
     @State private var hidesDone = false
     @State private var newClue = ""
     @State private var edit: ClueEdit?
-    @State private var isPasteEmpty = false
     @State private var isChoosingName = false
 
     /// Where a new clue is scrolled to. A list counts the part of it under
@@ -40,14 +40,13 @@ struct ClueList: View {
     var body: some View {
         Group {
             if session.clues.isEmpty && !isTypingClues {
-                CluesEmptyView(onType: { isTypingClues = true }, onPaste: paste)
+                CluesEmptyView(onType: { isTypingClues = true }, onPaste: onPaste)
             } else {
                 list
             }
         }
         .onChange(of: focus.wrappedValue) { old, new in focusMoved(from: old, to: new) }
         .onDisappear(perform: commitNewClue)
-        .nothingToPasteAlert(isPresented: $isPasteEmpty)
         .sheet(isPresented: $isChoosingName) {
             FindNameSheet(definition: session.definition) { name = $0 }
         }
@@ -63,7 +62,6 @@ struct ClueList: View {
                 }
                 .onDelete(perform: deleteRows)
                 .onMove(perform: dragAction)
-                addButtons.listRowBackground(PageColor.page).listRowSeparator(.hidden)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -85,7 +83,7 @@ struct ClueList: View {
         }
     }
 
-    // MARK: Above and below the clues
+    // MARK: Above the clues
 
     @ViewBuilder
     private var topButtons: some View {
@@ -108,19 +106,6 @@ struct ClueList: View {
         if session.doneClueCount > 0 {
             Button("\(hidesDone ? "Show" : "Hide") Done Clues (\(session.doneClueCount))") { hidesDone.toggle() }
                 .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
-        }
-    }
-
-    @ViewBuilder
-    private var addButtons: some View {
-        if name == nil {
-            VStack(spacing: 8) {
-                Button("Type Clues") { isTypingClues = true }
-                    .buttonStyle(PageButtonStyle(kind: .white))
-                Button("Paste Clues", action: paste)
-                    .buttonStyle(PageButtonStyle(kind: .white))
-            }
-            .padding(.vertical, 8)
         }
     }
 
@@ -189,10 +174,6 @@ struct ClueList: View {
 
     private func deleteRows(at offsets: IndexSet) {
         for id in offsets.map({ entries[$0].id }) { delete(id) }
-    }
-
-    private func paste() {
-        isPasteEmpty = !CluePaste.add(to: session)
     }
 }
 

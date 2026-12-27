@@ -18,7 +18,8 @@ struct SectionBar: View {
     private var usual: some View {
         HStack(spacing: SectionBarMetrics.padding) {
             let side = SectionBarMetrics.picture(bar: room.sectionBar)
-            StaircasePicture(definition: session.definition, open: session.place.section)
+            StaircasePicture(definition: session.definition, open: session.place.section,
+                             highlighted: session.highlightedSections)
                 .frame(width: side, height: side)
             Text(name)
                 .font(.system(size: room.sectionFont, weight: .bold))
@@ -61,10 +62,12 @@ struct SectionBar: View {
     }
 }
 
-/// The grid's sections as small boxes, with the open one filled in.
+/// The grid's sections as small boxes: the open one filled in, and those
+/// with a name of the clue being read outlined in orange.
 struct StaircasePicture: View {
     let definition: GridDefinition
     let open: GridBlock
+    let highlighted: Set<GridBlock>
 
     var body: some View {
         Canvas { context, size in
@@ -74,12 +77,14 @@ struct StaircasePicture: View {
                 guard let row = rows.firstIndex(of: section.rowCategory),
                       let column = columns.firstIndex(of: section.columnCategory) else { continue }
                 let box = Path(roundedRect: CGRect(x: side * CGFloat(column), y: side * CGFloat(row),
-                                                   width: side, height: side).insetBy(dx: 1, dy: 1),
+                                                   width: side, height: side).insetBy(dx: 2, dy: 2),
                                cornerRadius: side / 6)
                 if section == open {
                     context.fill(box, with: .color(PageColor.link))
+                } else if highlighted.contains(section) {
+                    context.stroke(box, with: .color(PageColor.readingEdge), lineWidth: 3)
                 } else {
-                    context.stroke(box, with: .color(PageColor.quietText), lineWidth: 1.5)
+                    context.stroke(box, with: .color(PageColor.quietText.opacity(0.6)), lineWidth: 1)
                 }
             }
         }

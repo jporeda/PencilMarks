@@ -1,14 +1,17 @@
-// The four arrows at the bottom right. They move through the sections the
-// way the small picture above the grid is laid out.
+// The four arrows at the bottom right of the puzzle screen and of the whole
+// grid. They move through the sections the way the staircase is laid out.
 
 import SwiftUI
 
 /// Four arrows in a cross. Each answers touches in a quarter of the whole
 /// square, which is larger than the arrow looks.
 struct SectionPad: View {
-    let session: GridPuzzleSession
+    let definition: GridDefinition
+    /// The section the arrows go on from.
+    let from: GridBlock
     /// The width and height of the cross.
     let side: CGFloat
+    let onMove: (GridBlock) -> Void
 
     var body: some View {
         ZStack {
@@ -21,11 +24,11 @@ struct SectionPad: View {
     }
 
     private func arrow(_ direction: SectionDirection) -> some View {
-        let next = session.definition.section(direction, of: session.place.section)
+        let next = definition.section(direction, of: from)
         let isUpright = direction == .up || direction == .down
         // From the middle of this half of the square to the middle of the cross's arm.
         let shift = side / 4 - side / 3
-        return Button { if let next { session.open(next) } } label: {
+        return Button { if let next { onMove(next) } } label: {
             Image(systemName: direction.symbol)
                 .font(.system(size: 18, weight: .bold))
                 // A button that is off is drawn paler still.
@@ -38,7 +41,7 @@ struct SectionPad: View {
         .buttonStyle(.plain)
         .disabled(next == nil)
         .accessibilityLabel(direction.title)
-        .accessibilityValue(next.map(session.definition.sectionName) ?? "")
+        .accessibilityValue(next.map(definition.sectionName) ?? "")
         .frame(width: side, height: side, alignment: direction.edge)
     }
 }

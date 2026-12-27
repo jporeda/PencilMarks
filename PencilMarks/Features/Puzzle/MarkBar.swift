@@ -20,72 +20,57 @@ struct MarkBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            SingleToolsMenu(session: session, isLarge: true)
-            EverythingButton(session: session, isLarge: true)
+            HighlightButton(session: session, isLarge: true)
+            ToolMenu(session: session, isLarge: true)
         }
         .padding(.horizontal, 8)
     }
 }
 
-/// Makes taps go round: cross, match, blank.
-struct EverythingButton: View {
+/// Shows what a tap on a square does, and opens the menu to choose it:
+/// one thing only, or everything in turn.
+struct ToolMenu: View {
     let session: GridPuzzleSession
     let isLarge: Bool
 
     var body: some View {
-        let tool = MarkTool.everything
-        let isChosen = session.tool == tool
-        Button { session.choose(tool) } label: {
-            ToolLabel(title: tool.title, symbol: tool.symbol, isChosen: isChosen, isLarge: isLarge)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tool.title)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
-        .accessibilityHint("Taps make a cross, then a match, then clear the square")
-    }
-}
-
-/// Opens the menu of tools that do one thing only, and shows the chosen one.
-struct SingleToolsMenu: View {
-    let session: GridPuzzleSession
-    let isLarge: Bool
-
-    /// What the button says while Everything is chosen.
-    private static let menuTitle = "Just One"
-
-    var body: some View {
-        let chosen = session.tool == .everything ? nil : session.tool
-        let title = chosen?.title ?? Self.menuTitle
+        let chosen = session.tool
         Menu {
-            ForEach(MarkTool.single, id: \.self) { tool in
+            ForEach(MarkTool.single + [.everything], id: \.self) { tool in
                 Toggle(isOn: Binding { session.tool == tool } set: { _ in session.choose(tool) }) {
                     Label(tool.title, systemImage: tool.symbol)
                 }
             }
         } label: {
-            ToolLabel(title: title, symbol: chosen?.symbol ?? "chevron.up", isChosen: chosen != nil, isLarge: isLarge)
+            ControlLabel(title: chosen.title, symbol: chosen.symbol, isLarge: isLarge)
+                .foregroundStyle(.white)
+                .controlBackground(PageColor.solid, isLarge: isLarge)
         }
         .menuOrder(.fixed)
         .buttonStyle(.plain)
-        .accessibilityLabel(Self.menuTitle)
-        .accessibilityValue(chosen?.title ?? "")
-        .accessibilityInputLabels([title, Self.menuTitle])
-        .accessibilityAddTraits(chosen != nil ? .isSelected : [])
-        .accessibilityHint("Choose the one thing taps do")
+        .accessibilityLabel("What Taps Do")
+        .accessibilityValue(chosen.title)
+        .accessibilityInputLabels([chosen.title, "What Taps Do"])
+        .accessibilityHint("Choose cross, match, clear or everything in turn")
     }
 }
 
-/// A tool's button: solid blue while it is chosen.
-private struct ToolLabel: View {
-    let title: String
-    let symbol: String
-    let isChosen: Bool
+/// Clears the highlight from everything the clue being read names, or
+/// brings it back. Pale blue while there is a highlight.
+struct HighlightButton: View {
+    let session: GridPuzzleSession
     let isLarge: Bool
 
     var body: some View {
-        ControlLabel(title: title, symbol: symbol, isLarge: isLarge)
-            .foregroundStyle(isChosen ? Color.white : PageColor.link)
-            .controlBackground(isChosen ? PageColor.solid : PageColor.card, isLarge: isLarge)
+        let isOn = !session.highlightedItems.isEmpty
+        Button { session.isHighlighting.toggle() } label: {
+            ControlLabel(title: "Highlight", symbol: "highlighter", isLarge: isLarge)
+                .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)
+                .controlBackground(isOn ? PageColor.shown : PageColor.card, isLarge: isLarge)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isOn ? "Clears the highlight of the names in the clue" : "Highlights the names in the clue")
     }
 }
 

@@ -27,7 +27,7 @@ struct GridBoard: View {
 
     var body: some View {
         let content = BoardNamesContent(definition: session.definition, layout: layout, icons: icons,
-                                        mentioned: mentioned)
+                                        mentioned: session.highlightedItems)
         VStack(alignment: .leading, spacing: 0) {
             if layout.headTitleHeight > 0 {
                 BoardCategoryNames(content: content, edge: .top).padding(.leading, layout.left)
@@ -44,12 +44,6 @@ struct GridBoard: View {
         .onChange(of: session.place.section) { reveal(animated: false, fromTop: true) }
         .onChange(of: session.place.square) { reveal(animated: true, fromTop: false) }
         .onAppear { reveal(animated: false, fromTop: false) }
-    }
-
-    /// The names the clue being read mentions.
-    private var mentioned: Set<ItemRef> {
-        guard let clue = session.clues.first(where: { $0.id == session.place.clueID }) else { return [] }
-        return Set(session.items(in: clue))
     }
 
     @ViewBuilder

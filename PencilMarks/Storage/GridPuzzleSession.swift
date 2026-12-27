@@ -73,6 +73,9 @@ final class GridPuzzleSession {
 
     /// What taps do, until the person chooses something else.
     private(set) var tool: MarkTool = .everything
+    /// Whether what the clue being read names is highlighted. Reading a
+    /// clue switches it on again; it is not saved.
+    var isHighlighting = true
     /// The line above the bottom bar.
     private(set) var status: PuzzleStatus?
     private(set) var check: CheckState = .none

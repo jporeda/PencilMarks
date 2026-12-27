@@ -61,7 +61,7 @@ struct PuzzleScreenTests {
         func isBelow(_ height: CGFloat, _ scale: CGFloat) -> Bool {
             ClueBoxMetrics.showsPairsBelow(titles, in: CGSize(width: 374, height: height), textScale: scale)
         }
-        #expect(isBelow(200, 1))
+        #expect(isBelow(200, 1) && isBelow(ClueBoxMetrics.withPairs, 1))
         #expect(!isBelow(100, 1))
         #expect(!isBelow(200, 1.6))
     }

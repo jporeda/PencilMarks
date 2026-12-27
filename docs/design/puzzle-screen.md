@@ -6,6 +6,8 @@
 
 **Later on 2026-12-27, replacing the arrows' place above and much of what is below:** from the top, the screen is now a box with one clue (its circle, "3/5" and the clue in regular 17 pt, previous and next, All Clues), the section's small picture and name, the grid, the status row, and the controls. The controls are Whole Grid, Clues and Matches over Notes, Just One and Everything, with the four arrows at the bottom right. Clues, Matches and Notes choose what the box shows. Undo, Redo, Partly Done, "Go to Clue" and "Hide Done Clues" are gone from this screen. Restart and Clear Them ask first and can't be undone. The largest text has the clue card at the top, and only Just One and Everything at the bottom.
 
+**Again on 2026-12-27:** Just One is gone. The button at the end of the second row shows what taps do and opens a menu of Cross, Match, Clear and Everything. In its old place, Highlight clears or brings back the highlight of what the clue names. The section bar is twice as high where there is room, and its picture outlines in orange the sections with a name from the clue. All Clues, previous and next are at the bottom right of the clue box. The whole grid has the four arrows and Select. All Clues and the clues about one name have a wide Return at the bottom; Type Clues and Paste Clues are behind "..." in the top row.
+
 Section 17 is the settled design and section 18 corrects section 16. Where sections differ, the later one wins. Earlier sections give the reasons and the measurements.
 
 ## 11. Round 3 decided

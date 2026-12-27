@@ -40,7 +40,7 @@ struct PuzzleRoomTests {
                     let room = BoardTest.room(definition, size, scale: text.scale)
                     let comment = "\(categories)x\(items) at \(text.scale) on \(size)"
                     #expect(!room.board.scrollsAcross, "\(comment)")
-                    let width = size.width - SectionBarMetrics.around
+                    let width = size.width - SectionBarMetrics.around(bar: room.sectionBar)
                     let bold = BoardFonts.measurer(size: room.sectionFont)
                     for name in definition.blocks.map(definition.sectionName) {
                         #expect(BoardTextFitting.words(of: name).allSatisfy { bold.wordWidth($0) <= width }, "\(name): \(comment)")
@@ -69,24 +69,35 @@ struct PuzzleRoomTests {
         }
     }
 
-    @Test func theClueKeepsItsArrowsAndAllClues() {
-        forEveryRoom { size, room, comment in
+    /// Twice the 44 points it needs, wherever the grid and two lines of the clue leave that much.
+    @Test func theSectionBarIsDoubledWhereThereIsRoom() {
+        let real = CGSize(width: 402, height: 874 - 62 - 54 - 34)
+        for size in [real, CGSize(width: 390, height: 709)] {
+            #expect(BoardTest.room(BoardTest.definition(categories: 4, items: 5), size).sectionBar == 88)
+        }
+        let largest = BoardTest.room(BoardTest.weekend, real)
+        #expect(largest.sectionBar >= 32 && !largest.board.scrollsDown)
+    }
+
+    @Test func twoLinesOfTheClueAndItsButtonsAreWhole() {
+        forEveryRoom { size, scale, room, comment in
             guard room.form == .usual else { return }
             let bar = room.isWholeGrid ? 0 : room.sectionBar + PuzzleRoom.gap
             let clue = size.height - bar - room.board.size.height - room.statusRow - room.controls - PuzzleRoom.gap * 3
-            #expect(clue >= ClueBoxMetrics.least - 0.5, "\(clue): \(comment)")
+            let line = BoardFonts.measurer(size: 17 * scale).lineHeight
+            #expect(clue >= ClueBoxMetrics.least(line: line) - 0.5, "\(clue): \(comment)")
         }
     }
 
     @Test func squaresStayLargeEnoughToTap() {
-        forEveryRoom { _, room, comment in
+        forEveryRoom { _, _, room, comment in
             #expect(room.board.geometry.square.width >= 36, "\(comment)")
             #expect(room.board.geometry.square.height >= 44, "\(comment)")
         }
     }
 
     @Test func theGridAndWhatIsAroundItFit() {
-        forEveryRoom { size, room, comment in
+        forEveryRoom { size, _, room, comment in
             #expect(room.board.size.width <= size.width, "\(comment)")
             let used = room.sectionBar + room.board.size.height + room.controls
                 + (room.form == .card ? PuzzleRoom.cardButtons : room.statusRow)
@@ -96,7 +107,7 @@ struct PuzzleRoomTests {
     }
 
     @Test func namesOfTwentyLettersAreWholeAtTheSide() {
-        forEveryRoom { _, room, comment in
+        forEveryRoom { _, _, room, comment in
             let board = room.board
             let text = BoardFonts.measurer(size: board.fonts.side)
             let icon = board.showsIcons ? BoardLayout.iconSize + BoardLayout.sidePadding.afterIcon : 0
@@ -112,7 +123,7 @@ struct PuzzleRoomTests {
     }
 
     @Test func namesOfTwentyLettersAreWholeAcrossTheTop() {
-        forEveryRoom { _, room, comment in
+        forEveryRoom { _, _, room, comment in
             let board = room.board
             let text = BoardFonts.measurer(size: board.fonts.head)
             #expect(board.turned.count == board.geometry.columns.count || !room.isWholeGrid, "\(comment)")
@@ -184,12 +195,12 @@ struct PuzzleRoomTests {
     }
 
     /// Long names in every size of puzzle, on every phone, at every text size.
-    private func forEveryRoom(_ check: (CGSize, PuzzleRoom, String) -> Void) {
+    private func forEveryRoom(_ check: (CGSize, CGFloat, PuzzleRoom, String) -> Void) {
         for size in BoardTest.phones {
             for text in BoardTest.scales {
                 for (categories, items) in [(3, 3), (4, 5), (6, 8)] {
                     let definition = BoardTest.definition(categories: categories, items: items, names: BoardTest.longNames)
-                    check(size, BoardTest.room(definition, size, scale: text.scale, isLargest: text.isLargest),
+                    check(size, text.scale, BoardTest.room(definition, size, scale: text.scale, isLargest: text.isLargest),
                           "\(categories)x\(items) at \(text.scale) on \(size)")
                 }
             }

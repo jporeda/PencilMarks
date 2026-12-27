@@ -3,6 +3,8 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: One button chooses what taps do: a menu of Cross, Match, Clear and Everything. Replaces Everything and Just One side by side. The freed button is Highlight, which clears the highlight of what the clue names. Also: arrows and Select on the whole grid, Return at the bottom of the clue lists, adding clues behind "..." at the top, a section bar twice as high, and the clue's ways at its bottom right.
+- 2026-12-27, lead: Clearing the highlight is for the clue being read; another clue is highlighted again. The small picture outlines every section with a named item at an edge, the same names that are yellow on the grid. The section bar gets less than double when the grid would have to scroll for it.
 - 2026-12-27, owner: Clues are at the top and controls at the bottom, for one-handed use. One clue shows at a time, in the regular size, numbered "3/5". The controls are Whole Grid, Clues, Matches over Notes, Just One, Everything, with the four arrows at the bottom right. All Clues is in the clue box. Replaces the list under the grid and the arrows' corner above it.
 - 2026-12-27, owner: No Undo or Redo, and no "partly done", anywhere in the puzzle's screens. The code for both stays.
 - 2026-12-27, lead: "Clear Them" asks first, and Restart says it can't be undone. Why: without Undo both lose work for good.

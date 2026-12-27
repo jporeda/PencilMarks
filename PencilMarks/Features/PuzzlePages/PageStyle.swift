@@ -93,12 +93,16 @@ extension View {
 /// A page over the grid: its name and "Back to Grid" stay in place, and
 /// `content` has the rest. At the largest text sizes "Back to Grid" is a
 /// wide button at the bottom, where it leaves the name room to show in full.
-struct PuzzlePageFrame<Content: View>: View {
+struct PuzzlePageFrame<Menu: View, Content: View>: View {
     let title: String
     /// True while the keyboard is up, when the bottom button would take
     /// the room left for what is being typed.
     var isTyping = false
+    /// Adds a wide Return button at the bottom, in reach of a thumb.
+    var hasReturn = false
     let onClose: () -> Void
+    /// What stands at the end of the name's row.
+    @ViewBuilder let menu: Menu
     @ViewBuilder let content: Content
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -108,7 +112,7 @@ struct PuzzlePageFrame<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .safeAreaInset(edge: .top, spacing: 0) { header }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if typeSize.isAccessibilitySize && !isTyping { bottomButton }
+                if (hasReturn || typeSize.isAccessibilitySize) && !isTyping { bottomButton }
             }
             .background(PageColor.page.ignoresSafeArea())
             .accessibilityAction(.escape, onClose)
@@ -118,13 +122,17 @@ struct PuzzlePageFrame<Content: View>: View {
     private var header: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                name
+                HStack(spacing: 12) {
+                    name
+                    menu
+                }
             } else {
                 HStack(spacing: 12) {
                     name
                     Button("Back to Grid", action: onClose)
                         .buttonStyle(PageButtonStyle(kind: .white, isWide: false))
                         .fixedSize()
+                    menu
                 }
             }
         }
@@ -142,11 +150,17 @@ struct PuzzlePageFrame<Content: View>: View {
     }
 
     private var bottomButton: some View {
-        Button("Back to Grid", action: onClose)
+        Button(hasReturn ? "Return" : "Back to Grid", action: onClose)
             .buttonStyle(PageButtonStyle(kind: .solid))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(PageColor.page)
+    }
+}
+
+extension PuzzlePageFrame where Menu == EmptyView {
+    init(title: String, isTyping: Bool = false, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(title: title, isTyping: isTyping, onClose: onClose, menu: { EmptyView() }, content: content)
     }
 }
 

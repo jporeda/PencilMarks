@@ -25,6 +25,20 @@ extension GridPuzzleSession {
     /// The names a clue mentions.
     func items(in clue: Clue) -> [ItemRef] { subjects[clue.id]?.items ?? [] }
 
+    /// The names of the clue being read, unless their highlight was cleared.
+    var highlightedItems: Set<ItemRef> {
+        guard isHighlighting, let id = place.clueID else { return [] }
+        return Set(subjects[id]?.items ?? [])
+    }
+
+    /// The sections with one of the highlighted names at an edge.
+    var highlightedSections: Set<GridBlock> {
+        let categories = Set(highlightedItems.map(\.category))
+        return Set(definition.blocks.filter {
+            categories.contains($0.rowCategory) || categories.contains($0.columnCategory)
+        })
+    }
+
     /// The places in the grid a clue is about.
     func places(in clue: Clue) -> [CluePlace] { subjects[clue.id]?.places ?? [] }
 

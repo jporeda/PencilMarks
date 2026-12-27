@@ -22,11 +22,14 @@ struct ControlPanel: View {
                 }
                 HStack(spacing: ControlPanelMetrics.gap) {
                     part(.notes, symbol: "note.text")
-                    SingleToolsMenu(session: session, isLarge: false)
-                    EverythingButton(session: session, isLarge: false)
+                    HighlightButton(session: session, isLarge: false)
+                    ToolMenu(session: session, isLarge: false)
                 }
             }
-            if !isWholeGrid { SectionPad(session: session, side: height) }
+            if !isWholeGrid {
+                SectionPad(definition: session.definition, from: session.place.section, side: height,
+                           onMove: session.open)
+            }
         }
         .frame(height: height)
         .padding(.horizontal, ControlPanelMetrics.margin)

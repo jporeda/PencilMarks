@@ -38,15 +38,19 @@ struct ClueBox: View {
 enum ClueBoxMetrics {
     /// Every button in the box is at least this high and wide.
     static let button: CGFloat = 44
-    /// The least height: the arrows, and All Clues under them.
-    static let least: CGFloat = button * 2
+    /// The space above and below the clue's words.
+    static let aroundWords: CGFloat = 7
+    /// The least height: two whole lines of the clue, and the row of buttons under it.
+    static func least(line: CGFloat) -> CGFloat { (aroundWords + line * 2 + button).rounded(.up) + 1 }
+    /// What the clue has over the least before the section bar grows.
+    static let spare: CGFloat = 16
     /// The room that shows a clue about three sections with its buttons, where there is that much.
     static let usual: CGFloat = 150
     static let circle: CGFloat = 48
-    /// The width of the column with the arrows and All Clues.
-    static let ways: CGFloat = 92
-    /// Under this height the pair buttons scroll with the clue's words.
-    static let withPairs: CGFloat = 150
+    static let trailing: CGFloat = 12
+    /// Under this height the pair buttons scroll with the clue's words. It
+    /// is two lines of the clue, the pair buttons and the row under them.
+    static let withPairs: CGFloat = 152
     static let aroundPairs: CGFloat = 10
 
     /// Whether the pair buttons go under the clue, always in view: only side
@@ -67,7 +71,7 @@ private struct OneClue: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var roomHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
-    /// The end of the clue was asked for with the button under the circle.
+    /// The end of the clue was asked for with the arrow at the left.
     @State private var isAtEnd = false
 
     private enum Part { case start, end }
@@ -77,22 +81,20 @@ private struct OneClue: View {
             let hasPairs = session.hasSeveralSections(clue)
             let pairsAreBelow = hasPairs && ClueBoxMetrics.showsPairsBelow(
                 session.places(in: clue).map(\.title), in: proxy.size, textScale: PuzzleText.scale(typeSize))
-            VStack(spacing: 0) {
-                ScrollViewReader { scroller in
+            ScrollViewReader { scroller in
+                VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 0) {
-                        VStack(spacing: 0) {
-                            ClueCircle(session: session, clue: clue, number: number)
-                            if contentHeight > roomHeight + 1 { rest(scroller) }
-                        }
+                        ClueCircle(session: session, clue: clue, number: number)
                         ScrollView {
                             VStack(alignment: .leading, spacing: 8) {
                                 words.id(Part.start)
                                 if hasPairs, !pairsAreBelow {
-                                    CluePairButtons(session: session, clue: clue,
-                                                    width: proxy.size.width - ClueBoxMetrics.circle - ClueBoxMetrics.ways)
+                                    CluePairButtons(session: session, clue: clue, width: proxy.size.width
+                                                    - ClueBoxMetrics.circle - ClueBoxMetrics.trailing)
                                 }
                                 Color.clear.frame(height: 1).id(Part.end)
                             }
+                            .padding(.trailing, ClueBoxMetrics.trailing)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                         }
                         .scrollBounceBehavior(.basedOnSize)
@@ -100,13 +102,19 @@ private struct OneClue: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { roomHeight = $0 }
                         // A new clue starts at its first line.
                         .id(clue.id)
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    if pairsAreBelow {
+                        CluePairButtons(session: session, clue: clue,
+                                        width: proxy.size.width - ClueBoxMetrics.aroundPairs * 2)
+                            .padding(.horizontal, ClueBoxMetrics.aroundPairs)
+                            .padding(.bottom, 4)
+                    }
+                    HStack(spacing: 0) {
+                        if contentHeight > roomHeight + 1 { rest(scroller) }
+                        Spacer(minLength: 0)
                         ways
                     }
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
-                if pairsAreBelow {
-                    CluePairButtons(session: session, clue: clue, width: proxy.size.width - ClueBoxMetrics.aroundPairs * 2)
-                        .padding(ClueBoxMetrics.aroundPairs)
                 }
             }
         }
@@ -142,8 +150,8 @@ private struct OneClue: View {
             .font(.body)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, minHeight: ClueBoxMetrics.button, alignment: .leading)
+            .padding(.vertical, ClueBoxMetrics.aroundWords)
+            .frame(maxWidth: .infinity, minHeight: ClueBoxMetrics.button, alignment: .topLeading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -152,31 +160,24 @@ private struct OneClue: View {
         .accessibilityHint("Opens its section of the grid")
     }
 
+    /// The ways to other clues, at the right for the thumb.
+    @ViewBuilder
     private var ways: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                arrow("Previous Clue", symbol: "chevron.left", step: -1, isPossible: number > 1)
-                arrow("Next Clue", symbol: "chevron.right", step: 1, isPossible: number < session.clues.count)
-            }
-            Button(action: onAllClues) {
-                Text("All Clues")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    // Larger, the words don't fit beside the clue.
-                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .foregroundStyle(PageColor.link)
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .background(PageColor.soft, in: .rect(cornerRadius: 12))
-                    .frame(height: ClueBoxMetrics.button)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, 4)
+        Button(action: onAllClues) {
+            Text("All Clues")
+                .font(.subheadline.weight(.semibold))
+                .fixedSize()
+                .foregroundStyle(PageColor.link)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(PageColor.soft, in: .rect(cornerRadius: 12))
+                .frame(height: ClueBoxMetrics.button)
+                .contentShape(Rectangle())
         }
-        .frame(width: ClueBoxMetrics.ways)
+        .buttonStyle(.plain)
+        .padding(.trailing, 6)
+        arrow("Previous Clue", symbol: "chevron.left", step: -1, isPossible: number > 1)
+        arrow("Next Clue", symbol: "chevron.right", step: 1, isPossible: number < session.clues.count)
     }
 
     private func arrow(_ label: String, symbol: String, step: Int, isPossible: Bool) -> some View {
@@ -184,8 +185,7 @@ private struct OneClue: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(isPossible ? PageColor.link : PageColor.quietText)
-                .frame(maxWidth: .infinity)
-                .frame(height: ClueBoxMetrics.button)
+                .frame(width: 52, height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -207,6 +207,8 @@ private struct ClueCircle: View {
         } label: {
             ClueStateSymbol(state: clue.state.shown)
                 .font(.title2)
+                // Level with the first line.
+                .offset(y: -4)
                 .frame(width: ClueBoxMetrics.circle, height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }

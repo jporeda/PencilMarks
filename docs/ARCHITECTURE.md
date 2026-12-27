@@ -161,8 +161,12 @@ and `+Check`. The rules and all wording are in `Core/`.
   and `redo()` work and are saved, but screens show partly done as not done
   (`ClueState.shown`) and offer no Undo. Restart and clearing wrong matches
   (`OfferButton`) ask first.
+- **Highlight.** `isHighlighting` can clear the marks of the clue being read:
+  its names at the grid's edges and the sections they are in, in the small
+  picture. Reading a clue switches it on again.
 - **Moving between sections.** `SectionPad` has four arrows at the bottom
-  right. `GridDefinition.section(_:of:)` says what is beside a section in the
+  right of the puzzle screen and of `WholeGridPage`, where Select opens the
+  section they reached. `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
@@ -227,7 +231,9 @@ under the bar, in one column at most 600 points wide.
   buttons beside `SectionPad`). What a thumb needs is at the bottom.
 - `PuzzleRoom.fit` shares out the height. Its form is `.usual`, or `.card` at
   the accessibility text sizes (`ClueCard` and `MarkBar`). When the squares
-  would scroll, the bars and the clue box get lower first. 3 categories of 3
+  would scroll, the bars and the clue box get lower first. Room that is left
+  goes to the section bar, up to twice its least height, once the clue has
+  two lines. 3 categories of 3
   are played as a whole grid.
 - `BoardLayout` (`Features/Board/`) sizes the squares and the names around
   them from measured words. It measures every name of the puzzle, so each

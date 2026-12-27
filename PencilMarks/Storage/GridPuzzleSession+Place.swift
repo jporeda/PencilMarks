@@ -36,6 +36,7 @@ extension GridPuzzleSession {
     func read(_ id: Clue.ID) {
         guard let subject = subjects[id] else { return }
         let sections = subject.places.map(\.section)
+        isHighlighting = true
         changePlace {
             $0.clueID = id
             if let first = sections.first, !sections.contains($0.section) { $0.section = first }

@@ -41,6 +41,14 @@ struct WholeGridPage: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 0
+    /// What Select opens: the open section until the arrows move on.
+    @State private var chosen: GridBlock
+
+    init(session: GridPuzzleSession, onClose: @escaping () -> Void) {
+        self.session = session
+        self.onClose = onClose
+        _chosen = State(initialValue: session.place.section)
+    }
 
     var body: some View {
         let size = min(BoardFonts.largest, 13 * PuzzleText.scale(typeSize))
@@ -64,14 +72,48 @@ struct WholeGridPage: View {
                 .padding(.vertical, 4)
             }
             .scrollBounceBehavior(.basedOnSize)
+            controls
             Button("Back to \(session.definition.sectionName(session.place.section))", action: onClose)
-                .buttonStyle(PageButtonStyle(kind: .solid))
+                .buttonStyle(PageButtonStyle(kind: .white))
                 // Larger, the button would leave little of the grid.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.vertical, 8)
         }
         .padding(.horizontal, 16)
         .accessibilityAction(.escape, onClose)
+    }
+
+    /// Select at the left and the arrows at the right, as on the puzzle screen.
+    private var controls: some View {
+        HStack(spacing: 12) {
+            Button { open(chosen) } label: {
+                VStack(spacing: 2) {
+                    Text("Select").font(.title3.bold())
+                    Text(session.definition.sectionName(chosen))
+                        .font(.subheadline)
+                        .minimumScaleFactor(0.6)
+                }
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(PageColor.solid, in: .rect(cornerRadius: 20))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select \(session.definition.sectionName(chosen))")
+            SectionPad(definition: session.definition, from: chosen, side: Self.pad) { chosen = $0 }
+        }
+        .frame(height: Self.pad)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.top, 8)
+    }
+
+    private static let pad: CGFloat = 116
+
+    private func open(_ section: GridBlock) {
+        session.open(section)
+        onClose()
     }
 
     private func grid(_ layout: WholeGridLayout, font: Font) -> some View {
@@ -114,13 +156,10 @@ struct WholeGridPage: View {
     }
 
     private func part(_ section: GridBlock, _ layout: WholeGridLayout) -> some View {
-        let isOpen = section == session.place.section
+        let isChosen = section == chosen
         let count = session.matchCount(in: section)
         let total = session.definition.itemCount
-        return Button {
-            session.open(section)
-            onClose()
-        } label: {
+        return Button { open(section) } label: {
             Group {
                 if layout.showsMarks {
                     SectionPicture(session: session, section: section, side: layout.part)
@@ -136,14 +175,14 @@ struct WholeGridPage: View {
             .frame(width: layout.part, height: layout.part)
             .background(PageColor.card)
             .overlay { Rectangle().stroke(.primary, lineWidth: 1.5) }
-            .overlay { if isOpen { Rectangle().inset(by: 1).stroke(PageColor.link, lineWidth: 4) } }
+            .overlay { if isChosen { Rectangle().inset(by: 1).stroke(PageColor.link, lineWidth: 4) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .zIndex(isOpen ? 1 : 0)
+        .zIndex(isChosen ? 1 : 0)
         .accessibilityLabel(session.definition.sectionName(section))
         .accessibilityValue("\(count) of \(total) matches found")
-        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
     private var found: some View {
