@@ -21,7 +21,7 @@ struct HelpPage: View {
         PuzzlePageFrame(title: "Help", onClose: onClose) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    PlacesToLookList(places: session.placesToLook, open: open, read: read)
+                    PlacesToLookList(places: session.placesToLook, open: open)
                     hintButton.padding(.top, 4)
                     checkButton
                     heading("While You Play").padding(.top, 8)
@@ -115,11 +115,6 @@ struct HelpPage: View {
         onClose()
     }
 
-    private func read(_ id: Clue.ID) {
-        session.read(id)
-        onClose()
-    }
-
     private func cardClosed() {
         guard isLeaving else { return }
         isLeaving = false
@@ -172,7 +167,6 @@ struct HelpWaitingRow: View {
 private struct PlacesToLookList: View {
     let places: PlacesToLook
     let open: (CellAddress) -> Void
-    let read: (Clue.ID) -> Void
 
     /// How many places a group lists at first, so that the hint and the
     /// check under them stay near.
@@ -197,9 +191,6 @@ private struct PlacesToLookList: View {
         }
         if !places.moreCrosses.isEmpty {
             group("Matches that give you more crosses") { rows(places.moreCrosses, showsAll: $showsAllMatches) }
-        }
-        if let title = places.partlyDoneTitle, let first = places.firstPartlyDone {
-            group(title) { row(places.partlyDoneNumbers) { read(first) } }
         }
     }
 

@@ -13,6 +13,9 @@ enum ClueState: String, Codable, Sendable {
         case .done: "Done"
         }
     }
+
+    /// The state the screens show: they don't tell partly done from not done.
+    var shown: ClueState { self == .partlyDone ? .notDone : self }
 }
 
 /// One clue of a puzzle, with the person's working notes on it.

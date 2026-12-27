@@ -23,7 +23,8 @@ struct PlacesToLook: Hashable, Sendable {
     /// The first of them, to open.
     var firstPartlyDone: Clue.ID?
 
-    var isEmpty: Bool { oneSquareLeft.isEmpty && moreCrosses.isEmpty && firstPartlyDone == nil }
+    /// Whether the marks point anywhere. Partly done clues are not shown.
+    var isEmpty: Bool { oneSquareLeft.isEmpty && moreCrosses.isEmpty }
 
     init(definition: GridDefinition, evaluation: GridEvaluation, clues: [Clue]) {
         oneSquareLeft = GridReading.lastBlanks(in: evaluation, definition: definition).map { line in

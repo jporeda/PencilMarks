@@ -25,7 +25,7 @@ struct PuzzleWording {
     static func crossedOut(_ count: Int) -> String { "Crossed out \(squares(count))." }
 
     static func removed(matches: Int, crosses: Int) -> String {
-        "Removed \(counted(matches: matches, crosses: crosses)). Undo brings \(matches + crosses == 1 ? "it" : "them") back."
+        "Removed \(counted(matches: matches, crosses: crosses))."
     }
 
     static func wrongMatches(_ count: Int) -> String {

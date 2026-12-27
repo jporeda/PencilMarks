@@ -9,12 +9,12 @@ import Testing
 struct PuzzleRoomTests {
     private let phone = CGSize(width: 402, height: 738)
 
-    @Test func theFormFollowsTheRoomNotThePuzzle() {
-        let usual = BoardTest.definition(categories: 4, items: 5)
-        #expect(BoardTest.room(usual, phone).form == .list)
-        #expect(BoardTest.room(BoardTest.definition(categories: 6, items: 8), phone).form == .short)
-        #expect(BoardTest.room(BoardTest.definition(categories: 6, items: 8), CGSize(width: 440, height: 1200)).form == .list)
-        #expect(BoardTest.room(usual, phone, scale: 3.27, isLargest: true).form == .card)
+    @Test func onlyTheLargestTextHasTheCard() {
+        for (categories, items) in [(4, 5), (6, 8)] {
+            let definition = BoardTest.definition(categories: categories, items: items)
+            #expect(BoardTest.room(definition, phone).form == .usual)
+            #expect(BoardTest.room(definition, phone, scale: 3.27, isLargest: true).form == .card)
+        }
     }
 
     @Test func onlyTheSmallestPuzzleIsPlayedWhole() {
@@ -30,38 +30,52 @@ struct PuzzleRoomTests {
         #expect(room.board.geometry.square.width >= 44)
     }
 
-    /// Short names too: they leave the least room beside the squares.
-    @Test func theArrowsHaveRoomAndTheSectionsNameIsWhole() {
-        let titles = ["Hobbies", "Birdwatching", "Alexandra Montgomery", "Rooms", "Things", "Trains"]
+    @Test func theSectionsNameIsWhole() {
+        let titles = ["Hobbies", "Birdwatching", "Alexandra Montgomery", "Rooms", "Things", "Bartholomew Winthrop"]
         for size in BoardTest.phones {
             for text in BoardTest.scales where !text.isLargest {
-                for (categories, items) in [(3, 4), (4, 3), (4, 5), (6, 8)] {
-                    for names in [nil, BoardTest.longNames] {
-                        var definition = BoardTest.definition(categories: categories, items: items, names: names)
-                        for index in 0..<categories { definition.categories[index].name = titles[index] }
-                        let room = BoardTest.room(definition, size, scale: text.scale)
-                        let comment = "\(categories)x\(items) at \(text.scale) on \(size), \(names == nil ? "short" : "long")"
-                        #expect(room.padSize.width >= SectionPadMetrics.narrowest, "\(comment)")
-                        #expect(room.padSize.height >= 80, "\(comment)")
-                        #expect(room.corner <= (size.width - room.board.size.width) / 2 + room.board.left, "\(comment)")
-                        // Eight long names scroll on a narrow phone, with or without arrows.
-                        #expect(names != nil || !room.board.scrollsAcross, "\(comment)")
-                        let width = size.width - room.corner - SectionBarMetrics.around
-                        let bold = BoardFonts.measurer(size: room.sectionFont)
-                        for name in definition.blocks.map(definition.sectionName) {
-                            #expect(BoardTextFitting.words(of: name).allSatisfy { bold.wordWidth($0) <= width }, "\(name): \(comment)")
-                            let lines = CGFloat(BoardTextFitting.lineCount(of: name, width: width, text: bold))
-                            #expect((lines + 0.8) * bold.lineHeight <= room.sectionBar, "\(name): \(comment)")
-                        }
+                for (categories, items) in [(3, 4), (4, 5), (6, 8)] {
+                    var definition = BoardTest.definition(categories: categories, items: items)
+                    for index in 0..<categories { definition.categories[index].name = titles[index] }
+                    let room = BoardTest.room(definition, size, scale: text.scale)
+                    let comment = "\(categories)x\(items) at \(text.scale) on \(size)"
+                    #expect(!room.board.scrollsAcross, "\(comment)")
+                    let width = size.width - SectionBarMetrics.around
+                    let bold = BoardFonts.measurer(size: room.sectionFont)
+                    for name in definition.blocks.map(definition.sectionName) {
+                        #expect(BoardTextFitting.words(of: name).allSatisfy { bold.wordWidth($0) <= width }, "\(name): \(comment)")
+                        let lines = CGFloat(BoardTextFitting.lineCount(of: name, width: width, text: bold))
+                        #expect(lines * bold.lineHeight <= room.sectionBar, "\(name): \(comment)")
                     }
                 }
             }
         }
     }
 
-    @Test func onlySectionsOutsideTheLargestTextHaveArrows() {
-        #expect(BoardTest.room(BoardTest.definition(categories: 3, items: 3), phone).corner == 0)
-        #expect(BoardTest.room(BoardTest.definition(categories: 4, items: 5), phone, scale: 3.27, isLargest: true).corner == 0)
+    /// Two rows of buttons, each high enough to tap, and "Everything" whole beside the arrows.
+    @Test func theControlsAreLargeEnoughToTapAndRead() {
+        for size in BoardTest.phones {
+            for text in BoardTest.scales where !text.isLargest {
+                let room = BoardTest.room(BoardTest.definition(categories: 6, items: 8), size, scale: text.scale)
+                let comment = "\(text.scale) on \(size)"
+                #expect((room.controls - ControlPanelMetrics.gap) / 2 >= 44, "\(comment)")
+                let around = ControlPanelMetrics.margin * 2 + ControlPanelMetrics.beforePad + ControlPanelMetrics.gap * 2
+                let button = (size.width - room.controls - around) / 3 - 6
+                let size = 15 * PuzzleRoom.buttonScale(textScale: text.scale)
+                let word = BoardFonts.measurer(size: size).wordWidth("Everything")
+                // A word too wide for its button shrinks, but stays easy to read.
+                #expect(size * min(1, button / word) >= 13, "\(comment)")
+            }
+        }
+    }
+
+    @Test func theClueKeepsItsArrowsAndAllClues() {
+        forEveryRoom { size, room, comment in
+            guard room.form == .usual else { return }
+            let bar = room.isWholeGrid ? 0 : room.sectionBar + PuzzleRoom.gap
+            let clue = size.height - bar - room.board.size.height - room.statusRow - room.controls - PuzzleRoom.gap * 3
+            #expect(clue >= ClueBoxMetrics.least - 0.5, "\(clue): \(comment)")
+        }
     }
 
     @Test func squaresStayLargeEnoughToTap() {
@@ -71,10 +85,10 @@ struct PuzzleRoomTests {
         }
     }
 
-    @Test func theGridAndWhatIsUnderItFit() {
+    @Test func theGridAndWhatIsAroundItFit() {
         forEveryRoom { size, room, comment in
             #expect(room.board.size.width <= size.width, "\(comment)")
-            let used = room.sectionBar + room.board.size.height + room.markBar
+            let used = room.sectionBar + room.board.size.height + room.controls
                 + (room.form == .card ? PuzzleRoom.cardButtons : room.statusRow)
             #expect(used < size.height, "\(comment)")
             #expect(room.board.viewport.height >= room.board.geometry.square.height * 2, "\(comment)")

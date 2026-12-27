@@ -1,18 +1,16 @@
-// One clue on a page of its own. At the largest text sizes it is also the
-// "More" page, with the buttons the grid screen has no room for.
+// The "More" page of the largest text sizes: one clue on a page of its own,
+// with the buttons the grid screen has no room for.
 
 import SwiftUI
 
-/// One clue in full, with Done, Partly Done and its note.
+/// One clue in full, with Done, its note and the ways to the other clues.
 struct ClueDetailPage: View {
     let session: GridPuzzleSession
     let clueID: Clue.ID
     /// Goes back to the grid.
     let onClose: () -> Void
-    /// Opens the All Clues page at a tab. Given at the largest text sizes,
-    /// it adds "Go to Clue ...", All Clues, Matches and Notes; nil leaves
-    /// them out.
-    var onOpenAllClues: ((AllCluesTab) -> Void)?
+    /// Opens the All Clues page at a tab.
+    let onOpenAllClues: (AllCluesTab) -> Void
 
     @State private var isEditingNote = false
     @FocusState private var isTyping: Bool
@@ -28,9 +26,9 @@ struct ClueDetailPage: View {
                             .font(.title2.bold())
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.bottom, 8)
-                        ClueStateButtons(session: session, clue: clue, kind: .white, isWide: true)
+                        ClueDoneButton(session: session, clue: clue, isWide: true)
                         note(of: clue)
-                        if let onOpenAllClues { moreButtons(onOpenAllClues) }
+                        moreButtons
                     }
                     .padding(16)
                 }
@@ -77,7 +75,7 @@ struct ClueDetailPage: View {
     }
 
     @ViewBuilder
-    private func moreButtons(_ openAllClues: @escaping (AllCluesTab) -> Void) -> some View {
+    private var moreButtons: some View {
         if let shortcut = session.clueShortcut {
             Button(shortcut.title) {
                 session.read(shortcut.clueID)
@@ -85,8 +83,8 @@ struct ClueDetailPage: View {
             }
             .buttonStyle(PageButtonStyle(kind: .white))
         }
-        Button("All Clues") { openAllClues(.clues) }.buttonStyle(PageButtonStyle(kind: .white))
-        Button("Matches") { openAllClues(.matches) }.buttonStyle(PageButtonStyle(kind: .white))
-        Button("Notes") { openAllClues(.notes) }.buttonStyle(PageButtonStyle(kind: .white))
+        Button("All Clues") { onOpenAllClues(.clues) }.buttonStyle(PageButtonStyle(kind: .white))
+        Button("Matches") { onOpenAllClues(.matches) }.buttonStyle(PageButtonStyle(kind: .white))
+        Button("Notes") { onOpenAllClues(.notes) }.buttonStyle(PageButtonStyle(kind: .white))
     }
 }

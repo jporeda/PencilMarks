@@ -9,8 +9,16 @@ extension GridPuzzleSession {
         clues.firstIndex { $0.id == id }.map { $0 + 1 }
     }
 
-    /// The button back to a skipped clue, or else to the partly done ones.
-    var clueShortcut: ClueShortcut? { ClueShortcut.next(in: clues, reading: place.clueID) }
+    /// The button back to a skipped clue. Partly done clues count as not
+    /// done, as everywhere on screen.
+    var clueShortcut: ClueShortcut? {
+        let shown = clues.map { clue in
+            var clue = clue
+            clue.state = clue.state.shown
+            return clue
+        }
+        return ClueShortcut.next(in: shown, reading: place.clueID)
+    }
 
     var doneClueCount: Int { clues.filter { $0.state == .done }.count }
 

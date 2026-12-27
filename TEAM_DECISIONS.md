@@ -3,6 +3,10 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: Clues are at the top and controls at the bottom, for one-handed use. One clue shows at a time, in the regular size, numbered "3/5". The controls are Whole Grid, Clues, Matches over Notes, Just One, Everything, with the four arrows at the bottom right. All Clues is in the clue box. Replaces the list under the grid and the arrows' corner above it.
+- 2026-12-27, owner: No Undo or Redo, and no "partly done", anywhere in the puzzle's screens. The code for both stays.
+- 2026-12-27, lead: "Clear Them" asks first, and Restart says it can't be undone. Why: without Undo both lose work for good.
+- 2026-12-27, lead: On the largest puzzles the clue box and the bars get lower before the squares scroll; a long clue then scrolls in its box. Why: all eight rows stay in view on a usual phone.
 - 2026-12-27, owner: While one section shows, its name and small picture are at the right, and four arrows in a cross fill the empty corner at the top left. Replaces the two arrows beside the name.
 - 2026-12-27, lead: The arrows follow the staircase and stop at its edges, instead of going round. The names at the side are at least 84 pt wide, so the arrows are large enough to tap. The largest text sizes keep their bar without arrows. Why: the arrows must match the small picture beside them.
 - 2026-12-27, owner: By default taps on a square go round cross, match, blank. At the bottom right are "Everything", which does this, and a button that opens a menu of Cross, Match and Clear, each doing only that. Replaces choosing the mark first and Match and Clear working for one tap.

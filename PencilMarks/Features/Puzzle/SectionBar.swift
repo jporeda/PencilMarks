@@ -1,9 +1,9 @@
-// The bar above the grid: which section is open, and the way to the whole
-// grid. The arrows to the other sections are beside it, in `SectionPad`.
+// The bar above the grid: which section is open. The arrows to the other
+// sections and the way to the whole grid are in `ControlPanel`.
 
 import SwiftUI
 
-/// Names the open section and opens the whole grid.
+/// Names the open section. At the largest text sizes it also opens the whole grid.
 struct SectionBar: View {
     let session: GridPuzzleSession
     let room: PuzzleRoom
@@ -16,31 +16,22 @@ struct SectionBar: View {
     private var name: String { session.definition.sectionName(session.place.section) }
 
     private var usual: some View {
-        Button(action: onWholeGrid) {
-            HStack(spacing: SectionBarMetrics.padding) {
-                StaircasePicture(definition: session.definition, open: session.place.section)
-                    .frame(width: SectionBarMetrics.picture, height: SectionBarMetrics.picture)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name)
-                        .font(.system(size: room.sectionFont, weight: .bold))
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Whole Grid")
-                        .font(.system(size: room.sectionFont * 15 / 17, weight: .medium))
-                        .foregroundStyle(PageColor.link)
-                }
-                .multilineTextAlignment(.leading)
+        HStack(spacing: SectionBarMetrics.padding) {
+            let side = SectionBarMetrics.picture(bar: room.sectionBar)
+            StaircasePicture(definition: session.definition, open: session.place.section)
+                .frame(width: side, height: side)
+            Text(name)
+                .font(.system(size: room.sectionFont, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, SectionBarMetrics.padding)
-            .frame(maxHeight: .infinity)
-            .background(PageColor.card, in: .rect(cornerRadius: 16))
-            .contentShape(.rect(cornerRadius: 16))
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows every section")
-        .padding(.leading, room.corner)
-        .padding(.trailing, SectionBarMetrics.trailing)
+        .padding(.horizontal, SectionBarMetrics.padding)
+        .frame(maxHeight: .infinity)
+        .background(PageColor.card, in: .rect(cornerRadius: 12))
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, SectionBarMetrics.gap)
     }
 
     private var large: some View {

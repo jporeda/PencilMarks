@@ -1,0 +1,218 @@
+// The box at the top of the puzzle screen: the clue being read, the matches
+// so far, or the notes. The buttons at the bottom choose which.
+
+import SwiftUI
+
+/// Shows one part of what is not the grid.
+struct ClueBox: View {
+    let session: GridPuzzleSession
+    let tab: PuzzleTab
+    @Binding var page: PuzzlePage?
+
+    @State private var isPasteEmpty = false
+
+    var body: some View {
+        Group {
+            switch tab {
+            case .clues where session.clues.isEmpty:
+                CluesEmptyView(onType: { page = .typeClues },
+                               onPaste: { isPasteEmpty = !CluePaste.add(to: session) })
+            case .clues:
+                // The clue being read is only missing in a puzzle that never had one open.
+                let index = session.clues.firstIndex { $0.id == session.place.clueID } ?? 0
+                OneClue(session: session, clue: session.clues[index], number: index + 1,
+                        onAllClues: { page = .allClues(.clues) })
+            case .matches: MatchesTable(session: session, onOpen: {})
+            case .notes:
+                // The editor's own margins are for a page; here it fills the box.
+                NotesEditor(session: session).padding([.horizontal, .bottom], -16)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.rect(cornerRadius: 16))
+        .nothingToPasteAlert(isPresented: $isPasteEmpty)
+    }
+}
+
+/// The sizes of the clue box, for drawing it and for leaving room for it.
+enum ClueBoxMetrics {
+    /// Every button in the box is at least this high and wide.
+    static let button: CGFloat = 44
+    /// The least height: the arrows, and All Clues under them.
+    static let least: CGFloat = button * 2
+    /// The room that shows a clue about three sections with its buttons, where there is that much.
+    static let usual: CGFloat = 150
+    static let circle: CGFloat = 48
+    /// The width of the column with the arrows and All Clues.
+    static let ways: CGFloat = 92
+    /// Under this height the pair buttons scroll with the clue's words.
+    static let withPairs: CGFloat = 150
+    static let aroundPairs: CGFloat = 10
+
+    /// Whether the pair buttons go under the clue, always in view: only side
+    /// by side, since under each other they could be higher than the box.
+    static func showsPairsBelow(_ titles: [String], in size: CGSize, textScale: CGFloat) -> Bool {
+        size.height >= withPairs && CluePairButtons.fontSize(
+            for: titles, width: size.width - aroundPairs * 2, gap: CluePairButtons.gap, textScale: textScale) != nil
+    }
+}
+
+/// One clue with its circle, the arrows to the clues beside it and the way to all of them.
+private struct OneClue: View {
+    let session: GridPuzzleSession
+    let clue: Clue
+    let number: Int
+    let onAllClues: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var roomHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
+    /// The end of the clue was asked for with the button under the circle.
+    @State private var isAtEnd = false
+
+    private enum Part { case start, end }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let hasPairs = session.hasSeveralSections(clue)
+            let pairsAreBelow = hasPairs && ClueBoxMetrics.showsPairsBelow(
+                session.places(in: clue).map(\.title), in: proxy.size, textScale: PuzzleText.scale(typeSize))
+            VStack(spacing: 0) {
+                ScrollViewReader { scroller in
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(spacing: 0) {
+                            ClueCircle(session: session, clue: clue, number: number)
+                            if contentHeight > roomHeight + 1 { rest(scroller) }
+                        }
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 8) {
+                                words.id(Part.start)
+                                if hasPairs, !pairsAreBelow {
+                                    CluePairButtons(session: session, clue: clue,
+                                                    width: proxy.size.width - ClueBoxMetrics.circle - ClueBoxMetrics.ways)
+                                }
+                                Color.clear.frame(height: 1).id(Part.end)
+                            }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicatorsFlash(onAppear: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { roomHeight = $0 }
+                        // A new clue starts at its first line.
+                        .id(clue.id)
+                        ways
+                    }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                if pairsAreBelow {
+                    CluePairButtons(session: session, clue: clue, width: proxy.size.width - ClueBoxMetrics.aroundPairs * 2)
+                        .padding(ClueBoxMetrics.aroundPairs)
+                }
+            }
+        }
+        .background(PageColor.card)
+        .onChange(of: clue.id) { isAtEnd = false }
+    }
+
+    /// Shows that the clue goes on, and scrolls to its end or back.
+    private func rest(_ scroller: ScrollViewProxy) -> some View {
+        Button {
+            isAtEnd.toggle()
+            withAnimation { scroller.scrollTo(isAtEnd ? Part.end : Part.start, anchor: isAtEnd ? .bottom : .top) }
+        } label: {
+            Image(systemName: isAtEnd ? "chevron.up" : "chevron.down")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(PageColor.link)
+                .frame(width: ClueBoxMetrics.circle, height: ClueBoxMetrics.button)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isAtEnd ? "Start of the Clue" : "Rest of the Clue")
+    }
+
+    /// "3/5" and the clue. A tap goes back to its section of the grid.
+    private var words: some View {
+        Button { session.read(clue.id) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(Text("\(number)/\(session.clues.count)").bold())  \(clue.text)")
+                if !clue.note.isEmpty {
+                    Label(clue.note, systemImage: "note.text").font(.subheadline).foregroundStyle(PageColor.quietText)
+                }
+            }
+            .font(.body)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: ClueBoxMetrics.button, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Clue \(number) of \(session.clues.count): \(clue.text)")
+        .accessibilityValue([clue.state.shown.word, clue.note].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHint("Opens its section of the grid")
+    }
+
+    private var ways: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                arrow("Previous Clue", symbol: "chevron.left", step: -1, isPossible: number > 1)
+                arrow("Next Clue", symbol: "chevron.right", step: 1, isPossible: number < session.clues.count)
+            }
+            Button(action: onAllClues) {
+                Text("All Clues")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    // Larger, the words don't fit beside the clue.
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .foregroundStyle(PageColor.link)
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(PageColor.soft, in: .rect(cornerRadius: 12))
+                    .frame(height: ClueBoxMetrics.button)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 4)
+        }
+        .frame(width: ClueBoxMetrics.ways)
+    }
+
+    private func arrow(_ label: String, symbol: String, step: Int, isPossible: Bool) -> some View {
+        Button { session.stepClue(by: step) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(isPossible ? PageColor.link : PageColor.quietText)
+                .frame(maxWidth: .infinity)
+                .frame(height: ClueBoxMetrics.button)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isPossible)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The circle beside a clue, empty or ticked. A tap makes the clue done, or
+/// not done again.
+private struct ClueCircle: View {
+    let session: GridPuzzleSession
+    let clue: Clue
+    let number: Int
+
+    var body: some View {
+        Button {
+            session.setClueState(clue.state == .done ? .notDone : .done, id: clue.id)
+        } label: {
+            ClueStateSymbol(state: clue.state.shown)
+                .font(.title2)
+                .frame(width: ClueBoxMetrics.circle, height: ClueBoxMetrics.button)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Clue \(number) done")
+        .accessibilityValue(clue.state.shown.word)
+        .accessibilityAddTraits(clue.state == .done ? .isSelected : [])
+    }
+}

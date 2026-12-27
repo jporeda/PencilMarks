@@ -18,6 +18,9 @@ enum PageColor {
     static let solid = adaptive(light: 0x0066DB, dark: 0x0A6AD6)
     /// Behind the blue words of a second button.
     static let soft = adaptive(light: 0xE5EDFA, dark: 0x25344A)
+    /// Behind the button of the part that shows, and its words.
+    static let shown = adaptive(light: 0xCFE0F8, dark: 0x2F4A70)
+    static let shownText = adaptive(light: 0x004A9C, dark: 0xFFFFFF)
     /// The clue being read.
     static let reading = adaptive(light: 0xFEF1C6, dark: 0x4A3C10)
     /// The edge of the clue being read, and the half circle of a partly done one.

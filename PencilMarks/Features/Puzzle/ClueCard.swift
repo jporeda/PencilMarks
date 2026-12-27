@@ -1,4 +1,4 @@
-// What is under the grid at the largest text sizes: one clue on a card,
+// What is above the grid at the largest text sizes: one clue on a card,
 // whose place a message takes until it is read.
 
 import SwiftUI
@@ -75,9 +75,8 @@ struct ClueCard: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Goes back to the clue")
         if let offer = message.offer {
-            Button(offer.title) { session.accept(offer) }
+            OfferButton(session: session, offer: offer, kind: .soft, isWide: true)
                 .font(.system(size: 26))
-                .buttonStyle(PageButtonStyle(kind: offer == .checkMarks || offer == .markAsFinished ? .solid : .soft))
         }
     }
 
@@ -87,16 +86,17 @@ struct ClueCard: View {
             let clue = session.clues[index]
             words(clue.text)
                 .accessibilityLabel("Clue \(index + 1): \(clue.text)")
-                .accessibilityValue(clue.state.word)
+                .accessibilityValue(clue.state.shown.word)
             HStack(spacing: 8) {
                 step("Previous Clue", symbol: "chevron.left", by: -1, isPossible: index > 0)
-                Text("\(index + 1) of \(session.clues.count)")
+                Text("\(index + 1)/\(session.clues.count)")
+                    .accessibilityLabel("\(index + 1) of \(session.clues.count)")
                     .font(.system(size: 24, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
                 step("Next Clue", symbol: "chevron.right", by: 1, isPossible: index + 1 < session.clues.count)
-                more { page = .clue(clue.id, withMore: true) }
+                more { page = .clue(clue.id) }
                     .accessibilityLabel("More for Clue \(index + 1)")
             }
         } else {

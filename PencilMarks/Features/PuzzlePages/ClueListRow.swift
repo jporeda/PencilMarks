@@ -34,31 +34,24 @@ struct ClueStateSymbol: View {
     }
 }
 
-/// The Done and Partly Done buttons of a clue. Tapping the one that is
-/// chosen sets the clue back to not done.
-struct ClueStateButtons: View {
+/// The Done button of a clue. Tapping it again sets the clue back to not done.
+struct ClueDoneButton: View {
     let session: GridPuzzleSession
     let clue: Clue
-    let kind: PageButtonStyle.Kind
     var isWide = false
 
     var body: some View {
-        button("Done", symbol: "checkmark", state: .done)
-        button("Partly Done", symbol: "circle.lefthalf.filled", state: .partlyDone)
-    }
-
-    private func button(_ title: String, symbol: String, state: ClueState) -> some View {
-        let isChosen = clue.state == state
-        return Button {
-            session.setClueState(isChosen ? .notDone : state, id: clue.id)
+        let isDone = clue.state == .done
+        Button {
+            session.setClueState(isDone ? .notDone : .done, id: clue.id)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol).accessibilityHidden(true)
-                Text(title)
+                Image(systemName: "checkmark").accessibilityHidden(true)
+                Text("Done")
             }
         }
-        .buttonStyle(PageButtonStyle(kind: isChosen ? .solid : kind, isWide: isWide))
-        .accessibilityAddTraits(isChosen ? [.isSelected] : [])
+        .buttonStyle(PageButtonStyle(kind: isDone ? .solid : .white, isWide: isWide))
+        .accessibilityAddTraits(isDone ? [.isSelected] : [])
     }
 }
 
@@ -119,27 +112,15 @@ struct ClueListRow: View {
             } else {
                 clueText
             }
-            if clue.state == .partlyDone {
-                Text(clue.state.word).quietText().accessibilityHidden(true)
-            }
             if isEditing(.note) {
                 editor(.note, label: "Note on clue \(number)", prompt: "Note")
             } else if !clue.note.isEmpty {
                 note
             }
-            if isBeingRead {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { stateButtons }
-                    VStack(alignment: .leading, spacing: 8) { stateButtons }
-                }
-            }
+            if isBeingRead { ClueDoneButton(session: session, clue: clue) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 6)
-    }
-
-    private var stateButtons: some View {
-        ClueStateButtons(session: session, clue: clue, kind: .white)
     }
 
     private var clueText: some View {
@@ -154,7 +135,7 @@ struct ClueListRow: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel("Clue \(number): \(clue.text)")
-        .accessibilityValue(clue.state.word)
+        .accessibilityValue(clue.state.shown.word)
         .accessibilityHint("Goes to its section of the grid")
         .accessibilityAddTraits(isBeingRead ? [.isSelected] : [])
     }
@@ -230,7 +211,7 @@ struct ClueListRow: View {
         Button {
             session.setClueState(clue.state == .done ? .notDone : .done, id: clue.id)
         } label: {
-            ClueStateSymbol(state: clue.state)
+            ClueStateSymbol(state: clue.state.shown)
                 .font(.title2)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
@@ -238,18 +219,13 @@ struct ClueListRow: View {
         // Borderless keeps a tap on one button from pressing the whole row.
         .buttonStyle(.borderless)
         .accessibilityLabel(clue.state == .done ? "Set clue \(number) to not done" : "Set clue \(number) to done")
-        .accessibilityValue(clue.state.word)
+        .accessibilityValue(clue.state.shown.word)
     }
 
     private var menu: some View {
         Menu {
             Button("Edit Clue", systemImage: "pencil") { begin(.text) }
             Button(clue.note.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text") { begin(.note) }
-            if clue.state != .partlyDone {
-                Button("Partly Done", systemImage: "circle.lefthalf.filled") {
-                    session.setClueState(.partlyDone, id: clue.id)
-                }
-            }
             Button("Move Up", systemImage: "arrow.up") { move(to: number - 2) }
                 .disabled(number == 1)
             Button("Move Down", systemImage: "arrow.down") { move(to: number + 1) }

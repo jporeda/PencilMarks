@@ -8,8 +8,8 @@ enum PuzzlePage: Hashable {
     case allClues(AllCluesTab)
     /// All Clues, ready to type one.
     case typeClues
-    /// One clue. `withMore` adds the buttons the largest text has no room for.
-    case clue(Clue.ID, withMore: Bool)
+    /// One clue, with the buttons the largest text has no room for.
+    case clue(Clue.ID)
     case clues(about: ItemRef)
     case wholeGrid
     case solved(CheckResult)
@@ -41,9 +41,9 @@ struct PuzzlePageView: View {
             HelpPage(session: session, onClose: { if page == .help { close() } })
         case let .allClues(tab): AllCluesPage(session: session, tab: tab, onClose: close)
         case .typeClues: AllCluesPage(session: session, isTypingClues: true, onClose: close)
-        case let .clue(id, withMore):
+        case let .clue(id):
             ClueDetailPage(session: session, clueID: id, onClose: close,
-                           onOpenAllClues: withMore ? { page = .allClues($0) } : nil)
+                           onOpenAllClues: { page = .allClues($0) })
         case let .clues(item): NameCluesPage(session: session, item: item, onClose: close)
         case .wholeGrid: WholeGridPage(session: session, onClose: close)
         case let .solved(result):

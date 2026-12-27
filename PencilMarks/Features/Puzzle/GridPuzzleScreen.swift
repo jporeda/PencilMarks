@@ -106,10 +106,6 @@ private struct PuzzleToolbar: ToolbarContent {
 
     private var menu: some View {
         Menu("More", systemImage: "ellipsis") {
-            if isLargestText {
-                // There is no Redo button on the screen itself at these sizes.
-                Button("Redo", systemImage: "arrow.uturn.forward") { session.redo() }.disabled(!session.canRedo)
-            }
             Button("Edit Names", systemImage: "pencil", action: onEditNames)
             Button(isInSeries ? "Change Series" : "Add to a Series", systemImage: "square.stack", action: onSeries)
             Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
@@ -164,7 +160,7 @@ private struct PuzzleSheets: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Every mark is cleared and every clue is set back to not done. Your notes are kept. "
-                    + "Undo brings it all back.")
+                    + "You can't undo this.")
             }
             .alert("Couldn't save", isPresented: .constant(session.saveError != nil),
                    presenting: session.saveError) { _ in

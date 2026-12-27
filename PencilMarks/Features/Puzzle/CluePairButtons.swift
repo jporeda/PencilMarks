@@ -8,11 +8,12 @@ import SwiftUI
 struct CluePairButtons: View {
     let session: GridPuzzleSession
     let clue: Clue
+    /// The room the buttons have side by side.
+    let width: CGFloat
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var width: CGFloat = 0
 
-    private static let gap: CGFloat = 12
+    static let gap: CGFloat = 12
     /// The picture, the gap after it and the button's own margins.
     static let around: CGFloat = 36
 
@@ -25,7 +26,6 @@ struct CluePairButtons: View {
             ForEach(places) { button($0, size: size ?? 15 * PuzzleText.scale(typeSize)) }
         }
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     /// The size of the words when the buttons fit side by side with their
@@ -53,7 +53,7 @@ struct CluePairButtons: View {
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(isOpen ? Color.white : PageColor.link)
-            .background(isOpen ? PageColor.solid : PageColor.card, in: .rect(cornerRadius: 14))
+            .background(isOpen ? PageColor.solid : PageColor.soft, in: .rect(cornerRadius: 14))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -1,24 +1,21 @@
-// The four arrows in the empty corner of a section's grid. They move
-// through the sections the way the small picture beside them is laid out.
+// The four arrows at the bottom right. They move through the sections the
+// way the small picture above the grid is laid out.
 
 import SwiftUI
 
 /// Four arrows in a cross. Each answers touches in a quarter of the whole
-/// corner, which is larger than the arrow looks.
+/// square, which is larger than the arrow looks.
 struct SectionPad: View {
     let session: GridPuzzleSession
-    /// The corner between the names, up to the section bar.
-    let size: CGSize
-
     /// The width and height of the cross.
-    private var side: CGFloat { min(size.width, size.height, SectionPadMetrics.widest) - SectionPadMetrics.margin * 2 }
+    let side: CGFloat
 
     var body: some View {
         ZStack {
-            PadCross().fill(PageColor.card).frame(width: side, height: side).accessibilityHidden(true)
+            PadCross().fill(PageColor.card).accessibilityHidden(true)
             ForEach(SectionDirection.allCases, id: \.self, content: arrow)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: side, height: side)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Other Sections")
     }
@@ -26,8 +23,8 @@ struct SectionPad: View {
     private func arrow(_ direction: SectionDirection) -> some View {
         let next = session.definition.section(direction, of: session.place.section)
         let isUpright = direction == .up || direction == .down
-        // From the middle of this half of the corner to the middle of the cross's arm.
-        let shift = (isUpright ? size.height : size.width) / 4 - side / 3
+        // From the middle of this half of the square to the middle of the cross's arm.
+        let shift = side / 4 - side / 3
         return Button { if let next { session.open(next) } } label: {
             Image(systemName: direction.symbol)
                 .font(.system(size: 18, weight: .bold))
@@ -35,24 +32,15 @@ struct SectionPad: View {
                 .foregroundStyle(next == nil ? PageColor.quietText : PageColor.link)
                 .offset(x: direction == .left ? shift : direction == .right ? -shift : 0,
                         y: direction == .up ? shift : direction == .down ? -shift : 0)
-                .frame(width: isUpright ? size.width : size.width / 2, height: isUpright ? size.height / 2 : size.height)
+                .frame(width: isUpright ? side : side / 2, height: isUpright ? side / 2 : side)
                 .contentShape(Quarter(direction: direction))
         }
         .buttonStyle(.plain)
         .disabled(next == nil)
         .accessibilityLabel(direction.title)
         .accessibilityValue(next.map(session.definition.sectionName) ?? "")
-        .frame(width: size.width, height: size.height, alignment: direction.edge)
+        .frame(width: side, height: side, alignment: direction.edge)
     }
-}
-
-/// The sizes of the pad, for drawing it and for leaving room for it.
-enum SectionPadMetrics {
-    /// The widest the corner gets that the arrows share.
-    static let widest: CGFloat = 136
-    /// The least width the corner has.
-    static let narrowest: CGFloat = 84
-    static let margin: CGFloat = 2
 }
 
 private extension SectionDirection {
@@ -74,7 +62,7 @@ private extension SectionDirection {
         }
     }
 
-    /// The side of the corner this arrow's half is at.
+    /// The side of the square this arrow's half is at.
     var edge: Alignment {
         switch self {
         case .up: .top
@@ -85,8 +73,8 @@ private extension SectionDirection {
     }
 }
 
-/// The part of an arrow's half of the corner that is its own: a triangle
-/// from the corner's edge to its middle.
+/// The part of an arrow's half of the square that is its own: a triangle
+/// from the square's edge to its middle.
 private struct Quarter: Shape {
     let direction: SectionDirection
 

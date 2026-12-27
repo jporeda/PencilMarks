@@ -1,5 +1,5 @@
-// How the puzzle screen shares out its height, and which of its three
-// forms fits. Chosen by the room there is, never by the puzzle's size.
+// How the puzzle screen shares out its height, and in which of
+// its two forms.
 // Pure maths on measured words.
 
 import CoreGraphics
@@ -20,10 +20,8 @@ struct PuzzleRoomRequest: Equatable {
 /// The form and sizes of the puzzle screen.
 struct PuzzleRoom: Equatable {
     enum Form {
-        /// Tabs with the list of clues under the grid.
-        case list
-        /// One row of buttons and one clue.
-        case short
+        /// A box with one clue, and the panel of buttons and arrows.
+        case usual
         /// The largest text: one clue on a card, with previous, next and More.
         case card
     }
@@ -36,24 +34,16 @@ struct PuzzleRoom: Equatable {
     var sectionBar: CGFloat
     /// The size of the section's name.
     var sectionFont: CGFloat
-    /// The width at the left of the section bar that the arrows have; 0 without arrows.
-    var corner: CGFloat
     /// The least the status row takes, so a longer message rarely moves anything.
     var statusRow: CGFloat
-    /// The bar with Undo, Redo and the marking tools.
-    var markBar: CGFloat
+    /// The buttons at the bottom, and the arrows' width too.
+    var controls: CGFloat
 
     /// The widest the screen's one column gets.
     static let widest: CGFloat = 600
     static let gap: CGFloat = 4
-    /// The height of the tabs, and of the row of buttons above the clues.
-    static let row: CGFloat = 44
-    /// The room of the arrows: beside the section bar, and down to the first row of squares.
-    var padSize: CGSize { CGSize(width: corner, height: sectionBar + Self.gap + board.top) }
-    /// The list of clues needs this much, or the short form is used.
-    static let leastList: CGFloat = 120
     /// The bottom bar and the card's fixed parts at the largest text.
-    static let largeMarkBar: CGFloat = 88
+    static let largeControls: CGFloat = 88
     static let cardButtons: CGFloat = 56
     static let largestClue: CGFloat = 40
 
@@ -81,7 +71,7 @@ private struct SectionBarSize {
 private struct RoomFitting {
     var request: PuzzleRoomRequest
     let measurer: (CGFloat) -> BoardTextMeasurer
-    /// Slightly lower bars, for when that saves the squares from scrolling.
+    /// Lower bars and a lower clue box, for when that saves the squares from scrolling.
     var isTight = false
 
     func room() -> PuzzleRoom {
@@ -93,44 +83,18 @@ private struct RoomFitting {
     }
 
     private func sections() -> PuzzleRoom {
-        let forms: [PuzzleRoom.Form] = request.isLargestText ? [.card] : [.list, .short]
+        let form: PuzzleRoom.Form = request.isLargestText ? .card : .usual
         // The smallest puzzles are played whole wherever that fits.
-        for form in forms {
-            if let board = BoardLayout.wholeGrid(board(form, sectionBar: 0, isWhole: true)) {
-                return room(form, board, isWhole: true, bar: SectionBarSize(height: 0, font: 0), corner: 0)
-            }
+        if let board = BoardLayout.wholeGrid(board(form, sectionBar: 0, isWhole: true)) {
+            return room(form, board, isWhole: true, bar: SectionBarSize(height: 0, font: 0))
         }
-        let sections = forms.map(section)
-        return sections.first { !$0.board.scrollsDown } ?? sections[sections.count - 1]
+        let bar = sectionBar
+        return room(form, BoardLayout.section(board(form, sectionBar: bar.height, isWhole: false)), isWhole: false, bar: bar)
     }
 
-    /// One section. The bar starts where the squares do, and a higher bar
-    /// leaves less height for them, so both are worked out until they agree.
-    private func section(_ form: PuzzleRoom.Form) -> PuzzleRoom {
-        var bar = sectionBar(beside: 0)
-        while true {
-            let board = BoardLayout.section(board(form, sectionBar: bar.height, isWhole: false))
-            let corner = corner(beside: board)
-            let needed = sectionBar(beside: corner)
-            if needed.height <= bar.height {
-                bar.font = needed.font
-                return room(form, board, isWhole: false, bar: bar, corner: corner)
-            }
-            bar = needed
-        }
-    }
-
-    /// The width left of the squares, as far as the arrows can use it.
-    private func corner(beside board: BoardLayout) -> CGFloat {
-        guard !request.isLargestText else { return 0 }
-        return min(SectionPadMetrics.widest, (request.size.width - board.size.width) / 2 + board.left)
-    }
-
-    private func room(_ form: PuzzleRoom.Form, _ board: BoardLayout, isWhole: Bool,
-                      bar: SectionBarSize, corner: CGFloat) -> PuzzleRoom {
+    private func room(_ form: PuzzleRoom.Form, _ board: BoardLayout, isWhole: Bool, bar: SectionBarSize) -> PuzzleRoom {
         PuzzleRoom(form: form, board: board, isWholeGrid: isWhole, sectionBar: bar.height, sectionFont: bar.font,
-                   corner: corner,
-                   statusRow: statusRow, markBar: markBar)
+                   statusRow: statusRow, controls: controls)
     }
 
     private func board(_ form: PuzzleRoom.Form, sectionBar: CGFloat, isWhole: Bool) -> BoardRequest {
@@ -141,44 +105,38 @@ private struct RoomFitting {
             definition: definition,
             rows: isWhole ? definition.rowCategories : [first.rowCategory],
             columns: isWhole ? definition.columnCategories : [first.columnCategory],
-            width: request.size.width, height: request.size.height - above - below(form),
-            hasIcons: request.hasIcons, textScale: request.textScale,
-            leastSide: isWhole || request.isLargestText ? 0 : SectionPadMetrics.narrowest, measurer: measurer)
+            width: request.size.width, height: request.size.height - above - others(form),
+            hasIcons: request.hasIcons, textScale: request.textScale, measurer: measurer)
     }
 
-    /// The least height everything under the grid needs.
-    private func below(_ form: PuzzleRoom.Form) -> CGFloat {
+    /// The least height of everything but the section bar and the grid.
+    private func others(_ form: PuzzleRoom.Form) -> CGFloat {
         let gap = PuzzleRoom.gap
-        let bars = statusRow + markBar + gap * 3
         switch form {
-        case .list:
-            return gap * 2 + PuzzleRoom.row * 2 + PuzzleRoom.leastList + bars
-        case .short:
-            return gap * 2 + PuzzleRoom.row + shortClue + bars
+        case .usual:
+            return gap * 3 + (isTight ? ClueBoxMetrics.least : ClueBoxMetrics.usual) + statusRow + controls
         case .card:
             let lines = 2 * measurer(PuzzleRoom.cardClueSize(textScale: request.textScale)).lineHeight
-            return gap * 3 + lines + PuzzleRoom.cardButtons + 32 + markBar
+            return gap * 3 + lines + PuzzleRoom.cardButtons + 32 + controls
         }
     }
 
     private var buttonScale: CGFloat { PuzzleRoom.buttonScale(textScale: request.textScale) }
-
-    /// Two lines of the clue being read.
-    private var shortClue: CGFloat { 2 * measurer(20 * min(1.35, request.textScale)).lineHeight + 12 }
 
     /// Two lines of words, or one button.
     private var statusRow: CGFloat {
         max(isTight ? 44 : 48, (2 * measurer(15 * buttonScale).lineHeight + 8).rounded(.up))
     }
 
-    private var markBar: CGFloat {
-        request.isLargestText ? PuzzleRoom.largeMarkBar
-            : max(isTight ? 54 : 58, (measurer(15 * buttonScale).lineHeight + (isTight ? 35 : 40)).rounded(.up))
+    /// Two rows of a symbol over a word, or one large row.
+    private var controls: CGFloat {
+        if request.isLargestText { return PuzzleRoom.largeControls }
+        let row = max(44, measurer(15 * buttonScale).lineHeight + (isTight ? 25 : 32))
+        return (row * 2 + ControlPanelMetrics.gap).rounded(.up)
     }
 
-    /// The section bar beside the arrows' corner. The same for every section,
-    /// so the grid stays where it is.
-    private func sectionBar(beside corner: CGFloat) -> SectionBarSize {
+    /// The same for every section, so the grid stays where it is.
+    private var sectionBar: SectionBarSize {
         let definition = request.definition
         let names = definition.blocks.map(definition.sectionName)
         func lines(_ size: CGFloat, _ width: CGFloat) -> Int {
@@ -190,28 +148,26 @@ private struct RoomFitting {
             return SectionBarSize(height: max(60, CGFloat(lines(size, width)) * measurer(size).lineHeight + 16), font: size)
         }
         let usual = 17 * buttonScale
-        let width = request.size.width - corner - SectionBarMetrics.around
-        // Smaller only when a word would break.
-        let size = [usual, 20, 17, 15, 13].first { size in
-            size <= usual && names.flatMap(BoardTextFitting.words).allSatisfy { measurer(size).wordWidth($0) <= width }
-        } ?? 13
-        let words = CGFloat(lines(size, width)) * measurer(size).lineHeight + measurer(size * 15 / 17).lineHeight
-        return SectionBarSize(height: max(isTight ? 52 : 60, (words + (isTight ? 10 : 14)).rounded(.up)), font: size)
+        let width = request.size.width - SectionBarMetrics.around
+        // A little smaller when that keeps every name on one line.
+        let size = [usual, 20, 17, 15].first { $0 <= usual && lines($0, width) == 1 } ?? min(usual, 17)
+        let words = CGFloat(lines(size, width)) * measurer(size).lineHeight
+        return SectionBarSize(height: max(isTight ? 32 : 44, (words + (isTight ? 8 : 14)).rounded(.up)), font: size)
     }
 }
 
 /// The widths in the section bar, for drawing it and for measuring its names.
 enum SectionBarMetrics {
-    /// Between the bar and the right edge of the screen.
-    static let trailing: CGFloat = 8
     static let gap: CGFloat = 8
-    static let picture: CGFloat = 46
     static let padding: CGFloat = 12
+    private static let largestPicture: CGFloat = 34
     /// The "Whole Grid" button at the largest text sizes.
     static let largeButton: CGFloat = 138
 
-    /// Everything beside the name but the arrows: margin and picture.
-    static var around: CGFloat { trailing + picture + padding * 3 }
-    /// The same at the largest text sizes, which have no picture or arrows.
+    /// The width and height of the small picture in a bar this high.
+    static func picture(bar: CGFloat) -> CGFloat { min(largestPicture, bar - 6) }
+    /// The most there can be beside the name: margins and picture.
+    static var around: CGFloat { gap * 2 + padding * 3 + largestPicture }
+    /// The same at the largest text sizes, which have no picture.
     static var largeAround: CGFloat { gap * 2 + gap + largeButton + padding * 2 }
 }

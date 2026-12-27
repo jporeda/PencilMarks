@@ -17,8 +17,6 @@ struct BoardRequest {
     var hasIcons: Bool
     /// How much larger than usual the person's text is; 1 is usual.
     var textScale: CGFloat
-    /// The least width of the names at the side, when the corner above them is used.
-    var leastSide: CGFloat = 0
     /// Measures words in the names' font at a size.
     var measurer: (CGFloat) -> BoardTextMeasurer
 }
@@ -151,7 +149,7 @@ extension BoardLayout {
 
         let around = (icons ? sidePadding.before : slimBefore) + sidePadding.after + (icons ? iconSize + sidePadding.afterIcon : 0)
         let wrapped = BoardTextFitting.minimalWidth(for: sideNames, lines: 2, text: sideText)
-        let words = max(request.leastSide - around, min(wrapped, request.width * largestSideShare - around)).rounded(.up)
+        let words = min(wrapped, request.width * largestSideShare - around).rounded(.up)
         let titleBand = showsTitles ? headText.lineHeight + 4 : 0
 
         let room = max(0, request.width - titleBand - words - around - (icons ? rightMargin : slimMargin))

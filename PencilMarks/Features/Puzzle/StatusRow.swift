@@ -48,10 +48,8 @@ struct StatusRow: View {
     }
 
     private func button(_ offer: PuzzleOffer) -> some View {
-        Button(offer.title) { session.accept(offer) }
+        OfferButton(session: session, offer: offer, kind: .white, isWide: false)
             .font(font(15))
-            .buttonStyle(PageButtonStyle(kind: offer == .checkMarks || offer == .markAsFinished ? .solid : .white,
-                                         isWide: false))
             .frame(maxWidth: 190)
             .layoutPriority(1)
     }

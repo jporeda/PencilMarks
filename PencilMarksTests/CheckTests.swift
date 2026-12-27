@@ -98,7 +98,7 @@ struct SessionCheckTests {
         #expect(session.flagged.count == 6)
         #expect(session.status == PuzzleStatus("6 wrong matches, marked red.", offer: .clearWrongMatches))
         session.accept(.clearWrongMatches)
-        #expect(session.status?.text == "Removed 6 matches and 6 crosses. Undo brings them back.")
+        #expect(session.status?.text == "Removed 6 matches and 6 crosses.")
         #expect(session.work.marks.count == 138)
         #expect(session.flagged.isEmpty && session.check == .none)
         let right = Manor.marks(Manor.solved)

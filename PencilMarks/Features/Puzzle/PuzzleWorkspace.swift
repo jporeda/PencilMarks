@@ -1,10 +1,10 @@
-// The puzzle screen under its title bar: section, grid, clues, status row
-// and marking tools, laid out in the form that fits (see `PuzzleRoom`).
+// The puzzle screen under its title bar: clue, section, grid, status row and
+// controls, from top to bottom, laid out in the form that fits (see `PuzzleRoom`).
 
 import SwiftUI
 import UIKit
 
-/// The parts of the area under the grid.
+/// What the box above the grid can show.
 enum PuzzleTab: String, CaseIterable {
     case clues = "Clues"
     case matches = "Matches"
@@ -63,6 +63,8 @@ struct PuzzleWorkspace: View {
             keyboardHeight = 0
         }
         .onChange(of: session.check) { _, check in checkChanged(check) }
+        // A clue opened from a page is what the person wants to see.
+        .onChange(of: session.place.clueID) { tab = .clues }
         .sheet(isPresented: Binding { card != nil } set: { if !$0 { card = nil } }) {
             if let card { HelpCard(session: session, subject: .check(card)) { self.card = nil } }
         }
@@ -78,8 +80,11 @@ struct PuzzleWorkspace: View {
 
     private func column(_ room: PuzzleRoom, bottomInset: CGFloat) -> some View {
         // While notes are typed, everything else gives its room to them.
-        let isTyping = room.form == .list && tab == .notes && keyboardHeight > 0 && page == nil
+        let isTyping = room.form == .usual && tab == .notes && keyboardHeight > 0 && page == nil
         return VStack(spacing: 0) {
+            clues(room)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.bottom, PuzzleRoom.gap)
             if !isTyping {
                 if !room.isWholeGrid {
                     SectionBar(session: session, room: room, onWholeGrid: { page = .wholeGrid })
@@ -89,25 +94,23 @@ struct PuzzleWorkspace: View {
                 GridBoard(session: session, layout: board(room), icons: icons, touch: touch,
                           onName: { page = .clues(about: $0) })
                     .frame(maxWidth: .infinity)
-                    .padding(.bottom, PuzzleRoom.gap * 2)
+                    .padding(.bottom, PuzzleRoom.gap)
+                controls(room).padding(.bottom, PuzzleRoom.gap)
             }
-            clues(room)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            if !isTyping {
-                if room.form != .card {
-                    StatusRow(session: session, touch: touch)
-                        .frame(minHeight: room.statusRow)
-                        .padding(.vertical, 2)
-                }
-                MarkBar(session: session, isLarge: room.form == .card)
-                    .frame(height: room.markBar)
-                    .padding(.vertical, PuzzleRoom.gap)
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            if !isTyping, room.corner > 0 { SectionPad(session: session, size: room.padSize) }
         }
         .padding(.bottom, isTyping ? max(0, keyboardHeight - bottomInset) : 0)
+    }
+
+    @ViewBuilder
+    private func controls(_ room: PuzzleRoom) -> some View {
+        switch room.form {
+        case .usual:
+            StatusRow(session: session, touch: touch).frame(minHeight: room.statusRow)
+            ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid, tab: $tab,
+                         onWholeGrid: { page = .wholeGrid })
+        case .card:
+            MarkBar(session: session).frame(height: room.controls)
+        }
     }
 
     /// The grid's sizes with the squares of the section that is open.
@@ -118,8 +121,7 @@ struct PuzzleWorkspace: View {
     @ViewBuilder
     private func clues(_ room: PuzzleRoom) -> some View {
         switch room.form {
-        case .list: CluesArea(session: session, tab: $tab, page: $page)
-        case .short: ShortClueArea(session: session, page: $page)
+        case .usual: ClueBox(session: session, tab: tab, page: $page).padding(.horizontal, 8)
         case .card: ClueCard(session: session, page: $page)
         }
     }

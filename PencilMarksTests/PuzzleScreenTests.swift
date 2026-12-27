@@ -45,11 +45,6 @@ struct PuzzleScreenTests {
         }
     }
 
-    @Test func theRowAboveTheCluesGivesWayToTheClueBeingRead() {
-        #expect(CluesArea.showsShortcuts(room: 210, shortcuts: 44, clue: 130))
-        #expect(!CluesArea.showsShortcuts(room: 210, shortcuts: 44, clue: 178))
-    }
-
     @Test func pairButtonsGoUnderEachOtherWhenTheirNamesDoNotFit() {
         func size(_ titles: [String], _ scale: CGFloat) -> CGFloat? {
             CluePairButtons.fontSize(for: titles, width: 330, gap: 12, textScale: scale)
@@ -58,6 +53,17 @@ struct PuzzleScreenTests {
         #expect(size(["Dot and Library", "Dot and Cherry"], 3.2) == nil)
         #expect(size(Array(repeating: "Ada and Hall", count: 4), 1) == nil)
         #expect(size([], 1) == nil)
+    }
+
+    /// Buttons under each other are higher than the box, so they scroll with the clue.
+    @Test func pairButtonsStayUnderTheClueOnlySideBySide() {
+        let titles = ["Dot and Library", "Dot and Cherry", "Library and Cherry"]
+        func isBelow(_ height: CGFloat, _ scale: CGFloat) -> Bool {
+            ClueBoxMetrics.showsPairsBelow(titles, in: CGSize(width: 374, height: height), textScale: scale)
+        }
+        #expect(isBelow(200, 1))
+        #expect(!isBelow(100, 1))
+        #expect(!isBelow(200, 1.6))
     }
 
     @Test func theAnswersTableSharesTheWidthOrGivesWayToAList() throws {

@@ -3,6 +3,7 @@
 // with names in full.
 
 import Foundation
+import SwiftData
 import SwiftUI
 import Testing
 import UIKit
@@ -89,8 +90,12 @@ struct MatchesListTests {
 struct PuzzlePagesHostedTests {
     private static let longName = "Wwwwwwwwwwwwwwwwwwww"
 
+    /// Keeps every test's store open: a session must not outlive its store.
+    private static var stores: [ModelContainer] = []
+
     private func session(clueCount: Int = 2) throws -> GridPuzzleSession {
         let container = try PuzzleStore.makeContainer(inMemory: true)
+        Self.stores.append(container)
         let context = container.mainContext
         let categories = (0..<6).map { category in
             PuzzleCategory(name: "\(category)" + Self.longName.dropFirst(),

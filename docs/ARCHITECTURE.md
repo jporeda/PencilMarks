@@ -157,10 +157,13 @@ and `+Check`. The rules and all wording are in `Core/`.
 - **Clues.** `ClueState` is read from the two flags `Clue` stores.
   `ClueSubject` is the names in a clue and its places in the grid, from the
   made clue's data or else from its words (`NameFinder`).
-- **Moving between sections.** `SectionPad` has four arrows in the corner
-  beside the section bar. `GridDefinition.section(_:of:)` says what is beside a
-  section in the staircase. `PuzzleRoom` gives the pad its corner and starts
-  the bar after it.
+- **Partly done and undo have no controls.** `ClueState.partlyDone`, `undo()`
+  and `redo()` work and are saved, but screens show partly done as not done
+  (`ClueState.shown`) and offer no Undo. Restart and clearing wrong matches
+  (`OfferButton`) ask first.
+- **Moving between sections.** `SectionPad` has four arrows at the bottom
+  right. `GridDefinition.section(_:of:)` says what is beside a section in the
+  staircase.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
 - **Checking.** A made puzzle's clues are kept as `MadeClue`s in
@@ -219,11 +222,13 @@ page that is open (`PuzzlePage`, one full-screen cover whose content
 changes in place, without animation). `PuzzleWorkspace` is everything
 under the bar, in one column at most 600 points wide.
 
-- `PuzzleRoom.fit` shares out the height and picks the form by the room
-  there is, never by the puzzle's size: `.list` (tabs over the clue list,
-  `CluesArea`), `.short` when the list would get under 120 points
-  (`ShortClueArea`, one clue), and `.card` at the accessibility text sizes
-  (`ClueCard`). 3 categories of 3 are played as a whole grid.
+- From the top: the box with one clue, the matches or the notes (`ClueBox`),
+  `SectionBar`, the grid, `StatusRow` and `ControlPanel` (two rows of three
+  buttons beside `SectionPad`). What a thumb needs is at the bottom.
+- `PuzzleRoom.fit` shares out the height. Its form is `.usual`, or `.card` at
+  the accessibility text sizes (`ClueCard` and `MarkBar`). When the squares
+  would scroll, the bars and the clue box get lower first. 3 categories of 3
+  are played as a whole grid.
 - `BoardLayout` (`Features/Board/`) sizes the squares and the names around
   them from measured words. It measures every name of the puzzle, so each
   section has the same sizes; `showing(_:of:)` gives it the open section's
