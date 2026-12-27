@@ -157,6 +157,10 @@ and `+Check`. The rules and all wording are in `Core/`.
 - **Clues.** `ClueState` is read from the two flags `Clue` stores.
   `ClueSubject` is the names in a clue and its places in the grid, from the
   made clue's data or else from its words (`NameFinder`).
+- **Moving between sections.** `SectionPad` has four arrows in the corner
+  beside the section bar. `GridDefinition.section(_:of:)` says what is beside a
+  section in the staircase. `PuzzleRoom` gives the pad its corner and starts
+  the bar after it.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
 - **Checking.** A made puzzle's clues are kept as `MadeClue`s in

@@ -3,6 +3,8 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: While one section shows, its name and small picture are at the right, and four arrows in a cross fill the empty corner at the top left. Replaces the two arrows beside the name.
+- 2026-12-27, lead: The arrows follow the staircase and stop at its edges, instead of going round. The names at the side are at least 84 pt wide, so the arrows are large enough to tap. The largest text sizes keep their bar without arrows. Why: the arrows must match the small picture beside them.
 - 2026-12-27, owner: By default taps on a square go round cross, match, blank. At the bottom right are "Everything", which does this, and a button that opens a menu of Cross, Match and Clear, each doing only that. Replaces choosing the mark first and Match and Clear working for one tap.
 - 2026-12-27, lead: The menu's button says "Just One" until something is chosen, then shows the choice, which stays until another is made. Sliding crosses out with Everything and Cross. Why: the bar must show what a tap will do, and "only" means it doesn't change by itself.
 - 2026-12-26, Morgan: On the largest puzzles names shrink to 13 pt before squares go under 38 pt wide, and squares go to 36 only to avoid scrolling sideways. Why: it keeps every column in view on a 390 pt phone.

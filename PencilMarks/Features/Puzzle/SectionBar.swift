@@ -1,9 +1,9 @@
-// The bar above the grid: which section is open, the way to the whole
-// grid, and the arrows to the sections before and after.
+// The bar above the grid: which section is open, and the way to the whole
+// grid. The arrows to the other sections are beside it, in `SectionPad`.
 
 import SwiftUI
 
-/// Names the open section and moves between sections.
+/// Names the open section and opens the whole grid.
 struct SectionBar: View {
     let session: GridPuzzleSession
     let room: PuzzleRoom
@@ -16,47 +16,31 @@ struct SectionBar: View {
     private var name: String { session.definition.sectionName(session.place.section) }
 
     private var usual: some View {
-        HStack(spacing: SectionBarMetrics.gap) {
-            Button(action: onWholeGrid) {
-                HStack(spacing: SectionBarMetrics.padding) {
-                    StaircasePicture(definition: session.definition, open: session.place.section)
-                        .frame(width: SectionBarMetrics.picture, height: SectionBarMetrics.picture)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(name)
-                            .font(.system(size: room.sectionFont, weight: .bold))
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("Whole Grid")
-                            .font(.system(size: room.sectionFont * 15 / 17, weight: .medium))
-                            .foregroundStyle(PageColor.link)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        Button(action: onWholeGrid) {
+            HStack(spacing: SectionBarMetrics.padding) {
+                StaircasePicture(definition: session.definition, open: session.place.section)
+                    .frame(width: SectionBarMetrics.picture, height: SectionBarMetrics.picture)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name)
+                        .font(.system(size: room.sectionFont, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Whole Grid")
+                        .font(.system(size: room.sectionFont * 15 / 17, weight: .medium))
+                        .foregroundStyle(PageColor.link)
                 }
-                .padding(.horizontal, SectionBarMetrics.padding)
-                .frame(maxHeight: .infinity)
-                .background(PageColor.card, in: .rect(cornerRadius: 16))
-                .contentShape(.rect(cornerRadius: 16))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows every section")
-            arrow("Previous Section", symbol: "chevron.left", step: -1)
-            arrow("Next Section", symbol: "chevron.right", step: 1)
-        }
-        .padding(.horizontal, SectionBarMetrics.margin)
-    }
-
-    private func arrow(_ label: String, symbol: String, step: Int) -> some View {
-        Button { session.stepSection(by: step) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(PageColor.link)
-                .frame(width: SectionBarMetrics.arrow, height: SectionBarMetrics.arrow)
-                .background(PageColor.card, in: Circle())
-                .contentShape(Rectangle())
+            .padding(.horizontal, SectionBarMetrics.padding)
+            .frame(maxHeight: .infinity)
+            .background(PageColor.card, in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .accessibilityHint("Shows every section")
+        .padding(.leading, room.corner)
+        .padding(.trailing, SectionBarMetrics.trailing)
     }
 
     private var large: some View {

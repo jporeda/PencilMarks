@@ -47,7 +47,28 @@ extension GridBlock {
     }
 }
 
+/// A way to go from one section of the staircase to the one beside it.
+enum SectionDirection: CaseIterable, Sendable {
+    case up, down, left, right
+}
+
 extension GridDefinition {
+    /// The section beside another in the staircase, or nil at its edge.
+    func section(_ direction: SectionDirection, of section: GridBlock) -> GridBlock? {
+        let rows = rowCategories, columns = columnCategories
+        guard var row = rows.firstIndex(of: section.rowCategory),
+              var column = columns.firstIndex(of: section.columnCategory) else { return nil }
+        switch direction {
+        case .up: row -= 1
+        case .down: row += 1
+        case .left: column -= 1
+        case .right: column += 1
+        }
+        guard rows.indices.contains(row), columns.indices.contains(column) else { return nil }
+        let next = GridBlock(rowCategory: rows[row], columnCategory: columns[column])
+        return blocks.contains(next) ? next : nil
+    }
+
     /// The section a square is in, or nil when it is not of this grid.
     func section(of square: CellAddress) -> GridBlock? {
         guard has(square.a), has(square.b) else { return nil }

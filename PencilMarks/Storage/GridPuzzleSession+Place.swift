@@ -23,7 +23,8 @@ extension GridPuzzleSession {
     /// Opens one place of a clue. Never marks anything.
     func open(_ place: CluePlace) { open(place.section) }
 
-    /// The arrows: the next or previous section, round and round.
+    /// The next or previous section, round and round. VoiceOver's swipes up
+    /// and down use this at the largest text sizes, which have no arrows.
     func stepSection(by step: Int) {
         let sections = definition.blocks
         guard let index = sections.firstIndex(of: place.section) else { return }

@@ -104,6 +104,9 @@ struct PuzzleWorkspace: View {
                     .padding(.vertical, PuzzleRoom.gap)
             }
         }
+        .overlay(alignment: .topLeading) {
+            if !isTyping, room.corner > 0 { SectionPad(session: session, size: room.padSize) }
+        }
         .padding(.bottom, isTyping ? max(0, keyboardHeight - bottomInset) : 0)
     }
 

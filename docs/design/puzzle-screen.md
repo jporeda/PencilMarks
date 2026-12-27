@@ -2,6 +2,8 @@
 
 **Changed on 2026-12-27:** the bar at the bottom right now has "Everything" (a tap goes round cross, match, blank; chosen at the start) and "Just One", a menu of Cross, Match and Clear. A choice stays until another is made. This replaces the Cross | Match | Clear buttons and going back to Cross after one tap, wherever they are described below.
 
+**Also changed on 2026-12-27:** while one section shows, four arrows in a cross are in the empty corner at the top left, and the section's name with its small picture is at the right, against the screen's edge. An arrow with no section that way is gray. This replaces the < and > beside the name. The largest text sizes have no arrows, as before.
+
 Section 17 is the settled design and section 18 corrects section 16. Where sections differ, the later one wins. Earlier sections give the reasons and the measurements.
 
 ## 11. Round 3 decided

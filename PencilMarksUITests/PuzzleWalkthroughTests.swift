@@ -95,10 +95,28 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("People and Rooms, Whole Grid")
         driver.tap("Cakes and Rooms")
         XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 4))
-        driver.tap("Previous Section")
-        XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 4))
-        driver.tap("Previous Section")
-        XCTAssertTrue(driver.square("Ada, Library").waitForExistence(timeout: 4))
+        XCTAssertFalse(driver.app.buttons["Section to the Right"].isEnabled, "the staircase ends here")
+        XCTAssertFalse(driver.app.buttons["Section Below"].isEnabled)
+        for (arrow, square) in [("Section Above", "Ada, Library"), ("Section to the Right", "Ada, Lemon"),
+                                ("Section to the Left", "Ada, Library"), ("Section Below", "Lemon, Library")] {
+            driver.tap(arrow)
+            XCTAssertTrue(driver.square(square).waitForExistence(timeout: 4), arrow)
+        }
+    }
+
+    func testTheArrowsAreInTheCornerAndTheTitleIsAtTheRight() throws {
+        let driver = try AppDriver.open(.manor())
+        let title = driver.button(startingWith: "People and"), first = driver.square("Ada, Library")
+        let squares = first.exists ? first.frame : driver.app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Ada, '")).firstMatch.frame
+        XCTAssertGreaterThan(title.frame.maxX, driver.app.frame.width - 12)
+        for arrow in ["Section Above", "Section Below", "Section to the Left", "Section to the Right"] {
+            let frame = driver.app.buttons[arrow].frame
+            XCTAssertGreaterThanOrEqual(frame.minX, 0, arrow)
+            XCTAssertLessThanOrEqual(frame.maxX, title.frame.minX + 0.5, arrow)
+            XCTAssertLessThanOrEqual(frame.maxY, squares.minY + 0.5, arrow)
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 40, arrow)
+        }
     }
 
     func testAPuzzleOpensWhereItWasLeft() throws {

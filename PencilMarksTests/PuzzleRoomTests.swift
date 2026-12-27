@@ -30,6 +30,40 @@ struct PuzzleRoomTests {
         #expect(room.board.geometry.square.width >= 44)
     }
 
+    /// Short names too: they leave the least room beside the squares.
+    @Test func theArrowsHaveRoomAndTheSectionsNameIsWhole() {
+        let titles = ["Hobbies", "Birdwatching", "Alexandra Montgomery", "Rooms", "Things", "Trains"]
+        for size in BoardTest.phones {
+            for text in BoardTest.scales where !text.isLargest {
+                for (categories, items) in [(3, 4), (4, 3), (4, 5), (6, 8)] {
+                    for names in [nil, BoardTest.longNames] {
+                        var definition = BoardTest.definition(categories: categories, items: items, names: names)
+                        for index in 0..<categories { definition.categories[index].name = titles[index] }
+                        let room = BoardTest.room(definition, size, scale: text.scale)
+                        let comment = "\(categories)x\(items) at \(text.scale) on \(size), \(names == nil ? "short" : "long")"
+                        #expect(room.padSize.width >= SectionPadMetrics.narrowest, "\(comment)")
+                        #expect(room.padSize.height >= 80, "\(comment)")
+                        #expect(room.corner <= (size.width - room.board.size.width) / 2 + room.board.left, "\(comment)")
+                        // Eight long names scroll on a narrow phone, with or without arrows.
+                        #expect(names != nil || !room.board.scrollsAcross, "\(comment)")
+                        let width = size.width - room.corner - SectionBarMetrics.around
+                        let bold = BoardFonts.measurer(size: room.sectionFont)
+                        for name in definition.blocks.map(definition.sectionName) {
+                            #expect(BoardTextFitting.words(of: name).allSatisfy { bold.wordWidth($0) <= width }, "\(name): \(comment)")
+                            let lines = CGFloat(BoardTextFitting.lineCount(of: name, width: width, text: bold))
+                            #expect((lines + 0.8) * bold.lineHeight <= room.sectionBar, "\(name): \(comment)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func onlySectionsOutsideTheLargestTextHaveArrows() {
+        #expect(BoardTest.room(BoardTest.definition(categories: 3, items: 3), phone).corner == 0)
+        #expect(BoardTest.room(BoardTest.definition(categories: 4, items: 5), phone, scale: 3.27, isLargest: true).corner == 0)
+    }
+
     @Test func squaresStayLargeEnoughToTap() {
         forEveryRoom { _, room, comment in
             #expect(room.board.geometry.square.width >= 36, "\(comment)")

@@ -92,6 +92,22 @@ struct PlaceTests {
         }
     }
 
+    /// The staircase of four: three sections, then two, then one.
+    @Test func directionsFollowTheStaircaseAndStopAtItsEdges() {
+        let grid = Manor.definition
+        let rows = grid.rowCategories, columns = grid.columnCategories
+        func at(_ row: Int, _ column: Int) -> GridBlock { GridBlock(rowCategory: rows[row], columnCategory: columns[column]) }
+        #expect(grid.section(.right, of: at(0, 0)) == at(0, 1))
+        #expect(grid.section(.down, of: at(0, 1)) == at(1, 1))
+        #expect(grid.section(.left, of: at(1, 1)) == at(1, 0))
+        #expect(grid.section(.up, of: at(1, 0)) == at(0, 0))
+        #expect(grid.section(.up, of: at(0, 0)) == nil)
+        #expect(grid.section(.left, of: at(0, 0)) == nil)
+        #expect(grid.section(.right, of: at(1, 1)) == nil, "the staircase ends here")
+        #expect(grid.section(.down, of: at(0, 2)) == nil)
+        #expect(grid.section(.down, of: at(2, 0)) == nil)
+    }
+
     @Test func sectionsCountTheirMatches() throws {
         let session = try OpenPuzzle(drawing: Manor.stuck).open()
         #expect(session.matchCount(in: Manor.section(0, 1)) == 1)
