@@ -80,7 +80,7 @@ struct PuzzleScreenTests {
         session.tap(square)
         #expect(!ClueCard.isWorthShowing(try #require(session.status), in: session))
         session.choose(.match)
-        #expect(ClueCard.isWorthShowing(try #require(session.status), in: session))
+        #expect(!ClueCard.isWorthShowing(try #require(session.status), in: session))
         session.tap(square)
         #expect(ClueCard.isWorthShowing(try #require(session.status), in: session), "it offers to cross out the others")
         // The session saves to a store that lives only as long as this.

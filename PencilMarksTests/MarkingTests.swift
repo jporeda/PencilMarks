@@ -27,8 +27,34 @@ struct MarkingTests {
 
     private func takeOffer() throws { session.accept(try #require(session.status?.offer)) }
 
-    @Test func crossFillsOnlyBlankSquares() {
+    @Test func tapsGoFromCrossToMatchToBlank() {
+        #expect(session.tool == .everything)
+        for mark in [CellMark.no, .yes, .blank, .no] {
+            session.tap(benHall)
+            #expect(session.work.mark(at: benHall) == mark)
+        }
+        #expect(session.work.undoStack.count == 4)
+        session.undo()
+        session.undo()
+        #expect(session.work.mark(at: benHall) == .yes)
+    }
+
+    @Test func eachSquareGoesRoundByItself() {
         session.tap(benHall)
+        session.tap(cyLantern)
+        session.tap(benHall)
+        #expect(session.work.marks == [benHall: .yes, cyLantern: .no])
+    }
+
+    @Test func aCrossMadeByHelpTurnsIntoAMatch() {
+        session.setHelp(HelpSettings(fillCrosses: true))
+        session.tap(benHall, with: .match)
+        session.tap(benCellar)
+        #expect(session.work.mark(at: benCellar) == .yes)
+    }
+
+    @Test func crossFillsOnlyBlankSquares() {
+        tap(.cross, benHall)
         #expect(session.work.mark(at: benHall) == .no)
         #expect(session.status?.text == "Ben and Hall: cross")
         session.tap(benHall)
@@ -40,19 +66,30 @@ struct MarkingTests {
         #expect(session.work.undoStack.count == 2, "taps that change nothing are no steps")
     }
 
-    @Test func matchAndClearLastOneTap() {
+    @Test func aChosenToolStaysAndDoesOneThing() {
         session.choose(.match)
-        #expect(session.status?.text == "Your next tap makes a match.")
+        #expect(session.status?.text == "Taps only make matches.")
         session.tap(cyLantern)
-        #expect(session.tool == .cross)
-        tap(.clear, cyLantern)
-        #expect(session.tool == .cross)
+        session.tap(cyLantern)
+        session.tap(benHall)
+        #expect(session.tool == .match)
+        #expect(session.work.marks == [cyLantern: .yes, benHall: .yes])
+        session.choose(.clear)
+        for square in [cyLantern, benHall, benCellar] { session.tap(square) }
+        #expect(session.tool == .clear)
         #expect(session.work.marks.isEmpty)
+    }
+
+    /// VoiceOver's own actions on a square use this.
+    @Test func aToolForOneTapLeavesTheChosenOne() {
+        session.tap(benHall, with: .match)
+        #expect(session.work.mark(at: benHall) == .yes)
+        #expect(session.tool == .everything)
     }
 
     @Test func aMatchAndItsCrossesAreOneUndo() throws {
         tap(.match, cyLantern)
-        #expect(session.status?.text == "Cy and Lantern: match. Taps make crosses again.")
+        #expect(session.status?.text == "Cy and Lantern: match")
         #expect(session.status?.offer?.title == "Cross Out 8 Others")
         try takeOffer()
         #expect(session.work.marks.count == 9)
@@ -77,7 +114,7 @@ struct MarkingTests {
     }
 
     @Test func aSlideCrossesTheBlankSquaresAsOneChange() {
-        tap(.match, benHall)
+        session.tap(benHall, with: .match)
         session.slide(over: (0..<5).map { cell(0, 1, 1, $0) })
         #expect(session.work.marks.count == 5)
         #expect(session.work.mark(at: benHall) == .yes)
@@ -91,7 +128,6 @@ struct MarkingTests {
         session.choose(.match)
         session.slide(over: [benHall, benCellar])
         #expect(session.work.marks == [benCellar: .yes])
-        #expect(session.tool == .cross)
     }
 
     @Test func aSlideOverNothingBlankIsNoStep() {

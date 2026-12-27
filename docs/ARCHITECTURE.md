@@ -145,8 +145,9 @@ methods that may change it (`changeWork`, `changeClues`, `changePlace`).
 What the person can do is in its extensions: `+Marks`, `+Clues`, `+Place`
 and `+Check`. The rules and all wording are in `Core/`.
 
-- **Marks.** `tap` does what the chosen `MarkTool` says, and `slide` crosses
-  out several squares. Every action sets `status` (`PuzzleStatus`), the one
+- **Marks.** `tap` does what the chosen `MarkTool` says: `everything` goes
+  round cross, match and blank, the others do one thing until another is
+  chosen. `slide` crosses out several squares. Every action sets `status` (`PuzzleStatus`), the one
   line above the bottom bar, with at most one button (`PuzzleOffer`, done by
   `accept`). What a match crosses out joins the match's own `GridChange`.
   Crosses that "came with" a match are not recorded: they are the crosses

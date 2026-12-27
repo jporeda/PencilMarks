@@ -3,12 +3,31 @@
 
 import Foundation
 
-/// The three ways to mark at the bottom of the puzzle screen.
+/// What a tap on a square does, chosen at the bottom of the puzzle screen.
 enum MarkTool: String, CaseIterable, Sendable {
+    /// Each tap on a square takes it one step on: cross, match, blank.
+    case everything
     case cross, match, clear
+
+    /// The tools that do one thing only.
+    static let single: [MarkTool] = [.cross, .match, .clear]
+
+    /// Whether sliding a finger crosses out several squares.
+    var canSlide: Bool { self == .everything || self == .cross }
+
+    /// The one thing a tap does to a square that shows this mark.
+    func step(from mark: CellMark) -> MarkTool {
+        guard self == .everything else { return self }
+        return switch mark {
+        case .blank: .cross
+        case .no: .match
+        case .yes: .clear
+        }
+    }
 
     var title: String {
         switch self {
+        case .everything: "Everything"
         case .cross: "Cross"
         case .match: "Match"
         case .clear: "Clear"

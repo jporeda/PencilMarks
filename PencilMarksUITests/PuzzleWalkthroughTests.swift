@@ -16,15 +16,43 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.check("Ada, Library", is: "blank")
         driver.tap("Redo")
         driver.check("Ada, Library", is: "cross")
-        driver.tap("Clear")
+        driver.tap("Ada, Library")
+        driver.check("Ada, Library", is: "match")
         driver.tap("Ada, Library")
         driver.check("Ada, Library", is: "blank")
-        XCTAssertTrue(driver.app.buttons["Cross"].isSelected, "the tools go back to Cross after one tap")
+    }
+
+    /// At the usual and the largest text size.
+    func testTheMenuChoosesOneThingUntilEverythingIsBack() throws {
+        for isLargest in [false, true] {
+            let driver = try AppDriver.open(.garden(), largestText: isLargest)
+            let everything = driver.app.buttons["Everything"], menu = driver.app.buttons["Just One"]
+            XCTAssertTrue(everything.isSelected)
+            XCTAssertLessThanOrEqual(everything.frame.maxX, menu.frame.minX + 0.5, "the menu is next to Everything")
+            XCTAssertLessThanOrEqual(menu.frame.maxX, driver.app.frame.maxX)
+            XCTAssertGreaterThan(everything.frame.minX, driver.app.frame.width * 0.2)
+            let place = menu.frame
+            for (tool, mark) in [("Match", "match"), ("Clear", "blank"), ("Cross", "cross")] {
+                driver.choose(tool, from: "Just One")
+                XCTAssertTrue(driver.app.buttons[tool].waitForNonExistence(timeout: 4), "choosing closes the menu")
+                XCTAssertEqual(menu.value as? String, tool)
+                XCTAssertEqual(menu.frame, place, "the button stays where it was")
+                XCTAssertFalse(everything.isSelected)
+                for _ in 0..<2 {
+                    driver.tap("Ada, Library")
+                    driver.check("Ada, Library", is: mark)
+                }
+            }
+            driver.tap("Everything")
+            XCTAssertTrue(everything.isSelected)
+            driver.tap("Ada, Library")
+            driver.check("Ada, Library", is: "match")
+        }
     }
 
     func testMatchThenCrossOutTheOthers() throws {
         let driver = try AppDriver.open(.garden())
-        driver.tap("Match")
+        driver.choose("Match", from: "Just One")
         driver.tap("Ben, Kitchen")
         driver.check("Ben, Kitchen", is: "match")
         driver.check("Ben, Library", is: "blank")
@@ -89,7 +117,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
 
     func testAFullGridThatIsRightIsSolved() throws {
         let driver = try AppDriver.open(.almostFull(wrong: false))
-        driver.tap("Match")
+        driver.choose("Match", from: "Just One")
         driver.tap("Cherry, Attic")
         driver.tap("Check My Marks")
         driver.checkSays("Solved!")
@@ -99,7 +127,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
 
     func testSolvingFromTheHelpPageShowsTheAnswerToo() throws {
         let driver = try AppDriver.open(.almostFull(wrong: false))
-        driver.tap("Match")
+        driver.choose("Match", from: "Just One")
         driver.tap("Cherry, Attic")
         driver.tap("Help")
         driver.tap("Check My Marks")
@@ -110,7 +138,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
 
     func testAFullGridThatIsWrongShowsAClueAndTheWrongMatches() throws {
         let driver = try AppDriver.open(.almostFull(wrong: true))
-        driver.tap("Match")
+        driver.choose("Match", from: "Just One")
         driver.tap("Cherry, Attic")
         driver.tap("Check My Marks")
         driver.checkSays("Not quite yet")
@@ -191,7 +219,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.checkSays("1 of 4")
         driver.tap("Next Clue")
         driver.checkSays("Clue 2: Ben goes with Kitchen.")
-        driver.tap("Match")
+        driver.choose("Match", from: "Just One")
         driver.tap("Ben, Kitchen")
         driver.tap("Cross Out 6 Others")
         driver.check("Ben, Library", is: "cross")

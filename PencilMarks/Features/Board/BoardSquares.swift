@@ -28,7 +28,7 @@ struct BoardSquares: View {
         .frame(width: geometry.size.width, height: geometry.size.height)
         .overlay(alignment: .topLeading) { PressedSquares(geometry: geometry, touch: touch) }
         .contentShape(Rectangle())
-        .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool == .cross,
+        .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool.canSlide,
                                     touch: touch, onLift: lift))
         .accessibilityHidden(true)
         .overlay { BoardElements(session: session, geometry: geometry, picture: picture) }
@@ -78,10 +78,9 @@ private struct BoardElements: View {
         .allowsHitTesting(false)
     }
 
-    /// Marks a square with the chosen tool, or with the one an action names.
+    /// Marks a square with the chosen tool, or this once with the one an action names.
     private func mark(_ square: CellAddress, with tool: MarkTool?) {
-        if let tool { session.choose(tool) }
-        session.tap(square)
+        session.tap(square, with: tool)
     }
 
     private func values(of block: GridBlock) -> [[String]] {

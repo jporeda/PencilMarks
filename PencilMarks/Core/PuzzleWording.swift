@@ -6,7 +6,7 @@ import Foundation
 struct PuzzleWording {
     let definition: GridDefinition
 
-    static let firstUse = "Tap a square to cross it out. Choose Match when two go together."
+    static let firstUse = "Tap a square for a cross, again for a match, and again to clear it."
     static let slideTip = "Tip: slide along a row to cross out several."
     static let full = "Every row has a match."
     static let fillsCrosses = "Crosses now fill in by themselves in this puzzle."
@@ -15,9 +15,10 @@ struct PuzzleWording {
     /// Said when a tool is chosen.
     static func chosen(_ tool: MarkTool) -> String {
         switch tool {
-        case .cross: "Tap squares to cross them out."
-        case .match: "Your next tap makes a match."
-        case .clear: "Your next tap clears a square."
+        case .everything: "Tap for a cross, again for a match, and again to clear."
+        case .cross: "Taps only make crosses."
+        case .match: "Taps only make matches."
+        case .clear: "Taps only clear squares."
         }
     }
 
@@ -34,10 +35,6 @@ struct PuzzleWording {
     /// "Dot and Library: cross"
     func state(_ square: CellAddress, _ mark: CellMark) -> String {
         "\(definition.pairName(square)): \(mark.word)"
-    }
-
-    func matched(_ square: CellAddress) -> String {
-        state(square, .yes) + ". Taps make crosses again."
     }
 
     func cleared(_ square: CellAddress) -> String { "\(definition.pairName(square)) cleared." }

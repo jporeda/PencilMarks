@@ -37,13 +37,13 @@ struct ClueCard: View {
         .onChange(of: session.place.clueID) { message = nil }
     }
 
-    /// Whether a message is worth hiding the clue for. A plain mark isn't:
-    /// the person sees it in the grid.
+    /// Whether a message is worth hiding the clue for. A plain mark isn't,
+    /// nor is a chosen tool: the person sees them in the grid and the bar.
     static func isWorthShowing(_ status: PuzzleStatus, in session: GridPuzzleSession) -> Bool {
+        if status.text == PuzzleWording.chosen(session.tool) { return false }
         guard status.offer == nil, let square = session.place.square else { return true }
         let wording = PuzzleWording(definition: session.definition)
         return status.text != wording.state(square, session.mark(at: square).mark)
-            && status.text != PuzzleWording.chosen(.cross)
     }
 
     private func words(_ text: String, largest: CGFloat = PuzzleRoom.largestClue) -> some View {

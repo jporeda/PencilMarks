@@ -12,7 +12,7 @@ struct PlaceTests {
         let session = try OpenPuzzle().open()
         #expect(session.place.clueID == session.clues[0].id)
         #expect(session.place.section == Manor.section(0, 2))
-        #expect(session.status == PuzzleStatus("Tap a square to cross it out. Choose Match when two go together."))
+        #expect(session.status == PuzzleStatus("Tap a square for a cross, again for a match, and again to clear it."))
     }
 
     @Test func itOpensWhereItWasLeftWithTheDay() throws {

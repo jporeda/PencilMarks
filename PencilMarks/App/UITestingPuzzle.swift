@@ -47,10 +47,7 @@ struct UITestingPuzzle: Decodable {
                                                 made: isMade == true ? clues.compactMap(clue) : [])
         let session = try GridPuzzleSession(record: record, context: context)
         session.slide(over: (crosses ?? []).compactMap(square))
-        for match in (matches ?? []).compactMap(square) {
-            session.choose(.match)
-            session.tap(match)
-        }
+        for match in (matches ?? []).compactMap(square) { session.tap(match, with: .match) }
         for number in done ?? [] { session.setClueState(.done, id: session.clues[number - 1].id) }
         for number in partlyDone ?? [] { session.setClueState(.partlyDone, id: session.clues[number - 1].id) }
         if let reading { session.read(session.clues[reading - 1].id) }

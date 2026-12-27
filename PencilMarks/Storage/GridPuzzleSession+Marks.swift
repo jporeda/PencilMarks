@@ -23,19 +23,20 @@ extension GridPuzzleSession {
 
     // MARK: Marking
 
-    /// Chooses what the next tap does.
+    /// Chooses what taps do from now on.
     func choose(_ tool: MarkTool) {
         use(tool)
         say(PuzzleStatus(PuzzleWording.chosen(tool)))
     }
 
-    /// Does what the chosen tool says to one square.
-    func tap(_ square: CellAddress) {
+    /// Does what the chosen tool says to one square, or what `single` says
+    /// for this tap alone.
+    func tap(_ square: CellAddress, with single: MarkTool? = nil) {
         guard definition.section(of: square) != nil else { return }
-        let chosen = tool
-        use(.cross)
         changePlace { $0.square = square }
-        switch chosen {
+        switch (single ?? tool).step(from: mark(at: square).mark) {
+        // `step` never answers with `everything`.
+        case .everything: break
         case .cross: cross(square)
         case .match: match(square)
         case .clear: clear(square)
@@ -46,7 +47,7 @@ extension GridPuzzleSession {
     /// Clear are for one square: with those chosen, it is the last one.
     func slide(over squares: [CellAddress]) {
         guard let end = squares.last else { return }
-        guard squares.count > 1, tool == .cross else {
+        guard squares.count > 1, tool.canSlide else {
             tap(end)
             return
         }
@@ -91,7 +92,7 @@ extension GridPuzzleSession {
     /// A match, with the offer to cross out what it rules out.
     private func matchStatus(_ square: CellAddress) -> PuzzleStatus {
         let count = MarkRules.blankOthers(around: square, in: evaluation, definition: definition).count
-        return PuzzleStatus(wording.matched(square), offer: count > 0 ? .crossOutOthers(of: square, count: count) : nil)
+        return PuzzleStatus(wording.state(square, .yes), offer: count > 0 ? .crossOutOthers(of: square, count: count) : nil)
     }
 
     private func clear(_ square: CellAddress) {
@@ -236,7 +237,7 @@ extension GridPuzzleSession {
         let state = restartedState
         changeWork { $0.restart(from: state) }
         clearClueStates()
-        use(.cross)
+        use(.everything)
         changePlace { $0.square = nil }
         if let first = clues.first { read(first.id) }
         say(PuzzleStatus(PuzzleWording.restarted))

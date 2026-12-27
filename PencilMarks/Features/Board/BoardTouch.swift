@@ -31,7 +31,7 @@ struct BoardTouchTracker {
     }
 
     let geometry: BoardGeometry
-    /// Sliding crosses squares out, so it only works while Cross is chosen.
+    /// Sliding crosses squares out, so it only works with Everything or Cross.
     /// With the other tools the finger can move on to a different square.
     let canSlide: Bool
     private let start: BoardHit

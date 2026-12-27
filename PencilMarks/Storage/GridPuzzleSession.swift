@@ -71,8 +71,8 @@ final class GridPuzzleSession {
     /// Why the most recent save failed, worded for the person. Nil when it worked.
     private(set) var saveError: String?
 
-    /// What the next tap does. Goes back to crossing out after one tap.
-    private(set) var tool: MarkTool = .cross
+    /// What taps do, until the person chooses something else.
+    private(set) var tool: MarkTool = .everything
     /// The line above the bottom bar.
     private(set) var status: PuzzleStatus?
     private(set) var check: CheckState = .none

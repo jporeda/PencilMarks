@@ -3,6 +3,8 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: By default taps on a square go round cross, match, blank. At the bottom right are "Everything", which does this, and a button that opens a menu of Cross, Match and Clear, each doing only that. Replaces choosing the mark first and Match and Clear working for one tap.
+- 2026-12-27, lead: The menu's button says "Just One" until something is chosen, then shows the choice, which stays until another is made. Sliding crosses out with Everything and Cross. Why: the bar must show what a tap will do, and "only" means it doesn't change by itself.
 - 2026-12-26, Morgan: On the largest puzzles names shrink to 13 pt before squares go under 38 pt wide, and squares go to 36 only to avoid scrolling sideways. Why: it keeps every column in view on a 390 pt phone.
 - 2026-12-26, lead: On 6 x 8 the arrows for the next and previous clue may be about 31 pt high. Why: a taller pair would take room from the clue. Open for the owner after trying it.
 - 2026-12-26, owner: The puzzle screen and series setup are built from the reviewed mockups (`docs/design/`), and Rosie decides the questions left open. Her answers are in section 19 of `docs/design/puzzle-screen.md`.

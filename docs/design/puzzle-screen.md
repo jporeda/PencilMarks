@@ -1,5 +1,7 @@
 # Puzzle screen design (iPhone)
 
+**Changed on 2026-12-27:** the bar at the bottom right now has "Everything" (a tap goes round cross, match, blank; chosen at the start) and "Just One", a menu of Cross, Match and Clear. A choice stays until another is made. This replaces the Cross | Match | Clear buttons and going back to Cross after one tap, wherever they are described below.
+
 Section 17 is the settled design and section 18 corrects section 16. Where sections differ, the later one wins. Earlier sections give the reasons and the measurements.
 
 ## 11. Round 3 decided
