@@ -145,7 +145,7 @@ final class OrganizeWalkthroughTests: XCTestCase {
         driver.tap("Move")
         driver.tap("Not in a Folder")
         driver.checkSays("Moved 2 puzzles to “Not in a Folder”.")
-        XCTAssertTrue(driver.app.buttons["Select"].waitForExistence(timeout: 4), "moving ends the selecting")
+        XCTAssertTrue(driver.app.buttons["More for Chapter One"].waitForExistence(timeout: 4), "moving ends the selecting")
         driver.tap("Undo")
         XCTAssertTrue(driver.button(startingWith: "Chapter One, folder, 2 puzzles").waitForExistence(timeout: 4))
 

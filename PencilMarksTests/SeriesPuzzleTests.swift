@@ -57,6 +57,9 @@ struct SeriesPuzzleTests {
     @Test func theLimitsSayWhy() {
         var form = SeriesPuzzleForm(series: series([9, 5, 4, 4, 9]))
         #expect(form.itemLimitText == "Things has 4 items, so 4 is the most.")
+        let texts = form.chosenLists.map { form.pickLimitText(for: $0) }
+        #expect(texts.first == "You can pick up to 4 from \(form.chosenLists[0].name).", "about the page's own category")
+        #expect(texts.last == .some(nil), "all 4 can be picked, so there is nothing to say")
         form.toggle(form.series.lists[2])
         form.toggle(form.series.lists[3])
         form.toggle(form.series.lists[1])

@@ -4,7 +4,8 @@
 import SwiftUI
 
 /// One folder or tag to tap. What is chosen is filled and has a badge on
-/// its corner, so a bubble is as wide chosen as not. Its name wraps.
+/// its corner. The badge's room is kept from the start, so it covers no
+/// letter and a bubble is as wide chosen as not. Its name wraps.
 struct Bubble: View {
     enum Mark {
         case none
@@ -19,6 +20,11 @@ struct Bubble: View {
     /// True for a button among the bubbles, such as New Tag.
     var isButton = false
     var minHeight: CGFloat = 40
+    /// For a button that says something else later, and can be marked then:
+    /// everything it can say. It is as large as the largest from the start.
+    var otherTitles: [String] = []
+    /// What VoiceOver calls it, when that isn't its title.
+    var spokenTitle: String?
     /// What VoiceOver says of its state, for something other than selected or not.
     var spokenValue: String?
     let action: () -> Void
@@ -29,34 +35,46 @@ struct Bubble: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-                Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                ZStack(alignment: .leading) {
+                    ForEach(otherTitles, id: \.self) { Text($0).hidden() }
+                    Text(title)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .font(.subheadline)
             .foregroundStyle(mark == .all ? Color.white : isButton ? PageColor.link : Color.primary)
-            .padding(.horizontal, 14)
+            .padding(.leading, 14)
+            .padding(.trailing, canBeMarked ? max(14, badge.width - badge.overhang + 2) : 14)
             .padding(.vertical, 6)
             .frame(minHeight: minHeight)
             .background(mark == .all ? PageColor.solid : isButton ? .clear : PageColor.card, in: shape)
-            .overlay { shape.strokeBorder(edge, style: StrokeStyle(lineWidth: mark == .some ? 2 : 1, dash: isButton ? [4, 3] : [])) }
-            .overlay(alignment: .topTrailing) { badge }
+            .overlay { shape.strokeBorder(edge, style: StrokeStyle(lineWidth: mark == .some ? 2 : 1, dash: isButton && mark == .none ? [4, 3] : [])) }
+            .overlay(alignment: .topTrailing) { badgeCircle }
             // A little taller than it looks, for a thumb.
             .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityValue(isButton ? "" : spokenValue ?? (mark == .all ? "Selected" : "Not selected"))
+        .accessibilityLabel(spokenTitle ?? title)
+        .accessibilityInputLabels([title, spokenTitle ?? title])
+        .accessibilityValue(spokenValue ?? (isButton ? "" : mark == .all ? "Selected" : "Not selected"))
     }
+
+    private var canBeMarked: Bool { !isButton || !otherTitles.isEmpty }
+
+    /// How wide the badge is, and how much of that is past the bubble's edge.
+    private var badge: (width: CGFloat, overhang: CGFloat) { (min(badgeSize, 40), 5) }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20) }
 
     private var edge: Color {
-        if isButton || mark == .some { return PageColor.link }
-        return mark == .all ? PageColor.solid : Color(.separator)
+        if mark == .all { return PageColor.solid }
+        return isButton || mark == .some ? PageColor.link : Color(.separator)
     }
 
-    @ViewBuilder private var badge: some View {
+    @ViewBuilder private var badgeCircle: some View {
         if mark != .none {
-            let size = min(badgeSize, 40)
+            let size = badge.width
             Image(systemName: mark == .all ? "checkmark" : "minus")
                 .font(.system(size: size * 0.55, weight: .bold))
                 .foregroundStyle(PageColor.link)
@@ -64,7 +82,7 @@ struct Bubble: View {
                 // Not the primary color: a sheet makes a filled shape of it see-through.
                 .background(PageColor.card, in: .circle)
                 .overlay { Circle().strokeBorder(PageColor.solid, lineWidth: 1.5) }
-                .offset(x: 5, y: -6)
+                .offset(x: badge.overhang, y: -6)
                 .accessibilityHidden(true)
         }
     }

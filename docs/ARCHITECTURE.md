@@ -216,6 +216,13 @@ that in one step.
   by a tag stays, but only puzzles on the page are counted and changed.
 - The search field, `TagRow` and the three buttons are one row of the list, so
   the tags' sheet isn't closed when the list changes.
+- Select and a filter move nothing over the list and no row: the three buttons
+  and "New Puzzle in ..." are off but keep their room, a row is as tall with
+  its circle as with "...", and Show All is in the heading of the filtered
+  list. `SteadyLayoutWalkthroughTests` measures it.
+- Tags keep their places while a page or sheet is open and new ones come last
+  (`KeptTagOrder`). The last button of `TagRow` names a chosen tag that has no
+  bubble there, and is wide enough for that from the start.
 - `openPlace` opens puzzles and Search. `onLeave` ends the page after its
   series was archived or deleted, with the Undo for the next screen.
 
@@ -226,7 +233,8 @@ height, and room for the Undo bar from the start. `NameBox` asks for every
 folder's and tag's name; it keeps room for two lines and a message, so it never
 changes size. `PuzzleOrganizeSheet` is a puzzle's folder and tags,
 `SelectionBar` acts on the ticked puzzles, `OrganizedPuzzleRow` is a puzzle in a
-list and `Bubble` a choice that is as large chosen as not.
+list and `Bubble` a choice that is as large chosen as not, with room for its
+badge from the start.
 
 A bar in a `safeAreaInset` must read its `sheet` state in its body, as
 `SelectionBar` does. With only the binding passed on, SwiftUI doesn't open the
@@ -241,7 +249,9 @@ cancelled. An index doesn't follow later saves, so a screen asks for a new one.
 `FoldedText` is text without case and accents, compared as bytes.
 `MarkedText` is text in pieces, with what was found marked. A puzzle is found
 once, by the first of its places that has every word, in the order of
-`SearchReason`; when the words are spread out, by the place with the most.
+`SearchReason`; when the words are spread out, by the place with the most. The
+person's notes come before clues, which many puzzles can share, and
+`SearchResult.secondLine` shows the clue beside a note.
 
 ## Home, Search, the Archive and Undo
 
@@ -253,7 +263,7 @@ once, by the first of its places that has every word, in the order of
   was archived on its own page `leaveSeries` goes home, where the Undo bar is;
   after deleting, to the last page that was not about it.
 - **`Features/Organize/`** has what several of these pages share and uses no
-  other feature but `SeriesParts`, `Waiting` and `PageStyle.swift`.
+  other feature but `SeriesParts`, `Waiting`, `Style` and `PageStyle.swift`.
   `organizing(_:undo:)` gives a page all of it: a puzzle's sheet, the question
   before deleting (`deleteQuestion`) and the `undoBar`. What was chosen in the
   sheet is done once the sheet has closed, or its alert would be dropped.
@@ -307,11 +317,11 @@ and `+Check`. The rules and all wording are in `Core/`.
   `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
 - **Whole grid.** `PuzzleWorkspace` shows `LabeledGrid` in place of
-  `GridBoard`, with the same clue box and status row. `WholeGridRoom` shares
-  out the height, and `WholeGridCorner` puts every button in the corners the
-  grid leaves empty: beside the staircase and, when that is too small, above
-  the names at the side. It gives the same places for every kind of labels
-  where it can, so none moves when Names is tapped. A grid that slides, and the largest text sizes, keep
+  `GridBoard`, with the same clue box. `WholeGridRoom` shares
+  out the height, and `WholeGridCorner` stretches every button and the arrows
+  to fill the corner the staircase leaves empty. It uses the same arrangement
+  for every kind of labels where it can, so Names and Icons stay under the
+  finger. A grid that slides, and the largest text sizes, keep
   the usual controls below. Both grids use `BoardSquares`, so marking
   is the same. The open section follows the last marked square, and Zoom
   goes back to it.

@@ -26,6 +26,7 @@ struct SearchResultText: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(result.title.attributed).font(.headline).foregroundStyle(Color.primary)
             if let line = result.reasonLine { Text(line.attributed).quietText() }
+            if let line = result.secondLine { Text(line.attributed).quietText() }
             if let place = result.place { Text(place).quietText() }
         }
         .multilineTextAlignment(.leading)
@@ -36,7 +37,7 @@ struct SearchResultText: View {
 
     /// Everything the lines say, without the marks.
     static func spoken(_ result: SearchResult) -> String {
-        [result.title.text, result.reasonLine?.text, result.place].compactMap { $0 }.joined(separator: ", ")
+        [result.title.text, result.reasonLine?.text, result.secondLine?.text, result.place].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

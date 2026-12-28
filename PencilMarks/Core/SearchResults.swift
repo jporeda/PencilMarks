@@ -14,16 +14,17 @@ struct SearchQuery: Hashable, Sendable {
     var isEmpty: Bool { text.trimmed.isEmpty && tagIDs.isEmpty }
 }
 
-/// Why a puzzle was found, which also says what its row opens.
+/// Why a puzzle was found, which also says what its row opens. In the order
+/// reasons are looked for and puzzles are listed.
 enum SearchReason: Hashable, Sendable {
     case title
     case tag(UUID)
-    /// Opens the puzzle at the clue.
-    case clue(Clue.ID)
     /// Opens the puzzle's notes.
     case notes
     /// The person's note on one clue; opens the puzzle at the clue.
     case clueNote(Clue.ID)
+    /// Opens the puzzle at the clue.
+    case clue(Clue.ID)
     case itemName
 }
 
@@ -36,6 +37,8 @@ struct SearchResult: Identifiable, Hashable, Sendable {
     /// The reason in words, such as "Clue 4: Cy did not carry the Lantern."
     /// Nil when the title says it all.
     var reasonLine: MarkedText?
+    /// The clue that was found as well as a note, or the note found as well as the name or a tag.
+    var secondLine: MarkedText?
     /// Where it is: "Manor, Chapter Two", with ". Archived" when it is. Nil when there is nothing to say.
     let place: String?
     let isArchived: Bool

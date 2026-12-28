@@ -124,7 +124,12 @@ final class SearchAndArchiveWalkthroughTests: XCTestCase {
         XCTAssertEqual(field.frame, frame)
 
         driver.tap("Show All 6")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garden Party'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        let place = row.frame.midY
         driver.tap("Select")
+        XCTAssertTrue(app.buttons["Select All"].waitForExistence(timeout: 4))
+        XCTAssertEqual(row.frame.midY, place, accuracy: 0.5, "selecting moves no row")
         driver.tap("Select All")
         XCTAssertTrue(app.staticTexts["6 selected"].waitForExistence(timeout: 4))
         driver.tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garden Party'")), named: "Garden Party")

@@ -11,6 +11,8 @@ struct SeriesPuzzleSections: View {
     let page: SeriesPage
     /// Whether the series has folders, so a list without them names each puzzle's.
     let hasFolders: Bool
+    /// Whether a tag is chosen, so the list is shorter and offers all again.
+    let isFiltered: Bool
     let settings: SeriesPageSettings
     let perform: (SeriesPageAction) -> Void
 
@@ -45,7 +47,15 @@ struct SeriesPuzzleSections: View {
                 Section("Finished") { rows(group.finished, .section) }
             }
         case .oneList(let heading, let items):
-            Section(heading) { rows(items, .mixedList) }
+            if isFiltered {
+                Section {
+                    rows(items, .mixedList)
+                } header: {
+                    ListHeading(title: heading, action: "Show All") { perform(.showAll) }
+                }
+            } else {
+                Section(heading) { rows(items, .mixedList) }
+            }
         }
     }
 
@@ -59,7 +69,10 @@ struct SeriesPuzzleSections: View {
                   onTick: { settings.ticked.ids = PuzzleTicks.toggling(group.puzzles.puzzleIDs, in: settings.ticked.ids) },
                   perform: perform)
         if isOpen {
-            if takesPuzzles, !settings.isSelecting { newPuzzleRow(in: group.folder) }
+            if takesPuzzles {
+                // Off while selecting rather than gone, so the rows under it stay.
+                newPuzzleRow(in: group.folder).disabled(settings.isSelecting).opacity(settings.isSelecting ? 0.4 : 1)
+            }
             rows(group.puzzles.inProgress, .folder)
             finished(group.puzzles, isOpen: Binding { settings.openFinished.ids.contains(group.id) } set: { _ in
                 settings.openFinished.toggle(group.id)

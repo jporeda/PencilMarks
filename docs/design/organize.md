@@ -46,7 +46,7 @@ Order: title and Built line, search field, Random, Series, In Progress, Finished
 - Before typing: "Looks in series, folders, puzzles, tags, clues, names and your notes."
 - Looks in: series names and their item names, folder names, puzzle names, tag names, names in puzzles, clue texts, notes. Ignores case and accents, finds parts of words; with several words, all must be in the same puzzle.
 - Groups in this order, empty ones left out: Series, Folders, Puzzles. Series and Folders show 3, Puzzles 3, then "Show All 9", which replaces the page's list in place with a heading "9 puzzles for “lantern”" and "Select".
-- Every puzzle appears once, with the first reason found: name, tag, clue, note, name in it. Reason line: "Clue 4: Cy did not carry the Lantern.", "Note: “…”", "Has the name Lantern", "Tagged Hard"; found letters marked in yellow and bold. For long text, show the part around the match. Next line: "Manor, Chapter Two", plus ". Archived". Archived results come last in their group.
+- Every puzzle appears once, with the first reason found: name, tag, note, note on a clue, clue, name in it. Puzzles are listed in that order too. A puzzle found by a note shows its clue as well, and one found by name or tag its note. Reason line: "Clue 4: Cy did not carry the Lantern.", "Note: “…”", "Has the name Lantern", "Tagged Hard"; found letters marked in yellow and bold. For long text, show the part around the match. Next line: "Manor, Chapter Two", plus ". Archived". Archived results come last in their group.
 - Tap: a series opens its page; a folder opens its series with that folder open and in view; a clue result opens the puzzle at that clue (`PuzzlePlace.clueID`); a note result opens its Notes; others open the puzzle.
 - Back from any result returns to the same words, tags, results and scroll position. So a result is pushed on top of Search, not opened with `RootRoute.path(toPuzzle:)`.
 - In one series the last row is "Search All Series", which keeps the words.
@@ -72,7 +72,7 @@ No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: eve
 
 **Sort menu:** heading "Sort puzzles by"; Last Worked On (default), Name (numbers in order: 9 before 87), Date Made (newest first); line; Show Folders (ticked). It sorts puzzles inside folders; folders keep their own order. With Show Folders off: Last Worked On keeps In Progress and Finished; Name and Date Made give one list headed "150 puzzles", and finished ones say "Finished" in place of the date.
 
-**Tag chosen (8):** folders give way to one list, "1 puzzle tagged Hard and Cozy", from every folder; "New Folder" becomes "Show All". Several tags: puzzles that have all of them. None: "No puzzle tagged Hard and Cozy".
+**Tag chosen (8):** folders give way to one list, "1 puzzle tagged Hard and Cozy", from every folder, with "Show All" in its heading; the three buttons stay as they are. Several tags: puzzles that have all of them. None: "No puzzle tagged Hard and Cozy".
 
 **"..." of the page:** Rename Series, Archive Series, Delete Series.
 
@@ -83,13 +83,13 @@ No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: eve
 - **Tags**, with "Edit Tags" (opens the Tags sheet): one bubble each, then "New Tag".
 - "Archive", "Out of the way. You can bring it back."; "Delete", red. Archive closes the sheet and shows the bar on the page.
 - 88 pt at the bottom are kept free for the Undo bar.
-- Bubbles 40 pt high, 8 pt apart. The tick is a badge on the corner, so a bubble never changes size.
+- Bubbles 40 pt high, 8 pt apart. The tick is a badge on the corner, with its room kept free of letters, so a bubble never changes size.
 - Slide a row left: Archive, Delete. Long-press: Folder and Tags, Archive, Delete.
 - In the open puzzle, the "..." menu gets "Folder and Tags" (only "Tags" without a series), the same sheet without Archive and Delete.
 
 ## 7. Tags
 
-- **Tag row** (one line, 36 pt, never slides): the tags used most here, only as many as fit whole, then "All Tags". Chosen ones come first when the row is next shown; it isn't reordered under the finger.
+- **Tag row** (one line, 36 pt, never slides): the tags used most here, only as many as fit whole, then "All Tags". A tag keeps its place while the page is open, chosen or not, and a new one comes last. When a chosen tag isn't in the row, the last button names it ("2 Others" for several, "1 Other" for a name over 20 characters), and is wide enough for that from the start.
 - **Tags sheet (27, 28)**, 700 pt: "New Tag"; each tag with a circle, name, "3 here, 12 in all" (from Home "12 puzzles", or "Not used"), and "..." with Rename Tag, Delete Tag. Ticking filters the page behind. Text: "Tick tags to see only puzzles that have them. All your series share these tags." From "Edit Tags" there are no circles, and the text is "All your series share these tags."
 - New Tag from a puzzle's sheet also puts the tag on that puzzle.
 - Deleting takes it off every puzzle, no question: "Deleted the tag Rainy day. Its 3 puzzles are still there." Undo.
@@ -106,15 +106,15 @@ One box for New Folder, Rename Folder, New Tag, Rename Tag; look and place as th
 - **Change Order (26):** sheet "Folder Order", 700 pt. Arrows up and down, 44 pt each, and three lines to drag. New folders go last.
 - **Delete Folder:** no question. Puzzles stay, not in a folder. The page scrolls so "Not in a Folder" is in view and open. "Deleted the folder Chapter One. Its 8 puzzles are now in “Not in a Folder”." Undo puts back the folder, its place and its puzzles.
 - **Archive Folder:** "Chapter One and its 8 puzzles are in the Archive." Undo.
-- **New Puzzle sheet (17):** first a row "Put it in" with a button showing the folder, a menu of Not in a Folder, the folders, New Folder. Set to the folder it was started from, otherwise Not in a Folder. The folder must be carried through all three ways of making a puzzle. Height 520 pt.
+- **New Puzzle sheet (17):** first a row "Put it in" with a button showing the folder, a menu of Not in a Folder, the folders, New Folder. Set to the folder it was started from, otherwise Not in a Folder. The folder must be carried through all three ways of making a puzzle, and the sheet that makes one names it. Full height, as the sheets it leads to have, so it doesn't grow.
 
 ## 10. Several at once (21 to 24, 36c)
 
-- "Select": bar "Select All" (then "Select None"), "3 selected", "Done". Circles at the right of puzzles and folders. The three buttons make way; the bottom bar has Move, Tags, Archive, Delete, off while nothing is selected.
+- "Select": bar "Select All" (then "Select None"), "3 selected", "Done". Circles at the right of puzzles and folders. The three buttons are off but keep their room, so no row moves; the bottom bar has Move, Tags, Archive, Delete, off while nothing is selected.
 - Tapping a row ticks it. A folder's circle takes all its puzzles, finished ones too; its arrow still opens it. Select All takes only what the chosen tags or search show, including closed folders.
 - Also in Search after Show All. Puzzles of different series: Move is off, and says "Choose puzzles of one series to move them."
 - **Move (22):** sheet "Move 3 Puzzles", "Tap where they go.": New Folder, Not in a Folder, the folders. One tap moves, closes and ends selecting: "Moved 3 puzzles to Lantern Nights." Undo.
-- **Tags (23, 24):** sheet "Tags for 3 Puzzles". Tick: all have it. Dash: some do. Tapping a dash gives it to all; tapping a tick removes it. Line below: "Hard is on all 3. Cozy is on 1 of 3." "Removed the tag Hard from 3 puzzles." Undo restores exactly who had it.
+- **Tags (23, 24):** sheet "Tags for 3 Puzzles". Tick: all have it. Dash: some do; a line under the title says so. Tapping a dash gives it to all; tapping a tick removes it. Line below: "Hard is on all 3. Cozy is on 1 of 3." "Removed the tag Hard from 3 puzzles." Undo restores exactly who had it.
 - **Archive:** "3 puzzles are in the Archive." Undo. **Delete:** asks.
 - Ticks, half-typed names and search words survive leaving the app and an interruption (`@SceneStorage`).
 

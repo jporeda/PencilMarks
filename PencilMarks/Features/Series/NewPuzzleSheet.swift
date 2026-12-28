@@ -6,6 +6,8 @@ import SwiftUI
 /// Which folder the puzzle goes in, then three ways to start it. The app
 /// can make one only when the series has enough categories and items; until
 /// then that row is off and says what is missing. Each way gets the folder chosen.
+/// The sheet has its full height from the start, as the one each way leads to
+/// has, so it doesn't grow on the way.
 struct NewPuzzleSheet: View {
     let series: PuzzleSeries
     let onMake: (UUID?) -> Void
@@ -56,17 +58,7 @@ struct NewPuzzleSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) }
             }
         }
-        .presentationDetents([.custom(NewPuzzleDetent.self)])
-        // A sheet this low is glass otherwise, and the rows go grey.
-        .presentationBackground(PageColor.page)
         .nameBox($naming) { made in folderID = made.change.folders.first?.id }
-    }
-}
-
-/// 520 points holds the three ways; larger text gets the height of the other sheets.
-private struct NewPuzzleDetent: CustomPresentationDetent {
-    static func height(in context: Context) -> CGFloat? {
-        context.dynamicTypeSize >= .xxLarge ? OrganizeDetent.height(in: context) : min(520, context.maxDetentValue)
     }
 }
 

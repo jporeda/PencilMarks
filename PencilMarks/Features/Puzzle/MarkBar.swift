@@ -91,7 +91,9 @@ struct ControlLabel: View {
                 .frame(height: isLarge ? 32 : 20)
             Text(title)
                 // A small button's word is as large as "Highlight" can be in it.
-                .font(.system(size: isLarge ? 26 : smallSide.map { min(15, $0 * 0.215) } ?? 15 * scale, weight: .semibold))
+                .font(.system(size: isLarge ? 26 : smallSide.map { min(15, $0 * 0.255) } ?? 15 * scale, weight: .semibold))
+                // Narrower letters, so that they can be larger.
+                .fontWidth(smallSide.map { $0 < 64 } == true ? .condensed : .standard)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

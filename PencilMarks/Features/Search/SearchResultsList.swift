@@ -58,8 +58,8 @@ struct SearchResultsList: View {
                 Section {
                     ForEach(results.puzzles.prefix(Self.limit), content: puzzleRow)
                 } header: {
-                    SearchHeading(title: "Puzzles",
-                                  action: results.puzzles.count > Self.limit ? "Show All \(results.puzzles.count)" : nil) {
+                    ListHeading(title: "Puzzles",
+                                action: results.puzzles.count > Self.limit ? "Show All \(results.puzzles.count)" : nil) {
                         onTouch()
                         memory.showsAll = true
                     }
@@ -89,8 +89,8 @@ struct SearchResultsList: View {
             }
             ForEach(results.puzzles, content: puzzleRow)
         } header: {
-            SearchHeading(title: results.puzzlesHeading,
-                          action: memory.isSelecting || results.puzzles.isEmpty ? nil : "Select") {
+            ListHeading(title: results.puzzlesHeading,
+                        action: results.puzzles.isEmpty ? nil : "Select", isOff: memory.isSelecting) {
                 onTouch()
                 onSelect()
                 memory.isSelecting = true
@@ -184,49 +184,7 @@ private struct SearchPlacesSection: View {
                 SearchPlaceRow(result: result, isFolder: isFolder) { onOpen(result) }
             }
         } header: {
-            SearchHeading(title: title, action: found.count > limit && !showsAll ? "Show All \(found.count)" : nil) { showsAll = true }
-        }
-    }
-}
-
-/// A group's heading, with a button at its end or, at the largest text sizes, under it.
-private struct SearchHeading: View {
-    let title: String
-    /// The button's words, or nil for none.
-    let action: String?
-    let onAction: () -> Void
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                heading.fixedSize()
-                Spacer(minLength: 0)
-                button
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                heading
-                button
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .textCase(nil)
-    }
-
-    private var heading: some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PageColor.quietText)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    @ViewBuilder private var button: some View {
-        if let action {
-            Button(action, action: onAction)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PageColor.link)
-                .fixedSize()
-                .frame(minHeight: 44)
+            ListHeading(title: title, action: found.count > limit && !showsAll ? "Show All \(found.count)" : nil) { showsAll = true }
         }
     }
 }

@@ -25,6 +25,7 @@ struct ImportProblemView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
+            .tint(PageColor.solid)
             Button(action: onTypeIn) {
                 Text("Type It In Instead")
                     .frame(maxWidth: .infinity, minHeight: 44)

@@ -3,6 +3,9 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, lead: Notes rank before clues in search. Many puzzles share the words of a clue.
+- 2026-12-27, lead: Tags keep their order while a page is open, chosen or not, and Show All is in the filtered list's heading. Nothing moves under the finger.
+- 2026-12-27, lead: New Puzzle opens at full height, in place of 520 points, since the sheets after it are full height.
 - 2026-12-27, owner: No empty space between the whole grid and its buttons, whatever the arrangement. Lead: buttons and arrows stretch to fill the staircase's empty corner. The corner is smaller with Names on, so buttons change size a little, but Names and Icons stay under the finger. With names of about 20 letters some buttons fill the empty place at the top left instead.
 - 2026-12-27, owner: iPhone and the standard text size only, until the features and basic layout are settled. Larger text may come with the iPad design, so the code for it stays.
 - 2026-12-27, owner: The whole grid keeps its four arrows, whatever the arrangement; there is no Next button.

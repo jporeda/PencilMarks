@@ -57,12 +57,29 @@ struct SeriesOrganizeTests {
     @Test func theTagRowKeepsItsOrderWhileItShows() throws {
         let library = try OrganizedLibrary()
         let contents = try library.saved()
-        let order = TagRowOrder.make(contents, in: library.manor.id, chosen: [])
-        #expect(order == [library.hard, library.cozy], "used most first")
-        #expect(TagRowOrder.make(contents, in: library.manor.id, chosen: [library.cozy]) == [library.cozy, library.hard])
-        try library.store.makeTag(named: "Able")
-        try library.store.deleteTag(library.hard)
-        #expect(TagRowOrder.shown(order, in: try library.saved()).map(\.title) == ["Cozy", "Able"], "a new one goes last")
+        var order = KeptTagOrder()
+        order.follow(contents.mostUsedTags(in: library.manor.id).map(\.tag))
+        #expect(order.ids == [library.hard, library.cozy], "used most first")
+        for name in ["Zoo", "Able"] {
+            try library.store.makeTag(named: name)
+            #expect(order.sorted(try library.saved().tags).last?.title == name, "a new one goes last")
+            order.follow(try library.saved().tags)
+        }
+        let undo = try #require(try library.store.deleteTag(library.hard))
+        order.follow(try library.saved().tags)
+        #expect(order.sorted(try library.saved().tags).map(\.title) == ["Cozy", "Zoo", "Able"])
+        try library.store.undo(undo)
+        #expect(order.sorted(try library.saved().tags).map(\.title) == ["Hard", "Cozy", "Zoo", "Able"], "Undo puts it back in its place")
+        #expect(order.sorted(try library.saved().tagUses()).map(\.tag.title) == ["Hard", "Cozy", "Zoo", "Able"])
+    }
+
+    @Test func theLastButtonOfTheTagRowNamesTheChosenTag() {
+        #expect(AllTagsWording.title(chosen: []) == "All Tags")
+        #expect(AllTagsWording.title(chosen: ["Train ride"]) == "Train ride")
+        #expect(AllTagsWording.title(chosen: [Self.longName]) == Self.longName, "20 characters show in full")
+        #expect(AllTagsWording.title(chosen: [Self.longName + "x"]) == "1 Other")
+        #expect(AllTagsWording.title(chosen: ["Hard", "Cozy"]) == "2 Others")
+        #expect(AllTagsWording.possibleTitles(for: ["Hard", Self.longName + "x"]) == ["2 Others", "All Tags", "Hard"])
     }
 
     @Test func datesLeaveOutThisYear() throws {
@@ -120,6 +137,64 @@ struct SeriesOrganizeTests {
         }
         #expect(bubble(.none) == bubble(.all))
         #expect(bubble(.none) == bubble(.some))
+    }
+
+    /// Draws a bubble whose words reach its top right corner without and with the
+    /// badge, and looks for letters that are gone.
+    @Test
+    func theBadgeCoversNoLetter() throws {
+        let size = DynamicTypeSize.large
+        func letters(_ mark: Bubble.Mark) throws -> (dark: [Bool], width: Int) {
+            let view = Bubble(title: "WWWW", mark: mark) {}.fixedSize().padding(10).background(.white)
+                .environment(\.dynamicTypeSize, size).environment(\.colorScheme, .light)
+            let image = try #require(ImageRenderer(content: view).cgImage)
+            var pixels = [UInt8](repeating: 0, count: image.width * image.height)
+            let context = try #require(CGContext(data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
+                                                 bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return (pixels.map { $0 < 60 }, image.width)
+        }
+        let plain = try letters(.none), marked = try letters(.some)
+        try #require(plain.width == marked.width && plain.dark.count == marked.dark.count)
+        #expect(plain.dark.count { $0 } > 50, "the letters are drawn")
+        #expect(zip(plain.dark, marked.dark).count { $0 && !$1 } == 0)
+    }
+
+    /// The button at the end of the tag row is as large whatever it says.
+    @Test
+    func theLastButtonOfTheTagRowKeepsItsSize() {
+        let size = DynamicTypeSize.large
+        func button(_ title: String, _ mark: Bubble.Mark) -> CGSize {
+            let bubble = Bubble(title: title, symbol: "tag", mark: mark, isButton: true,
+                                otherTitles: AllTagsWording.possibleTitles(for: ["Train ride", Self.longName])) {}
+            return UIHostingController(rootView: bubble.dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 330, height: 1000))
+        }
+        #expect(button("All Tags", .none) == button("Train ride", .all))
+        #expect(button("All Tags", .none) == button(Self.longName, .all))
+    }
+
+    @Test
+    func aRowIsAsTallWhileSelecting() {
+        let size = DynamicTypeSize.large
+        let folder = LibraryFolder(id: UUID(), seriesID: UUID(), title: "Alexandra Montgomery", position: 0)
+        let item = PuzzleListItem(puzzle: LibraryPuzzle(id: UUID(), title: "The long way home", summary: "3 categories, 5 items each"), tagTitles: ["Hard"])
+        func folderRow(_ ticked: Set<UUID>?) -> some View {
+            FolderRow(group: FolderGroup(folder: folder, puzzles: PuzzleGroup([item])), isOpen: true, ticked: ticked,
+                      onToggle: {}, onTick: {}, perform: { _ in })
+        }
+        func puzzleRow(_ isSelected: Bool?) -> some View {
+            OrganizedPuzzleRow(item: item, secondLine: item.puzzle.summary, isSelected: isSelected, onOpen: {}, onMore: {})
+        }
+        for width in [250.0, 300, 350] {
+            #expect(height(of: folderRow(nil), width: width, size: size) == height(of: folderRow([]), width: width, size: size))
+            #expect(height(of: folderRow(nil), width: width, size: size) == height(of: folderRow([item.id]), width: width, size: size))
+            #expect(height(of: puzzleRow(nil), width: width, size: size) == height(of: puzzleRow(true), width: width, size: size))
+        }
+    }
+
+    @Test func theTagSheetSaysWhatATickAndAMinusMean() {
+        #expect(SelectionTagsSheet.note(forPuzzles: 3).contains("Minus: on some of these."))
+        #expect(!SelectionTagsSheet.note(forPuzzles: 1).contains("Minus"), "one puzzle has a tag or not")
     }
 
     @Test func aLongNameWrapsInEveryRow() {

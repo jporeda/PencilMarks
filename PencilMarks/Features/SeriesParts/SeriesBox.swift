@@ -75,7 +75,7 @@ struct SeriesBoxButton: View {
                 .foregroundStyle(words)
                 .fixedSize()
                 .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize && !isOfThree ? 60 : 48)
-                .background(isMain && isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.secondarySystemFill)),
+                .background(isMain && isEnabled ? AnyShapeStyle(PageColor.solid) : AnyShapeStyle(Color(.secondarySystemFill)),
                             in: .capsule)
                 .contentShape(.capsule)
         }

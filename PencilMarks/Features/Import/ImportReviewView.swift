@@ -47,6 +47,7 @@ struct ImportReviewView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
+            .tint(PageColor.solid)
             .disabled(model.text.trimmed.isEmpty || (!isNewPuzzle && count == 0))
             Button(action: onChooseAnother) {
                 Text("Choose Another Page")
