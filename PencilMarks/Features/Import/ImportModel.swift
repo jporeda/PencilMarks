@@ -13,6 +13,8 @@ final class ImportModel {
         /// Reading; `page` and `count` are 0 while the file is being fetched.
         case reading(page: Int, count: Int)
         case reviewing
+        /// Checking the category at this place in `pages`.
+        case checkingCards(Int)
         case noText
         case failed(String)
     }
@@ -24,7 +26,13 @@ final class ImportModel {
     private(set) var step = Step.choosing
     /// The recognized text, as the person has corrected it.
     var text = ""
+    /// How the clues in the text are told apart: as found, or as the person chose.
+    var split = ClueSplit.lines
     private(set) var skippedPages = 0
+    /// What the pages laid out in cards say, one for each heading.
+    private(set) var pages: [PageCards] = []
+    /// Whether to look for cards. Only a category has them.
+    var readsCards = false
     private var readText = ""
     /// Numbers each request, so only the newest one may change the screen.
     private var request = 0
@@ -40,7 +48,16 @@ final class ImportModel {
 
     var clueCount: Int { draft.clueTexts.count }
 
-    var draft: PuzzleDraft { ImportDraftBuilder.draft(from: text) }
+    /// The names in the text, one from each line, or from a line of several with commas.
+    var itemNames: [String] { PastedNames.names(in: text) ?? [text.trimmed].filter { !$0.isEmpty } }
+
+    var draft: PuzzleDraft { ImportDraftBuilder.draft(from: text, split: split) }
+
+    /// Lines above the first number or bullet, which are used for nothing but the title.
+    var linesLeftOut: [String] {
+        let title = draft.title
+        return split.linesLeftOut(of: text).filter { $0 != title }
+    }
 
     /// Reads what `load` produces; a nil result means nothing was chosen.
     @discardableResult
@@ -86,6 +103,17 @@ final class ImportModel {
         text = ""
         readText = ""
         skippedPages = 0
+        pages = []
+    }
+
+    /// Goes to the text of pages that were read as cards.
+    func readAsList() { step = .reviewing }
+
+    /// Goes to the next category. Returns false after the last.
+    func checkNextCards() -> Bool {
+        guard case .checkingCards(let index) = step, pages.indices.contains(index + 1) else { return false }
+        step = .checkingCards(index + 1)
+        return true
     }
 
     private func show(_ result: ImportReadResult) {
@@ -96,7 +124,21 @@ final class ImportModel {
         }
         text = cleaned
         readText = cleaned
+        split = .found(in: cleaned)
         skippedPages = result.skippedPages
-        step = .reviewing
+        pages = readsCards ? Self.joined(result.cards) : []
+        for index in pages.indices { pages[index].markUnknownWords(KnownWords().contains) }
+        step = pages.isEmpty ? .reviewing : .checkingCards(0)
+    }
+
+    /// A page without a heading, or with the same one, goes on from the page before.
+    private static func joined(_ pages: [PageCards]) -> [PageCards] {
+        pages.reduce(into: []) { result, page in
+            if let last = result.last, page.heading == nil || page.heading?.text.nameKey == last.heading?.text.nameKey {
+                result[result.count - 1].cards += page.cards
+            } else {
+                result.append(page)
+            }
+        }
     }
 }

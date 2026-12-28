@@ -10,6 +10,7 @@ struct ClueList: View {
     @Binding var isTypingClues: Bool
     var focus: FocusState<ClueListField?>.Binding
     let onPaste: () -> Void
+    let onImport: () -> Void
     /// Called after a clue was chosen, to go back to the grid.
     let onRead: () -> Void
     /// Opens the page about a name found with "Find a Name".
@@ -38,7 +39,7 @@ struct ClueList: View {
     var body: some View {
         Group {
             if session.clues.isEmpty && !isTypingClues {
-                CluesEmptyView(onType: { isTypingClues = true }, onPaste: onPaste)
+                CluesEmptyView(onType: { isTypingClues = true }, onPaste: onPaste, onImport: onImport)
             } else {
                 list
             }

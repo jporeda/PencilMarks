@@ -17,10 +17,10 @@ final class SetupWalkthroughTests: XCTestCase {
         driver.choose("Manor", from: "Series")
         driver.type("Trophy", into: "Puzzle name")
         for (index, category) in [people, places, things].enumerated() {
+            if index == 0 { driver.tap("Category 1") }
             driver.choose(category.0, from: "Category \(index + 1)")
-            driver.tap("Choose names from \(category.0)")
             driver.tap(index == 0 ? "Choose First 4" : "Choose All")
-            driver.tap("Done")
+            driver.tap(index == 2 ? "Done" : "Next")
         }
         driver.tap("Save")
         XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 6))
@@ -35,20 +35,29 @@ final class SetupWalkthroughTests: XCTestCase {
         driver.makeSeries("Manor", [people])
         driver.choose("Type In a Puzzle", from: "Add Puzzle")
         driver.choose("Manor", from: "Series")
+        driver.tap("Category 1")
         driver.choose("People", from: "Category 1")
-        driver.tap("Choose names from People")
         driver.tap(driver.fields("New name"), named: "New name")
         driver.typeLines(["Zed"])
         driver.app.typeText("Yan")
-        driver.tap("Done")
+        driver.tap("Next")
         driver.choose("New Category…", from: "Category 2")
         driver.type("Pets", into: "Category 2 name")
         driver.type("Rex", into: "Pets item 1")
+        driver.tap("New Puzzle")
+        driver.value(of: "Category 1", is: "People, 2 of 4 items, Zed, Yan")
+        driver.value(of: "Category 2", is: "Pets, 1 of 4 items, Rex")
+        driver.tap("Category 1")
         driver.choose("New Category…", from: "Category 1")
         driver.choose("People", from: "Category 1")
-        driver.tap("Choose names from People")
+        driver.tap("Import or Take Photo")
+        XCTAssertTrue(driver.app.navigationBars["Import Category"].waitForExistence(timeout: 6))
         driver.tap("Cancel")
-        driver.checkRunning("cancelling Choose Names")
+        driver.tap("New Puzzle")
+        driver.tap("Import or Take Photo of Clues")
+        XCTAssertTrue(driver.app.navigationBars["Import Clues"].waitForExistence(timeout: 6))
+        driver.tap("Cancel")
+        driver.checkRunning("cancelling the import")
     }
 
     func testChangeSeriesAndSizeWithNamesChosen() {
@@ -59,10 +68,10 @@ final class SetupWalkthroughTests: XCTestCase {
         driver.choose("Manor", from: "Series")
         driver.tap("Categories: 3, Increment")
         for (index, category) in [people, places].enumerated() {
+            driver.tap("Category \(index + 1)")
             driver.choose(category.0, from: "Category \(index + 1)")
-            driver.tap("Choose names from \(category.0)")
             driver.tap(index == 0 ? "Choose First 4" : "Choose All")
-            driver.tap("Done")
+            driver.tap("New Puzzle")
         }
         for name in ["Farm", "None", "Manor", "New Series…", "Farm"] {
             driver.choose(name, from: "Series")
@@ -87,11 +96,11 @@ final class SetupWalkthroughTests: XCTestCase {
         driver.goBack()
         driver.goBack()
         driver.choose("Type In a Puzzle", from: "Add Puzzle")
+        driver.tap("Category 1")
         driver.choose("Kind 2", from: "Category 1")
-        driver.tap("Choose names from Kind 2")
         XCTAssertTrue(driver.app.buttons["a2"].waitForExistence(timeout: 4))
         XCTAssertFalse(driver.app.buttons["a1"].exists, "another category's names are not offered")
-        driver.tap("Cancel")
+        driver.tap("New Puzzle")
         driver.checkRunning("choosing from the new series")
     }
 }

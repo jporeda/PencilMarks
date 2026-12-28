@@ -9,19 +9,22 @@ struct ControlPanel: View {
     /// Also the width and height of the arrows' cross.
     let height: CGFloat
     let isWholeGrid: Bool
+    /// The whole grid shows in place of one section, so Select goes back to the open one.
+    let isSelecting: Bool
     @Binding var tab: PuzzleTab
+    /// Goes to the whole grid, or from it to the open section.
     let onWholeGrid: () -> Void
 
     var body: some View {
         HStack(spacing: ControlPanelMetrics.beforePad) {
             VStack(spacing: ControlPanelMetrics.gap) {
                 HStack(spacing: ControlPanelMetrics.gap) {
-                    wholeGrid
-                    part(.clues, symbol: "text.bubble")
-                    part(.matches, symbol: "tablecells")
+                    if isSelecting { SelectSectionButton(session: session, action: onWholeGrid) } else { wholeGrid }
+                    PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
+                    PartButton(part: .matches, symbol: "tablecells", tab: $tab)
                 }
                 HStack(spacing: ControlPanelMetrics.gap) {
-                    part(.notes, symbol: "note.text")
+                    PartButton(part: .notes, symbol: "note.text", tab: $tab)
                     HighlightButton(session: session, isLarge: false)
                     ToolMenu(session: session, isLarge: false)
                 }
@@ -46,12 +49,36 @@ struct ControlPanel: View {
         .disabled(isWholeGrid)
         .accessibilityHint("Shows every section")
     }
+}
 
-    /// Shows a part in the box at the top. The one that shows is pale blue;
-    /// solid blue is for what taps do.
-    private func part(_ part: PuzzleTab, symbol: String) -> some View {
+/// Goes from the whole grid to the open section.
+struct SelectSectionButton: View {
+    let session: GridPuzzleSession
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ControlLabel(title: "Select", symbol: "plus.magnifyingglass", isLarge: false)
+                .foregroundStyle(PageColor.link)
+                .controlBackground(PageColor.card, isLarge: false)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Select \(session.definition.sectionName(session.place.section))")
+        .accessibilityInputLabels(["Select"])
+        .accessibilityHint("Shows only this section")
+    }
+}
+
+/// Shows a part in the box at the top. The one that shows is pale blue;
+/// solid blue is for what taps do.
+struct PartButton: View {
+    let part: PuzzleTab
+    let symbol: String
+    @Binding var tab: PuzzleTab
+
+    var body: some View {
         let isShown = tab == part
-        return Button { tab = part } label: {
+        Button { tab = part } label: {
             ControlLabel(title: part.rawValue, symbol: symbol, isLarge: false)
                 .foregroundStyle(isShown ? PageColor.shownText : PageColor.link)
                 .controlBackground(isShown ? PageColor.shown : PageColor.card, isLarge: false)

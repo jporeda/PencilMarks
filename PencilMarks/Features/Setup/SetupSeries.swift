@@ -124,12 +124,16 @@ struct SetupSeries: Equatable {
         !offersCategories || categoryChoice(for: category, in: draft) == .new
     }
 
-    /// Where Return goes from a field, passing over the name of a category
-    /// chosen from the series, which has no field to stop at.
-    func next(after field: SetupField, in form: SetupForm) -> SetupField {
-        let next = field.next(categoryCount: form.categoryCount, itemCount: form.itemCount)
-        guard case .categoryName(let category) = next, !typesName(of: category, in: form.draft) else { return next }
-        return .item(category: category, item: 0)
+    /// The category that is set to the list with this name, or nil.
+    func categoryUsing(listNamed name: String, in draft: PuzzleDraft) -> Int? {
+        draft.categories.firstIndex { !name.trimmed.isEmpty && $0.name.nameKey == name.nameKey }
+    }
+
+    /// Takes in a series that was changed and saved.
+    mutating func update(_ saved: PuzzleSeries) {
+        guard let index = all.firstIndex(where: { $0.id == saved.id }) else { return }
+        all[index] = saved
+        if source?.id == saved.id { source = saved }
     }
 
     /// Notes that the person is typing a category's name.

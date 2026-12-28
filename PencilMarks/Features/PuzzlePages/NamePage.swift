@@ -67,11 +67,6 @@ struct NamePage: View {
             if let editor {
                 NavigationStack {
                     PropertiesPage(editor: editor)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isAddingProperties = false }
-                            }
-                        }
                 }
             }
         }
@@ -129,6 +124,11 @@ struct NamePage: View {
                         if property != list.properties.first { Divider().padding(.leading, 16) }
                         row(property, value: list.value(of: property.id, for: name))
                     }
+                    let archived = list.archivedProperties(for: name, inPuzzleFrom: session.record.createdAt)
+                    ForEach(archived) { property in
+                        if property != archived.first || !list.properties.isEmpty { Divider().padding(.leading, 16) }
+                        archivedRow(property, value: list.value(of: property.id, for: name) ?? "")
+                    }
                 }
                 .background(PageColor.card, in: .rect(cornerRadius: 16))
                 Text("Kept in the series \(editor.series.name). These are not clues.").quietText()
@@ -141,27 +141,10 @@ struct NamePage: View {
             .foregroundStyle(value == nil ? PageColor.quietText : Color.primary)
         return Button { filling = property } label: {
             HStack(spacing: 12) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        Text(property.name).fixedSize()
-                        Spacer(minLength: 0)
-                        words.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(property.name)
-                        words
-                    }
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                nameAndValue(property.name, words)
                 Image(systemName: "pencil").foregroundStyle(PageColor.link)
             }
-            .foregroundStyle(Color.primary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(minHeight: 48)
-            .contentShape(.rect)
+            .modifier(PropertyRowFrame())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(property.name)
@@ -171,13 +154,40 @@ struct NamePage: View {
         } action: { rowMiddles[property.id] = $0 }
     }
 
+    /// One archived since the puzzle was made: to read, not to change.
+    private func archivedRow(_ property: ItemProperty, value: String) -> some View {
+        nameAndValue("\(property.name) (archived)", Text(value))
+            .modifier(PropertyRowFrame())
+            .accessibilityElement(children: .combine)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.scrolled)).midY
+            } action: { rowMiddles[property.id] = $0 }
+    }
+
+    /// Side by side, or one above the other when they don't fit.
+    private func nameAndValue(_ name: String, _ value: Text) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                Text(name).fixedSize()
+                Spacer(minLength: 0)
+                value.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                value
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     /// Reads the name's properties from the puzzle's series.
     private func load() {
         let store = PuzzleStore(context: session.context)
         let category = session.definition.categories[item.category].name
         do {
             let series = try store.series(for: session.record)?.series()
-            state = NameProperties(item: name, category: category, series: series)
+            state = NameProperties(item: name, category: category, series: series, puzzleFrom: session.record.createdAt)
             guard let series else { return }
             editor = ListEditor(editor: SeriesEditor(context: session.context), series: series,
                                 listID: series.list(named: category)?.id)
@@ -205,6 +215,18 @@ struct NamePage: View {
                 if let text = session.status?.text { PageAnnouncement.say(text) }
             })
         }
+    }
+}
+
+/// The room around a property's row.
+private struct PropertyRowFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .contentShape(.rect)
     }
 }
 

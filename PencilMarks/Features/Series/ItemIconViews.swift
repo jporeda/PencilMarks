@@ -26,7 +26,7 @@ extension ItemIcon {
 
     /// What it shows: a symbol's name, or the letter.
     func shape(for name: String) -> String {
-        ItemIconBank.name(of: symbol) ?? "Letter \(Self.letter(in: name) ?? "")"
+        picture != nil ? "Drawing from the page" : ItemIconBank.name(of: symbol) ?? "Letter \(Self.letter(in: name) ?? "")"
     }
 }
 
@@ -45,7 +45,10 @@ struct ItemIconTile: View {
         let letter = ItemIcon.letter(in: name)
         let color = icon.isLetter && letter == nil ? Color.gray : icon.color.color
         Group {
-            if !icon.isLetter {
+            if let drawing = icon.picture.flatMap(UIImage.init(data:)) {
+                Image(uiImage: drawing).renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: fontSize * 1.3, height: fontSize * 1.3)
+            } else if !icon.isLetter {
                 Image(systemName: icon.symbol)
             } else if let letter {
                 Text(letter).fontWeight(.bold)
@@ -111,7 +114,7 @@ struct ItemIconChooser<Footer: View>: View {
             heading("Color: \(icon.color.rawValue.capitalized)")
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(ItemIconColor.allCases, id: \.self) { color in
-                    Button { onChoose(ItemIcon(symbol: icon.symbol, color: color)) } label: { swatch(color) }
+                    Button { onChoose(ItemIcon(symbol: icon.symbol, color: color, picture: icon.picture)) } label: { swatch(color) }
                         .accessibilityLabel(color.rawValue.capitalized)
                         .accessibilityAddTraits(color == icon.color ? .isSelected : [])
                 }
@@ -167,7 +170,7 @@ struct ItemIconChooser<Footer: View>: View {
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(choices, id: \.self) { symbol in
                     let choice = ItemIcon(symbol: symbol, color: icon.color)
-                    let isChosen = symbol == icon.symbol || (choice.isLetter && icon.isLetter)
+                    let isChosen = icon.picture == nil && (symbol == icon.symbol || (choice.isLetter && icon.isLetter))
                     Button { onChoose(choice) } label: {
                         ItemIconImage(icon: choice, name: name).overlay { ring(isOn: isChosen) }
                     }

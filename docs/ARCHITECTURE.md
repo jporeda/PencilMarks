@@ -117,14 +117,21 @@ Deleting a series from its own page goes back to the home screen
 **Properties.** A category can have properties (`ItemProperty`, such as
 "Eye color"), and each of its items a value for each: plain text in the
 `SeriesList`, or nothing, which screens call "Not filled in". The app
-offers names (`PropertySuggestions`) and values (`ValueChoices`: what other
-items have, then a few built-in ones) but never fills one in. Puzzles keep
-no copy; they show the series' current values. The category sheet opens
+offers names (`PropertySuggestions`), less those the person has removed
+(`RemovedSuggestions`, for every series), but never a value. Puzzles keep
+no copy; they show the series' current values. A property is archived
+rather than deleted (`ArchivedProperty`): its values stay in the
+`SeriesList`, and puzzles made before the archiving still show them
+(`SeriesList.archivedProperties(for:inPuzzleFrom:)`). The category sheet opens
 `PropertiesPage`, and that a `PropertyPage` for each property, with every
-item. `ValueRow` is the one place a value is typed or tapped.
+item. `ValueRow` is the one place a value is typed.
 `PropertyFillBox` fills in one item, or several in turn (`FillWalk`) right
 after they were added. All of them save each change at once through
 `ListEditor`; only `ItemPopup` keeps its changes until Save.
+
+The property pages save each change as it is made. `SaveOrCancel` gives them
+Cancel, which puts back the copy of the category taken when the page opened
+(`ListEditor.putBackProperties(of:)`).
 
 Folders: `Features/SeriesParts/` has what the series screens and the
 properties share, `Features/Properties/` is used by both `Features/Series/`
@@ -132,10 +139,16 @@ and `Features/PuzzlePages/`.
 
 Setting a puzzle up (`Features/Setup/`): `SetupSeriesSection` is the
 Series row (none, a saved series, or a new one's name) and `SetupSeries`
-its state. When the series has lists, `SetupCategoryMenu` sets each of the
-puzzle's categories to one of them or to a new one. `SeriesPickerScreen` is
-the "Choose Names" sheet, which offers only that list's names and takes
-new ones; `SeriesPicker` is its ticks, with "choose all" and "choose none". A new puzzle starts in the series the last one was saved in
+its state. `SetupCategoriesSection` has a button for each category, which
+opens its `SetupCategoryPage`; Next there goes to the following one. When the
+series has lists, `SetupCategoryMenu` sets the category to one of them or to a
+new one, and `SetupNamesSections` offers only that list's names and takes new
+ones; `SeriesPicker` is its ticks, with "choose all" and "choose none". Each
+tick is in the `SetupForm` at once. A category read from a page goes into the
+saved series and the form; `SetupImportLanding` says where it lands and how
+many items the puzzle then has. Clues read from a page join those in the clue
+box. `SeriesPuzzleForm.draft(withClues:)` starts the form from
+`MakeSeriesPuzzleScreen` with the chosen categories and the items the clues name. A new puzzle starts in the series the last one was saved in
 (`LastSeries`, in `UserDefaults`), or in the series it was started from. `PuzzleSetupScreen` hands the
 chosen series to `PuzzleStore.createGridPuzzle(from:in:)` through
 `RootView`. With a series chosen, two categories may not share a name.
@@ -186,9 +199,18 @@ and `+Check`. The rules and all wording are in `Core/`.
   its names at the grid's edges and the sections they are in, in the small
   picture. Reading a clue switches it on again.
 - **Moving between sections.** `SectionPad` has four arrows at the bottom
-  right of the puzzle screen and of `WholeGridPage`, where Select opens the
-  section they reached. `GridDefinition.section(_:of:)` says what is beside a section in the
+  right of the puzzle screen, for one section and for the whole grid.
+  `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
+- **Whole grid.** `PuzzleWorkspace` shows `LabeledGrid` in place of
+  `GridBoard`, with the same clue box, status row and controls
+  (`WholeGridRoom` shares out the height and places Names and Icons). Both use `BoardSquares`, so marking
+  is the same. The open section follows the last marked square, and Select
+  goes back to it.
+- **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
+  its edges, remembered for every puzzle. `LabeledGridLayout` picks sizes:
+  the whole grid if it can be read at the page's width, or else larger
+  squares that slide. `LabeledGrid` keeps titles and names in place.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
 - **Checking.** A made puzzle's clues are kept as `MadeClue`s in
@@ -319,3 +341,40 @@ and a board in `Features/`. The library, clues, notes and import are shared.
 ```bash
 xcodebuild test -project PencilMarks.xcodeproj -scheme PencilMarks -destination 'platform=iOS Simulator,name=iPhone 17e'
 ```
+
+## Opening where the person left off
+
+`RootView` keeps the id of the puzzle on screen in the user defaults and opens
+it at launch. `AppCloseWatcher` removes it when the person closes the app in
+the app switcher. iOS says so only while the app runs, so the watcher asks for
+extra time after the app is left; closed after that, the app opens the puzzle.
+
+## Import and export
+
+`docs/design/csv.md` describes the files. `CSVText` reads and writes tables,
+`SeriesCSV` and `PuzzleCSV` turn them into values, and
+`PuzzleStore+Transfer.swift` works out an `ImportPlan` and saves it in one step.
+The sheets are in `Features/Transfer/`.
+
+## Reading a category from a page
+
+`TextRecognizer` gives the lines of a picture and, for a page laid out in
+cards, a `PageCards` (`Core/CardPage.swift`): the heading, and for each card its
+name, sentences and line of values. A page can also have cards
+with just a drawing and a name, or with the drawing and name to the left of the
+text. `PagePictures` cuts out the drawings, which
+become an `ItemIcon.picture`, and the words that are unclear. A line is unclear when a second reading
+differs, or when `KnownWords` lacks one of its words. `CategoryImport`
+makes names and values of them with the rules in `CardWords`, and lists what to
+ask. `CardImportView` asks (`ImportQuestionView`), shows everything to correct,
+and goes to `ItemConflictsView` when the category has something else already.
+`CategoryImportPlan` holds those choices and adds the items in one save. A page
+without cards is a plain list of names and takes the same way from there.
+
+## Waiting
+
+Work that may take over half a second runs off the main thread and shows a
+wait: a `ProgressView` in the place its result will be, or `waiting(_:)`
+(`Features/Waiting/WaitOverlay.swift`), which blocks the controls when the
+person can't go on until it is done. SwiftData saves are on the main thread; a
+large one starts only once the wait shows.

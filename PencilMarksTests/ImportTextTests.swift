@@ -17,7 +17,7 @@ struct ImportTextCleanerTests {
         3. The gardener is not Cleo.
         48
         """
-        #expect(ClueTextParser.clues(from: ImportTextCleaner.clean(page)) == [
+        #expect(ImportDraftBuilder.draft(from: ImportTextCleaner.clean(page)).clueTexts == [
             "Of Ada and the person in the library, one arrived at 4:30 and the other drank tea.",
             "Ben sat next to Jean-Paul, who paid 3.50 for lunch.",
             "The gardener is not Cleo."
@@ -33,9 +33,9 @@ struct ImportTextCleanerTests {
         #expect(ImportTextCleaner.clean("Ada lives at number\n12\non the hill.") == "Ada lives at number\n12\non the hill.")
     }
 
-    @Test func bulletsBecomeNumbersSoWrappedLinesStayTogether() {
-        let cleaned = ImportTextCleaner.clean("• Ada likes\ntea.\n● Ben does not.")
-        #expect(ClueTextParser.clues(from: cleaned) == ["Ada likes tea.", "Ben does not."])
+    @Test func bulletsAreMadeAlike() {
+        #expect(ImportTextCleaner.clean("● Ada likes\ntea.\n- Ben does not.") == "• Ada likes\ntea.\n• Ben does not.")
+        #expect(ImportTextCleaner.clean("o Ada left.\no Ben left.") == "• Ada left.\n• Ben left.")
     }
 
     @Test func unnumberedDecimalsAreLeftOnTheirOwnLines() {
@@ -98,5 +98,52 @@ struct ImportReadingOrderTests {
 
     @Test func noBoxesGiveNoLines() {
         #expect(ImportReadingOrder.lines(from: []).isEmpty)
+    }
+}
+
+struct ClueSplitTests {
+    @Test func whenCluesHaveNumbersALineWithoutOneIsNoClue() {
+        let text = "Five friends met.\nWho sat where?\n1. Ada likes\ntea.\n• and cake\n2. Ben left."
+        #expect(ClueSplit.found(in: text) == .numbers)
+        #expect(ClueSplit.numbers.clues(in: text) == ["Ada likes tea. • and cake", "Ben left."])
+        #expect(ClueSplit.numbers.linesLeftOut(of: text) == ["Five friends met.", "Who sat where?"])
+    }
+
+    @Test func whenCluesHaveBulletsALineWithoutOneIsNoClue() {
+        let text = "Read these well\n• Ada paid\n3. and left.\n• Ben left.\n• Cy came."
+        #expect(ClueSplit.found(in: text) == .bullets)
+        #expect(ClueSplit.bullets.clues(in: text) == ["Ada paid 3. and left.", "Ben left.", "Cy came."])
+    }
+
+    @Test func aNumberReadWithoutItsDotStillStartsAClue() {
+        let text = "l. Ada came.\n2. Ben left with\n12 Cats.\n3 Cy sang."
+        #expect(ClueSplit.numbers.clues(in: text) == ["Ada came.", "Ben left with 12 Cats.", "Cy sang."])
+    }
+
+    @Test func oneMarkInTheMiddleOfPlainLinesIsNotTheRule() {
+        #expect(ClueSplit.found(in: "Ada came.\n- Ben left.\nCy sang.") == .lines)
+        #expect(ClueSplit.found(in: "") == .lines)
+    }
+
+    @Test func wrappedCluesWithoutMarksAreSplitBySentence() {
+        let page = "Kites on the Shore\nThe red kite was not\nflown by Ada.\nBen left before\nCy did.\nDot flew\nthe blue kite."
+        let draft = ImportDraftBuilder.draft(from: page)
+        #expect(draft.title == "Kites on the Shore")
+        #expect(draft.clueTexts == ["The red kite was not flown by Ada.", "Ben left before Cy did.", "Dot flew the blue kite."])
+        #expect(ClueSplit.found(in: page) == .sentences)
+        #expect(ClueSplit.found(in: "Ada came. She sat.\nBen left.\nCy sang.") == .lines)
+    }
+
+    @Test func thePersonCanChooseAnotherRule() {
+        let text = "1. Dr. Ada came. Ben\nleft at 9.30.\n\nWas Cy there?"
+        #expect(ClueSplit.lines.clues(in: text) == ["Dr. Ada came. Ben", "left at 9.30.", "Was Cy there?"])
+        #expect(ClueSplit.sentences.clues(in: text) == ["Dr. Ada came.", "Ben left at 9.30.", "Was Cy there?"])
+        #expect(ClueSplit.emptyLines.clues(in: text) == ["Dr. Ada came. Ben left at 9.30.", "Was Cy there?"])
+        #expect(ImportDraftBuilder.draft(from: text, split: .emptyLines).clueTexts.count == 2)
+    }
+
+    @Test func aHeadingOverBulletsIsTheTitle() {
+        let draft = ImportDraftBuilder.draft(from: "The Garden Party\nClues\n• Ada came.\n• Ben left.")
+        #expect(draft.title == "The Garden Party" && draft.clueTexts == ["Ada came.", "Ben left."])
     }
 }

@@ -1,5 +1,5 @@
 // The white box shown over a dimmed screen for one item or for adding
-// items: its place above the keyboard, and the two buttons at its bottom.
+// items: its place above the keyboard, and the buttons at its bottom.
 
 import SwiftUI
 
@@ -48,16 +48,21 @@ struct KeyboardRoom: ViewModifier {
         content.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
             guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             // With a hardware keyboard only a thin bar shows.
-            if frame.height > 150 { height = frame.height }
+            guard frame.height > 150 else { return }
+            // The number keyboard has no row of words and is that much lower. The
+            // taller room is kept, so a box stays still between the two.
+            if frame.height > height || height - frame.height > 90 { height = frame.height }
         }
     }
 }
 
-/// One of a box's two buttons, equally wide. Its words stop growing at a
-/// size where both still fit side by side.
+/// One of a box's buttons, equally wide. Its words stop growing at a size
+/// where they all still fit side by side.
 struct SeriesBoxButton: View {
     let title: String
     var isMain = false
+    /// Three in a row leave less room for words than two.
+    var isOfThree = false
     let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -69,13 +74,13 @@ struct SeriesBoxButton: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(words)
                 .fixedSize()
-                .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 60 : 48)
+                .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize && !isOfThree ? 60 : 48)
                 .background(isMain && isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.secondarySystemFill)),
                             in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .dynamicTypeSize(...(isOfThree ? DynamicTypeSize.accessibility1 : .accessibility3))
     }
 
     private var words: AnyShapeStyle {

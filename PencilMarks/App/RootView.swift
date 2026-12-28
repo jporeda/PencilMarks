@@ -3,6 +3,7 @@
 
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The library in a navigation stack, with the sheets and destinations it opens.
 struct RootView: View {
@@ -10,6 +11,10 @@ struct RootView: View {
     @State private var path: [RootRoute]
     @State private var sheet: RootSheet?
     @State private var errorMessage: String?
+    @State private var isChoosingFiles = false
+    /// The id of the puzzle on screen, to open it again after the system has
+    /// closed the app. `AppCloseWatcher` forgets it when the person closes the app.
+    @AppStorage(AppCloseWatcher.openPuzzleKey) private var openPuzzle: String?
 
     /// Opens on the library, or with screens already pushed onto it.
     init(path: [RootRoute] = []) {
@@ -23,7 +28,10 @@ struct RootView: View {
                           onNewPuzzle: { sheet = .setup(.blank(), seriesID: nil) },
                           onImportPuzzle: { sheet = .importer(seriesID: nil) },
                           onOpenSeries: { path.append(.series($0)) },
-                          onRandomPuzzle: { sheet = .make })
+                          onRandomPuzzle: { sheet = .make },
+                          onExport: { sheet = .export },
+                          onImportFiles: { isChoosingFiles = true },
+                          onPrivacyPolicy: { sheet = .privacyPolicy })
                 .navigationDestination(for: RootRoute.self) { route in
                     switch route {
                     case .puzzle(let id):
@@ -44,6 +52,10 @@ struct RootView: View {
             content(of: sheet)
                 .presentationSizing(.page)
         }
+        .fileImporter(isPresented: $isChoosingFiles, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText],
+                      allowsMultipleSelection: true) { sheet = .importFiles(ChosenFiles(picked: $0)) }
+        .onAppear(perform: reopenPuzzle)
+        .onChange(of: path) { openPuzzle = RootRoute.puzzle(onScreenOf: path)?.uuidString }
     }
 }
 
@@ -58,6 +70,9 @@ private extension RootView {
                               onCancel: close)
         case .importer(let seriesID):
             ImportPuzzleScreen(onFinish: { self.sheet = .setup($0, seriesID: seriesID) }, onCancel: close)
+        case .export: ExportScreen(onClose: close)
+        case .privacyPolicy: PrivacyPolicyScreen(onClose: close)
+        case .importFiles(let chosen): ImportCSVScreen(chosen: chosen, onClose: close)
         case .make:
             MakePuzzleScreen(onMade: open, onCancel: close)
         case .newInSeries(let id):
@@ -71,12 +86,25 @@ private extension RootView {
             .presentationDetents([.medium, .large])
         case .makeInSeries(let id):
             SeriesHost(seriesID: id, onCancel: close) { record, series in
-                MakeSeriesPuzzleScreen(record: record, series: series, onMade: open, onCancel: close)
+                MakeSeriesPuzzleScreen(record: record, series: series, onMade: open,
+                                       onUseClues: { self.sheet = .setup($0, seriesID: id) }, onCancel: close)
             }
         }
     }
 
     func close() { sheet = nil }
+
+    /// Goes back to the puzzle that was open, unless it is gone.
+    func reopenPuzzle() {
+        guard path.isEmpty, let id = openPuzzle.flatMap(UUID.init) else { return }
+        let records = try? modelContext.fetch(FetchDescriptor<PuzzleRecord>(predicate: #Predicate { $0.id == id }))
+        guard let puzzle = records?.first else {
+            openPuzzle = nil
+            return
+        }
+        // It opens as it was left, not by sliding in.
+        withTransaction(\.disablesAnimations, true) { open(puzzle) }
+    }
 
     /// Closes the sheet and opens the puzzle it saved. Back from there goes
     /// to the puzzle's series, or home when it is in none.
@@ -103,6 +131,11 @@ enum RootRoute: Hashable {
         (seriesID.map { [.series($0)] } ?? []) + [.puzzle(id)]
     }
 
+    /// The puzzle that shows with these screens open, if one does.
+    static func puzzle(onScreenOf path: [RootRoute]) -> UUID? {
+        if case .puzzle(let id) = path.last { id } else { nil }
+    }
+
     /// Where to be once a series has been deleted from its own page: back
     /// on the screen it was opened from.
     static func path(_ path: [RootRoute], afterDeletingSeries id: UUID) -> [RootRoute] {
@@ -116,6 +149,9 @@ private enum RootSheet: Identifiable {
     case setup(PuzzleDraft, seriesID: UUID?)
     case importer(seriesID: UUID?)
     case make
+    case export
+    case privacyPolicy
+    case importFiles(ChosenFiles)
     /// The ways to start a puzzle in a series.
     case newInSeries(UUID)
     case makeInSeries(UUID)
@@ -125,6 +161,9 @@ private enum RootSheet: Identifiable {
         case .setup: "setup"
         case .importer: "importer"
         case .make: "make"
+        case .export: "export"
+        case .privacyPolicy: "privacyPolicy"
+        case .importFiles(let chosen): "importFiles \(chosen.id)"
         case .newInSeries: "newInSeries"
         case .makeInSeries: "makeInSeries"
         }

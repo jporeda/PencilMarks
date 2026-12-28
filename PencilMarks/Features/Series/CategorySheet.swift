@@ -13,6 +13,7 @@ struct CategorySheet: View {
     @State private var box: CategoryBox?
     @State private var isAskingToDelete = false
     @State private var showsProperties = false
+    @State private var isImporting = false
     /// Whether a suggested name is still to be selected, so typing replaces it.
     @State private var selectsName: Bool
     @FocusState private var isNaming: Bool
@@ -65,6 +66,13 @@ struct CategorySheet: View {
         .fullScreenCover(item: $box) { box in
             content(of: box).presentationBackground(.clear)
         }
+        .sheet(isPresented: $isImporting) {
+            if let list = category.saved {
+                ImportPuzzleScreen(purpose: .items(list), onFinish: { _ in typeItems() }, onItems: category.addItems,
+                                   onCancel: { isImporting = false })
+                    .presentationSizing(.page)
+            }
+        }
         // A box appears in place; a full-screen cover would slide up.
         .transaction(value: box?.id) { $0.disablesAnimations = true }
         // A stray swipe down must not lose what was typed.
@@ -109,6 +117,11 @@ struct CategorySheet: View {
             Button("Add Item", systemImage: "plus") {
                 isNaming = false
                 if category.commitName() { box = .adding }
+            }
+            .disabled(category.nameProblem != nil)
+            Button("Import or Take Photo", systemImage: "doc.viewfinder") {
+                isNaming = false
+                if category.commitName() { isImporting = true }
             }
             .disabled(category.nameProblem != nil)
             if let list = category.saved {
@@ -179,12 +192,25 @@ struct CategorySheet: View {
         case .adding:
             AddingBox(category: category, onClose: { self.box = nil })
         case .changing(let request):
-            ItemPopup(request: request, onSave: { category.changeItem(at: request.index, to: $0, $1, values: $2) },
-                      onDelete: { delete(itemAt: request.index) }, onClose: { self.box = nil })
+            ItemPopup(request: request, onSave: { category.changeItem(at: $0, to: $1, $2, values: $3) },
+                      onNext: { index in
+                          guard let list = category.list.list, list.items.indices.contains(index + 1) else { return nil }
+                          return ItemPopupRequest(index + 1, in: list)
+                      },
+                      onDelete: { delete(itemAt: $0) }, onClose: { self.box = nil })
         }
     }
 
     // MARK: Actions
+
+    /// For a page that couldn't be read. The box opens once the sheet is gone.
+    private func typeItems() {
+        isImporting = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            box = .adding
+        }
+    }
 
     /// Selects a suggested name when the cursor first goes in.
     private func selectSuggestion(_ note: Notification) {

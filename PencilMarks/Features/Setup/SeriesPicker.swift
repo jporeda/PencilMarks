@@ -1,4 +1,4 @@
-// What is ticked in the "Choose Names" picker for one category: the
+// What is ticked in the names picker of one category: the
 // names of one series list, plus names typed that the list does not have. No views here.
 
 import Foundation

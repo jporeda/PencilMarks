@@ -23,6 +23,7 @@ struct AllCluesPage: View {
     @State private var isTypingClues: Bool
     @State private var isTypingNotes = false
     @State private var isPasteEmpty = false
+    @State private var isImporting = false
     @FocusState private var focus: ClueListField?
 
     /// Opens at `tab`. `isTypingClues` opens the field for typing clues at once.
@@ -54,7 +55,7 @@ struct AllCluesPage: View {
                 switch tab {
                 case .clues:
                     ClueList(session: session, isTypingClues: $isTypingClues,
-                             focus: $focus, onPaste: paste, onRead: onClose, onName: { name = $0 })
+                             focus: $focus, onPaste: paste, onImport: { isImporting = true }, onRead: onClose, onName: { name = $0 })
                 case .matches:
                     MatchesTable(session: session, onOpen: onClose)
                 case .notes:
@@ -64,6 +65,10 @@ struct AllCluesPage: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { if tab == .clues { DeletedClueBar(session: session) } }
         }
         .nothingToPasteAlert(isPresented: $isPasteEmpty)
+        .sheet(isPresented: $isImporting) {
+            ImportPuzzleScreen(purpose: .clues, onFinish: take, onCancel: { isImporting = false })
+                .presentationSizing(.page)
+        }
     }
 
     /// The ways to add clues.
@@ -71,6 +76,7 @@ struct AllCluesPage: View {
         Menu {
             Button("Type Clues", systemImage: "keyboard") { isTypingClues = true }
             Button("Paste Clues", systemImage: "doc.on.clipboard", action: paste)
+            Button("Import or Take Photo", systemImage: "doc.viewfinder") { isImporting = true }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 20, weight: .semibold))
@@ -81,6 +87,13 @@ struct AllCluesPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add Clues")
+    }
+
+    /// Adds the clues read from a page, or opens the field when the person would rather type.
+    private func take(_ draft: PuzzleDraft) {
+        isImporting = false
+        for clue in draft.clueTexts { session.addClue(text: clue) }
+        if draft.clueTexts.isEmpty { isTypingClues = true }
     }
 
     private func paste() {

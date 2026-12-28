@@ -10,12 +10,12 @@ import Observation
 final class ListEditor {
     /// What the last Undo offer of the Properties page takes back.
     enum PropertyUndo: Hashable {
-        case deleted(RemovedProperty)
+        case archived(ItemProperty)
         case added([ItemProperty])
 
         var text: String {
             switch self {
-            case .deleted(let removed): "Deleted \(removed.property.name)"
+            case .archived(let property): "Archived \(property.name)"
             case .added(let properties): "Added \(properties.count) properties"
             }
         }
@@ -74,23 +74,46 @@ final class ListEditor {
         return PasteOutcome(added: added.map(\.name), leftOutCount: names.count - added.count, problem: nil)
     }
 
-    func deleteProperty(_ id: ItemProperty.ID) -> String? {
-        var removed: RemovedProperty?
-        let problem = changeList { removed = try $0.removeProperty(id) }
-        if problem == nil, let removed { propertyUndo = .deleted(removed) }
+    func archiveProperty(_ property: ItemProperty) -> String? {
+        let problem = changeList { try $0.archiveProperty(property.id) }
+        if problem == nil { propertyUndo = .archived(property) }
         return problem
+    }
+
+    func bringBackProperty(_ id: ItemProperty.ID) -> String? {
+        propertyUndo = nil
+        return changeList { try $0.bringBackProperty(id) }
+    }
+
+    /// Deletes an archived property with everything filled in for it.
+    func deleteForever(_ id: ItemProperty.ID) -> String? {
+        propertyUndo = nil
+        return changeList { try $0.removeProperty(id) }
     }
 
     func undoProperties() -> String? {
         guard let undo = propertyUndo else { return nil }
         let problem = changeList { list in
             switch undo {
-            case .deleted(let removed): try list.restore(removed)
-            case .added(let properties): for property in properties { _ = try? list.removeProperty(property.id) }
+            case .archived(let property): try list.bringBackProperty(property.id)
+            case .added(let properties): for property in properties { try? list.removeProperty(property.id) }
             }
         }
         propertyUndo = nil
         return problem
+    }
+
+    /// Whether the properties or what is filled in differ from an earlier copy of the category.
+    func hasChangedProperties(since before: SeriesList?) -> Bool {
+        guard let before, let list else { return false }
+        return !list.hasSameProperties(as: before)
+    }
+
+    /// Puts the properties and what was filled in back as they were in an earlier copy.
+    func putBackProperties(of before: SeriesList?) -> String? {
+        guard let before, hasChangedProperties(since: before) else { return nil }
+        propertyUndo = nil
+        return changeList { $0.copyProperties(from: before) }
     }
 
     func forgetUndo() { propertyUndo = nil }

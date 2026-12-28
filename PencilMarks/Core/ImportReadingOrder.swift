@@ -11,6 +11,8 @@ struct ImportTextBox: Hashable, Sendable {
     var y: Double
     var width: Double
     var height: Double
+    /// The words may well have been read wrong.
+    var isUnclear = false
 
     var maxX: Double { x + width }
     var midY: Double { y + height / 2 }
@@ -83,5 +85,18 @@ enum ImportReadingOrder {
             }
         }
         return rows.map { row in row.sorted { $0.x < $1.x }.map(\.text).joined(separator: " ") }
+    }
+}
+
+extension ImportTextBox {
+    /// Whether another reading of the page has the same letters and numbers at this place.
+    func isReadTheSame(in others: [ImportTextBox]) -> Bool {
+        func key(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let there = others.filter { other in
+            let width = min(maxX, other.maxX) - max(x, other.x)
+            let height = min(y + self.height, other.y + other.height) - max(y, other.y)
+            return width > other.width * 0.5 && height > min(self.height, other.height) * 0.5
+        }
+        return key(there.sorted { $0.x < $1.x }.map(\.text).joined()) == key(text)
     }
 }

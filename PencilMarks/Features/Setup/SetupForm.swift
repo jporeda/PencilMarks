@@ -40,6 +40,12 @@ struct SetupForm: Equatable {
         return flat.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
     }
 
+    /// Puts clues read from a page after those in the box.
+    mutating func addClues(_ clues: [String]) {
+        guard !clues.isEmpty else { return }
+        clueText = Self.clueBoxText(for: draft.clueTexts + clues)
+    }
+
     var title: String {
         get { draft.title }
         set { draft.title = newValue }

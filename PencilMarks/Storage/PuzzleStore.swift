@@ -18,10 +18,19 @@ struct PuzzleStore {
     /// The schema every container for the app uses.
     static let schema = Schema([PuzzleRecord.self, SeriesRecord.self])
 
-    /// A container for the app's store, or an in-memory one for tests and previews.
+    /// A container for the app's store, or an in-memory one for tests and
+    /// previews. The store is kept in the person's private iCloud when the
+    /// app has a CloudKit container and they are signed in; otherwise only
+    /// on the device. A store that can't be opened with iCloud opens without.
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
-        try ModelContainer(for: schema,
-                           configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory))
+        if inMemory {
+            return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        }
+        do {
+            return try ModelContainer(for: schema, configurations: ModelConfiguration(cloudKitDatabase: .automatic))
+        } catch {
+            return try ModelContainer(for: schema, configurations: ModelConfiguration(cloudKitDatabase: .none))
+        }
     }
 
     /// Saves a new logic grid puzzle from a draft. The draft must have no
@@ -32,6 +41,13 @@ struct PuzzleStore {
     @discardableResult
     func createGridPuzzle(from draft: PuzzleDraft, in series: SeriesRecord? = nil,
                           made: [GridClue] = []) throws -> PuzzleRecord {
+        let record = try insertGridPuzzle(from: draft, in: series, made: made)
+        try saveOrRollBack()
+        return record
+    }
+
+    /// Does what `createGridPuzzle` does, without saving.
+    func insertGridPuzzle(from draft: PuzzleDraft, in series: SeriesRecord?, made: [GridClue]) throws -> PuzzleRecord {
         let clean = draft.cleaned
         guard clean.problems.isEmpty else {
             throw PuzzleStoreError(message: "The puzzle isn't complete yet.")
@@ -53,7 +69,6 @@ struct PuzzleStore {
             try merge(definition.categories, into: series)
         }
         context.insert(record)
-        try saveOrRollBack()
         return record
     }
 

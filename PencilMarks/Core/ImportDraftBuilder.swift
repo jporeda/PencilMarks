@@ -4,19 +4,20 @@
 import Foundation
 
 /// Builds a `PuzzleDraft` from imported text. The grid is never guessed.
+/// `split` says how the clues are told apart; nil uses the rule the text seems to follow.
 enum ImportDraftBuilder {
-    static func draft(from text: String) -> PuzzleDraft {
+    static func draft(from text: String, split: ClueSplit? = nil) -> PuzzleDraft {
         var lines = text.components(separatedBy: .newlines)
             .map(\.trimmed)
-            .filter { !$0.isEmpty && !isCluesHeading($0) }
+            .filter { !isCluesHeading($0) }
+        while lines.first?.isEmpty == true { lines.removeFirst() }
         var draft = PuzzleDraft.blank()
         if let first = lines.first, isTitle(first, followedBy: lines.dropFirst()) {
             draft.title = first
             lines.removeFirst()
         }
-        draft.clueTexts = ClueTextParser.clues(from: lines.joined(separator: "\n"))
-            .map(\.trimmed)
-            .filter { !$0.isEmpty }
+        let rest = lines.joined(separator: "\n")
+        draft.clueTexts = (split ?? .found(in: rest)).clues(in: rest)
         return draft
     }
 
@@ -25,11 +26,11 @@ enum ImportDraftBuilder {
         line.wholeMatch(of: /(?i)(the )?clues ?:?/) != nil
     }
 
-    /// A heading is obvious only when numbered clues follow and the first line
+    /// A heading is obvious only when numbered or bulleted clues, or four lines or more, follow and the first line
     /// is short, unnumbered, has no closing punctuation and is written in
     /// capitals or title case.
     private static func isTitle(_ line: String, followedBy rest: ArraySlice<String>) -> Bool {
-        guard rest.contains(where: ImportTextCleaner.startsWithNumber),
+        guard rest.count > 3 || [.numbers, .bullets].contains(ClueSplit.found(in: rest.joined(separator: "\n"))),
               !ImportTextCleaner.startsWithNumber(line),
               (3...40).contains(line.count),
               let last = line.last, !".,:;-".contains(last) else { return false }

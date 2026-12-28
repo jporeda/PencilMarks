@@ -1,5 +1,5 @@
-// Tests for the smaller sums of the puzzle screen: the whole grid's page,
-// the title, the pair buttons, the answer's table and the clue card.
+// Tests for the smaller sums of the puzzle screen: the title,
+// the pair buttons, the answer's table and the clue card.
 
 import CoreGraphics
 import Testing
@@ -7,31 +7,6 @@ import Testing
 
 @MainActor
 struct PuzzleScreenTests {
-    private func wholeGrid(_ categories: Int, _ items: Int, width: CGFloat = 370, size: CGFloat = 13,
-                           names: [String]? = nil) -> WholeGridLayout {
-        WholeGridLayout(definition: BoardTest.definition(categories: categories, items: items, names: names),
-                        width: width, text: BoardFonts.measurer(size: size))
-    }
-
-    @Test func theWholeGridShowsMarksOnlyWhenTheyCanBeMadeOut() {
-        #expect(wholeGrid(3, 4).showsMarks)
-        #expect(wholeGrid(4, 5).showsMarks)
-        #expect(!wholeGrid(5, 5).showsMarks)
-        #expect(!wholeGrid(6, 8).showsMarks)
-    }
-
-    @Test func theWholeGridFitsEveryPhone() {
-        for width in [CGFloat(343), 358, 370, 408] {
-            for size in [CGFloat(13), 22] {
-                for categories in 3...6 {
-                    let layout = wholeGrid(categories, 5, width: width, size: size)
-                    #expect(layout.sideWidth + layout.part * CGFloat(categories - 1) <= width)
-                    #expect(layout.part >= 40)
-                }
-            }
-        }
-    }
-
     @Test func aShortTitleIsLargeAndALongOneIsWhole() {
         #expect(PuzzleTitle.fontSize(for: "Manor 15", width: 146, isLargestText: false) == 17)
         #expect(PuzzleTitle.fontSize(for: "Manor 15", width: 146, isLargestText: true) == 28)

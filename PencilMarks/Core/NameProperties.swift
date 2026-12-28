@@ -14,7 +14,8 @@ enum NameProperties: Hashable, Sendable {
     case shown
 
     /// `series` is nil for a puzzle in none, or whose series was deleted.
-    init(item: String, category: String, series: PuzzleSeries?) {
+    /// `date` is when the puzzle was made.
+    init(item: String, category: String, series: PuzzleSeries?, puzzleFrom date: Date = Date()) {
         guard let series else {
             self = .noSeries
             return
@@ -26,7 +27,7 @@ enum NameProperties: Hashable, Sendable {
         if list.index(ofItem: item) == nil {
             self = .noItem(name: item, category: list.name, series: series.name)
         } else {
-            self = list.properties.isEmpty ? .empty(category: list.name) : .shown
+            self = list.properties.isEmpty && list.archivedProperties(for: item, inPuzzleFrom: date).isEmpty ? .empty(category: list.name) : .shown
         }
     }
 

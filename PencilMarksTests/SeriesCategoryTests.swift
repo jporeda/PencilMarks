@@ -73,16 +73,6 @@ struct SeriesCategoryTests {
         #expect(row.typesName(of: 0, in: form.draft))
     }
 
-    @Test func returnSkipsTheNameOfACategoryChosenFromTheSeries() {
-        var row = row()
-        var form = SetupForm(draft: .blank())
-        row.choose(.existing(people.id), for: 0, in: &form)
-        #expect(row.next(after: .title, in: form) == .item(category: 0, item: 0))
-        #expect(row.next(after: .item(category: 0, item: 3), in: form) == .item(category: 1, item: 0))
-        row.choose(.new, for: 1, in: &form)
-        #expect(row.next(after: .item(category: 0, item: 3), in: form) == .categoryName(1))
-    }
-
     // MARK: Adding a name in the picker
 
     @Test func aNewNameIsTickedAndGoesInThePuzzle() {

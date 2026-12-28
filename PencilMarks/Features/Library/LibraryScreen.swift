@@ -14,6 +14,9 @@ struct LibraryScreen: View {
     let onImportPuzzle: () -> Void
     let onOpenSeries: (UUID) -> Void
     let onRandomPuzzle: () -> Void
+    let onExport: () -> Void
+    let onImportFiles: () -> Void
+    let onPrivacyPolicy: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \PuzzleRecord.updatedAt, order: .reverse) private var puzzles: [PuzzleRecord]
@@ -28,7 +31,10 @@ struct LibraryScreen: View {
         content
             .navigationTitle("Pencil Marks")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { addMenu }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    transferMenu
+                    addMenu
+                }
             }
             .modifier(SeriesHomeDialogs(isNaming: $isNamingSeries, pendingDeletion: $pendingSeriesDeletion,
                                         onOpen: onOpenSeries))
@@ -52,6 +58,7 @@ struct LibraryScreen: View {
                               onNew: { isNamingSeries = true },
                               onDelete: { pendingSeriesDeletion = $0 })
             PuzzleListSections(loosePuzzles, onOpen: open, onDelete: { pendingDeletion = $0 })
+            Section { PrivacyPolicyLink(action: onPrivacyPolicy) }
         }
         // Lets the build time be as low as its words. Other rows are taller by themselves.
         .environment(\.defaultMinListRowHeight, 0)
@@ -65,6 +72,13 @@ struct LibraryScreen: View {
 
     private var seriesEntries: [SeriesEntry] {
         SeriesEntries.make(series: series.map { ($0.id, $0.title) }, puzzles: puzzles.map { ($0.seriesID, $0.isFinished) })
+    }
+
+    private var transferMenu: some View {
+        Menu("Import and Export", systemImage: "arrow.up.arrow.down") {
+            Button("Export CSV", systemImage: "square.and.arrow.up", action: onExport)
+            Button("Import CSV", systemImage: "square.and.arrow.down", action: onImportFiles)
+        }
     }
 
     /// For puzzles the person brings. Not a +, which adds a series on this screen.

@@ -1,9 +1,9 @@
 // Tidies text read from a page before it is split into clues: page numbers and
-// stray marks are dropped, bullets become numbers and split words are joined.
+// stray marks are dropped, bullets are made alike and split words are joined.
 
 import Foundation
 
-/// Cleans recognized text so that `ClueTextParser` can split it well.
+/// Cleans recognized text so that `ClueSplit` can split it well.
 enum ImportTextCleaner {
     /// The text with one tidied line per line. Run it once on freshly read
     /// text, not on text the person has edited.
@@ -13,12 +13,12 @@ enum ImportTextCleaner {
             .filter { !$0.isEmpty }
         lines = withoutPageNumbers(lines)
         lines = lines.filter { !isStrayMark($0) }
-        lines = numberingBullets(lines)
+        lines = evenBullets(lines)
         lines = joiningDecimalLines(lines)
         return joiningSplitWords(lines).joined(separator: "\n")
     }
 
-    /// Whether a line starts with a clue number, as `ClueTextParser` reads it.
+    /// Whether a line starts with a clue number.
     static func startsWithNumber(_ line: String) -> Bool {
         line.firstMatch(of: /^\(?\d{1,3}[.):]/) != nil
     }
@@ -54,20 +54,18 @@ enum ImportTextCleaner {
         return line.count == 1 && !(line.first?.isNumber ?? false)
     }
 
-    /// Removes bullet marks. When the text has no numbers of its own, bulleted
-    /// lines are numbered so that wrapped lines stay with their clue.
-    private static func numberingBullets(_ lines: [String]) -> [String] {
+    /// Makes every bullet "• ", so all the marks a page or its reading uses
+    /// look the same. A hollow bullet is often read as the letter o.
+    private static func evenBullets(_ lines: [String]) -> [String] {
         let bullet = /^(?:[•●○◦▪▫■□‣∙·◆◇►▶➤✓✔] ?|[*\-–—] )/
-        let alreadyNumbered = lines.contains(where: startsWithNumber)
-        var number = 0
+        let hollow = /^o (?=\p{Lu})/
+        let hasHollow = lines.filter { $0.firstMatch(of: hollow) != nil }.count > 1
         return lines.map { line in
-            guard let match = line.firstMatch(of: bullet) else { return line }
+            guard let match = line.firstMatch(of: bullet) ?? (hasHollow ? line.firstMatch(of: hollow) : nil) else { return line }
             let rest = String(line[match.range.upperBound...])
-            if alreadyNumbered || startsWithNumber(rest) { return rest }
-            number += 1
-            return "\(number). \(rest)"
+            return startsWithNumber(rest) ? rest : "• \(rest)"
         }
-        .filter { !$0.isEmpty }
+        .filter { $0.trimmed != "•" }
     }
 
     /// In numbered text, a wrapped line that begins "3.5" or "4:30" would look

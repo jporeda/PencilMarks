@@ -13,6 +13,8 @@ struct SeriesNameField: View {
     /// What the keyboard's Return key says.
     var submitLabel: SubmitLabel = .done
     let onReturn: () -> Void
+    /// The text when Return was last pressed.
+    @State private var returned: String?
 
     var body: some View {
         TextField(name, text: singleLineText,
@@ -29,9 +31,13 @@ struct SeriesNameField: View {
         Binding {
             text
         } set: { new in
-            let result = SeriesNameText.singleLine(new, was: text)
+            let result = SeriesNameText.singleLine(new, was: text, returned: returned)
             text = result.text
-            if result.pressedReturn { onReturn() }
+            if result.pressedReturn {
+                // Return pressed again on the empty field leaves the name to look for.
+                if !result.text.isEmpty { returned = result.text }
+                onReturn()
+            }
         }
     }
 }
@@ -72,7 +78,15 @@ enum SeriesNameText {
     /// when a line break is the only change or the edit ends with one,
     /// which is how a wrapping field reports the Return key. Line breaks
     /// inside the text (a pasted name) become spaces.
-    static func singleLine(_ new: String, was old: String) -> (text: String, pressedReturn: Bool) {
+    ///
+    /// `returned` is the text Return was last pressed on. Letters typed
+    /// before a field shows that it was cleared come after that text and a
+    /// line break; only the letters are kept.
+    static func singleLine(_ new: String, was old: String, returned: String? = nil) -> (text: String, pressedReturn: Bool) {
+        if let returned, !returned.isEmpty, old != returned, new.hasPrefix(returned + "\n") {
+            let typed = String(new.dropFirst(returned.count + 1))
+            return typed.isEmpty ? (returned, true) : singleLine(typed, was: old)
+        }
         guard new.contains(where: \.isNewline) else { return (new, false) }
         if new.components(separatedBy: .newlines).joined() == old { return (old, true) }
         let text = new.components(separatedBy: .newlines)

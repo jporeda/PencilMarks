@@ -30,6 +30,11 @@ struct GridWork: Codable, Hashable, Sendable {
     private(set) var undoStack: [GridChange] = []
     private(set) var redoStack: [GridChange] = []
 
+    /// Starts with marks already made and nothing to undo.
+    init(marks: [CellAddress: CellMark] = [:]) {
+        self.marks = marks.filter { $0.value != .blank }
+    }
+
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
     /// True when the person has made no marks and has no history.

@@ -49,13 +49,38 @@ struct PropertyTests {
         #expect(list.addProperties(["Height", "years", " ", "height"]).map(\.name) == ["Height"])
     }
 
-    @Test func aDeletedPropertyComesBackWithItsPlaceAndValues() throws {
+    @Test func anArchivedPropertyComesBackWithItsPlaceAndValues() throws {
         var list = people
         try list.setValue("34", of: age.id, for: "Ada")
-        let removed = try list.removeProperty(age.id)
-        #expect(list.properties == [eyes] && list.value(of: age.id, for: "Ada") == nil)
-        try list.restore(removed)
-        #expect(list.properties == [age, eyes] && list.value(of: age.id, for: "Ada") == "34")
+        try list.archiveProperty(age.id)
+        #expect(list.properties == [eyes] && list.archivedProperties.map(\.property) == [age])
+        #expect(try JSONDecoder().decode(SeriesList.self, from: JSONEncoder().encode(list)) == list)
+        try list.bringBackProperty(age.id)
+        #expect(list.properties == [age, eyes] && list.archivedProperties.isEmpty)
+        #expect(list.value(of: age.id, for: "Ada") == "34")
+        try list.archiveProperty(age.id)
+        #expect(try list.addProperty(" AGE ") == age, "adding its name again brings it back")
+    }
+
+    @Test func onlyPuzzlesMadeBeforeTheArchivingShowTheProperty() throws {
+        var list = people
+        let archived = Date(timeIntervalSince1970: 1000)
+        try list.setValue("34", of: age.id, for: "Ada")
+        try list.archiveProperty(age.id, on: archived)
+        #expect(list.archivedProperties(for: "Ada", inPuzzleFrom: archived - 1) == [age])
+        #expect(list.archivedProperties(for: "Ada", inPuzzleFrom: archived + 1).isEmpty)
+        #expect(list.archivedProperties(for: "Ben", inPuzzleFrom: archived - 1).isEmpty, "nothing was filled in")
+        try list.changeItem(at: 0, to: "Adah")
+        #expect(list.archivedProperties(for: "Adah", inPuzzleFrom: archived - 1) == [age])
+    }
+
+    @Test func deletingForeverTakesTheValuesToo() throws {
+        var list = people
+        try list.setValue("34", of: age.id, for: "Ada")
+        try list.archiveProperty(age.id)
+        try list.removeProperty(age.id)
+        #expect(list.archivedProperties.isEmpty && list.value(of: age.id, for: "Ada") == nil)
+        #expect(throws: SeriesProblem.notFound) { try list.bringBackProperty(age.id) }
     }
 
     @Test func valuesFollowAnItemThatIsRenamedOrBroughtBack() throws {
@@ -83,44 +108,31 @@ struct PropertyTests {
         #expect(series.list(named: "People")?.value(of: age.id, for: "Ada") == "34")
     }
 
-    // MARK: Buttons
-
-    @Test func buttonsAreOtherItemsValuesMostUsedFirstThenTheBuiltInOnes() throws {
-        var list = people
-        list.addItems(["Dot"])
-        for (item, value) in [("Ada", "Green"), ("Ben", "violet"), ("Cy", "Violet"), ("Dot", "Violet")] {
-            try list.setValue(value, of: eyes.id, for: item)
-        }
-        var choices = ValueChoices(property: eyes, in: list)
-        #expect(choices.shared == ["Violet", "Green", "Brown", "Blue", "Hazel", "Gray"])
-        #expect(ValueChoices(property: age, in: list).shared.isEmpty)
-        #expect(choices.buttons(for: "Ada", typing: "gr") == ["Green", "Gray"])
-        choices.note("Amber", for: "Ada")
-        #expect(choices.shared.count == ValueChoices.most, "never more than fit")
-        #expect(choices.buttons(for: "Ada").last == "Amber", "what an item had stays on its row")
-        #expect(!choices.buttons(for: "Ben").contains("Amber"))
-    }
-
-    @Test func aTypedValueJoinsTheEndSoNoButtonMoves() throws {
-        var list = people
-        try list.setValue("34", of: age.id, for: "Ada")
-        var choices = ValueChoices(property: age, in: list)
-        choices.note("41", for: "Ben")
-        choices.note("41", for: "Cy")
-        choices.note(" ", for: "Cy")
-        #expect(choices.buttons(for: "Cy") == ["34", "41"])
-    }
-
     // MARK: Suggestions and words
 
     @Test func suggestionsAreNamesOnlyForKnownCategories() {
-        #expect(PropertySuggestions.names(for: people) == ["Hair color", "Height", "Weight", "Left- or right-handed"])
+        #expect(PropertySuggestions.names(for: people, removed: .init()) == ["Hair color", "Height", "Weight", "Left- or right-handed"])
         #expect(PropertySuggestions.names(forCategory: " suspects").count == 6)
         #expect(PropertySuggestions.names(forCategory: "Cakes").isEmpty)
-        #expect(PropertySuggestions.invitation(forCategory: "Family") == "Add age, eye color and more")
-        #expect(PropertySuggestions.invitation(forCategory: "Pets") == "Add properties")
+        #expect(PropertySuggestions.invitation(forCategory: "Family", removed: .init()) == "Add age, eye color and more")
+        #expect(PropertySuggestions.invitation(forCategory: "Pets", removed: .init()) == "Add properties")
         #expect(["Age", "Height (cm)", "Weight"].allSatisfy { ItemProperty(name: $0).usesNumbers })
         #expect(!ItemProperty(name: "Language").usesNumbers)
+    }
+
+    @Test func aRemovedSuggestionStaysAwayUntilBroughtBack() throws {
+        var removed = RemovedSuggestions()
+        #expect(!removed.hasAny(forCategory: "People"))
+        removed.remove(["Height", "Age"], forCategory: "People")
+        // As it is when the app starts again.
+        removed = try #require(RemovedSuggestions(rawValue: removed.rawValue))
+        #expect(PropertySuggestions.names(for: people, removed: removed) == ["Hair color", "Weight", "Left- or right-handed"])
+        #expect(!PropertySuggestions.names(forCategory: "Guests", removed: removed).contains("Age"), "nor for one like it")
+        #expect(PropertySuggestions.names(forCategory: "Pets", removed: removed).contains("Age"), "but for other kinds")
+        #expect(PropertySuggestions.invitation(forCategory: "People", removed: removed) == "Add properties")
+        #expect(removed.hasAny(forCategory: "Family") && !removed.hasAny(forCategory: "Pets"))
+        removed.bringBack(forCategory: "People")
+        #expect(removed == RemovedSuggestions())
     }
 
     @Test func goingThroughItemsStartsAtTheFirstWithNothing() throws {
@@ -185,7 +197,7 @@ struct PropertyEditorTests {
         let age = try #require(editor.list?.properties.first)
         #expect(editor.setValue("34", of: age.id, for: "Ada") == nil)
         #expect(try stored().value(of: age.id, for: "Ada") == "34")
-        #expect(editor.deleteProperty(age.id) == nil && editor.propertyUndo?.text == "Deleted Age")
+        #expect(editor.archiveProperty(age) == nil && editor.propertyUndo?.text == "Archived Age")
         #expect(try stored().properties.isEmpty)
         #expect(editor.undoProperties() == nil && editor.propertyUndo == nil)
         #expect(try stored().value(of: age.id, for: "Ada") == "34")
@@ -193,6 +205,24 @@ struct PropertyEditorTests {
         #expect(editor.propertyUndo?.text == "Added 2 properties")
         _ = editor.undoProperties()
         #expect(try stored().properties == [age], "takes out just those")
+    }
+
+    @Test func cancelPutsBackThePropertiesAndWhatWasFilledIn() throws {
+        _ = editor.addProperty("Age")
+        let age = try #require(editor.list?.properties.first)
+        _ = editor.setValue("34", of: age.id, for: "Ada")
+        let before = editor.list
+        #expect(editor.setValue("35", of: age.id, for: "Ada") == nil && editor.hasChangedProperties(since: before))
+        _ = editor.setValue("34", of: age.id, for: "Ada")
+        #expect(!editor.hasChangedProperties(since: before), "changed back is not a change")
+        _ = editor.setValue("9", of: age.id, for: "Ben")
+        _ = editor.addProperty("Height")
+        _ = editor.changeList { try $0.renameProperty(age.id, to: "Years") }
+        _ = editor.archiveProperty(age)
+        #expect(editor.putBackProperties(of: before) == nil && editor.propertyUndo == nil)
+        let list = try stored()
+        #expect(list.properties == [age] && list.value(of: age.id, for: "Ada") == "34")
+        #expect(list.value(of: age.id, for: "Ben") == nil)
     }
 
     @Test func savingAnItemSavesItsValuesUnderItsNewName() throws {

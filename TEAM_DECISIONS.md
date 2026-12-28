@@ -3,6 +3,48 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: On the whole grid all buttons are in the space the grid leaves empty (`WholeGridCorner`): beside the staircase, and above the side names when long names make that too small. Lead: with three categories the corner has no room for the four arrows, so one Next button goes through the sections; when the grid slides or the text is large the buttons stay under it.
+- 2026-12-27, owner: When the app makes a puzzle from a series, the person can pick the items as well as the categories. Lead: places not picked are filled at random, so picking none works as before; the puzzle grows when more are picked than it has places for.
+- 2026-12-27, owner: In one import either all clues have a number or bullet or none has (`ClueSplit`), and the person can change what starts a clue. So lines before the first number are no clue, and lines without one go on from the clue above.
+- 2026-12-27, owner: Puzzles, series, folders and tags are kept in the person's private iCloud, and the privacy policy says so. The home screen links to the policy.
+- 2026-12-27, lead: iCloud through SwiftData's own CloudKit support, so every stored field needs a default or is optional, and none is unique (`CloudTests`). An open puzzle shows a change from another device as it arrives; for the same puzzle changed on two devices at once, the later save wins. Settings stay on the device.
+- 2026-12-27, lead: The policy page in the app reads the same file that is published. Why: the two can't differ, and it opens without the internet.
+- 2026-12-27, owner: Anything expected to take over half a second shows a wait and stays off the main thread. Where that can't be, a standard wait blocks the controls.
+- 2026-12-27, owner: The app has a privacy policy (`PencilMarks/PrivacyPolicy.md`). It promises no collection and no internet connection, so a feature that breaks either needs the policy changed first.
+- 2026-12-27, owner: A photo of a category page is read as cards: the heading is the category ("Where were they?" is Location), and each card is an item with its drawing as the icon, its name, notes, and values. What can't be read or understood is asked, one thing at a time, with the best guess filled in.
+- 2026-12-27, owner: When the app can't tell what scanned values are about, "Enter Later" goes on without a name. All items' values are still added, under a temporary name such as "Value 2".
+- 2026-12-27, lead: A word counts as unclear when two readings of the page differ or the dictionary doesn't have it. Why: the text reader says it is sure even when it is wrong. A name or line of values that is missing from a card is asked too, so no card is dropped unseen.
+- 2026-12-27, owner: In a new puzzle each category is a button that opens a page with that category and its items, one at a time, with Next to the following one. Why: one tall list of every category was too long. A category can be imported there.
+- 2026-12-27, owner: Clues can be imported in the typing form and in the form that makes a puzzle from a series.
+- 2026-12-27, lead: Clues imported in the second one open the typing form with the chosen categories and the items the clues name. Why: the app can't pick items at random when the clues are a book's.
+- 2026-12-27, lead: A category imported into a puzzle of a saved series is saved in the series at once, also when the puzzle is cancelled.
+- 2026-12-27, owner: Three layouts of cards are read: name beside the drawing with notes and values under it; just a drawing and a name; and, usual for people, the name under the drawing on the left with notes and values on the right.
+- 2026-12-27, lead: Names on a page of people aren't checked against the dictionary, and an animal's fur and paws count as Hair color and Left- or right-handed. Why: surnames would be asked about each time, and the values belong in one column.
+- 2026-12-27, lead: An item's notes are kept as a property called Notes. Why: they then show on the item, on a name's page, in the CSV files and in conflicts without a second system.
+- 2026-12-27, lead: An item that is there keeps its icon and its values unless the person chooses the page's. Empty values are filled in without asking.
+- 2026-12-27, Rosie: One level of folders, opened in place; tags are shared by all series. Why: fewest screens.
+- 2026-12-27, Rosie: Undo has no timer; only Delete Forever asks. Why: testers feared missing it.
+- 2026-12-27, owner: A property is archived, not deleted, and its values are kept for the puzzles that still use it.
+- 2026-12-27, lead: A puzzle shows an archived property on a name's page when the puzzle was made before the archiving and a value is filled in. It is to read, marked "(archived)". Adding its name again brings it back with its values. Only an archived property can be deleted forever, after a question.
+- 2026-12-27, owner: A category can take its items from a photo, a scan or a file, and asks about conflicts.
+- 2026-12-27, lead: A conflict is a name that differs from an item only in capitals, accents or a letter or two. Keeping the item is chosen to start with. Names spelled the same are skipped and counted, not asked about. Why: page reading makes one-letter mistakes, and asking about plain repeats would cost a tap for nothing.
+- 2026-12-27, owner: All Clues can add clues from a photo, a scan or a file. The page is read as for a new puzzle, and only its clues are added, after checking them.
+- 2026-12-27, owner: Export and import are CSV files. Export is on the home screen and offers the random puzzles or one series. On import a value in the file wins, an empty cell changes nothing, and nothing is deleted.
+- 2026-12-27, lead: A series exports as a table of its items, and its puzzles as a second file, since the two don't fit one table. A puzzle that is here already is left alone, with its marks. Import says what will change before it does. Icons are not exported. Why: a spreadsheet can't edit an icon, and marks someone made must not be lost.
+- 2026-12-27, owner: The app opens on the puzzle that was open, and on the home screen after a force close.
+- 2026-12-27, lead: Only an app that still runs hears of being closed in the app switcher, so the app asks for its extra half minute after it is left. Closed later than that, it opens on the puzzle. Why: iOS tells a paused app nothing, and closing it then can't be told from iOS closing it. Scene storage was tried first: a force close doesn't clear it.
+- 2026-12-27, owner: The property pages have Save and Cancel, and Next goes from one value to the next.
+- 2026-12-27, lead: Changes are still saved as they are made, and Cancel puts back what the page opened with, after asking. Next and Return go through the properties and then to the next item, with the keyboard up. Why: nothing is lost when the app closes, and one key fills in a whole category.
+- 2026-12-27, owner: Values of properties are never suggested; they are typed. Replaces the buttons with built-in values and those of other items. Suggested properties can be removed.
+- 2026-12-27, lead: A removed suggestion is gone for every category of that kind, in every series, with Undo and a button that brings them back. Why: removing the same one again in each series would be tiresome.
+- 2026-12-27, owner: Names and Icons go in the space the whole grid leaves empty.
+- 2026-12-27, Rosie: They are at the bottom right, and in a strip under a grid that slides or is too tight. At the largest text they stay in the row with Select. Why: they stay put, cover no squares, and the grid gets the row's height.
+- 2026-12-27, owner: The whole grid is played like one section, with the same controls and Select in place of Whole Grid. A tap marks a square and never opens a section. Replaces the page that opened a section on a tap.
+- 2026-12-27, lead: The whole grid is on the puzzle screen, not a page over it, so the clue, status and controls are the same ones. Marking a square makes its section the one Select opens. Squares are never under 15 pt; a grid that would need smaller ones slides, so "2 of 8" is gone. Why: a tap must hit the square meant, and there is no Undo.
+- 2026-12-27, lead: At the largest text the whole grid has Names, Icons, Select and the arrows in one row over the grid. Why: without a tap that opens a section, there was no other way to one.
+- 2026-12-27, owner: The whole grid has two buttons, Names and Icons. At most one is on, and the category titles always show.
+- 2026-12-27, Rosie: It starts with neither, a second tap switches one off, and the last choice is remembered for every puzzle. A grid too large to read with them slides under titles that stay in place. Why: names beside a 6 x 8 can't be readable with the whole grid in view on a phone.
+- 2026-12-27, Rosie: A name with no icon in a series shows the one the app would suggest, on this page only. Why: Icons must do something in every puzzle.
 - 2026-12-27, owner: Each category can have properties, filled in for each item if the person wants, also later. A value not given is never guessed. A name's page in a puzzle shows its properties, then the clues that name it; "Show All" is gone. The home screen says when the app was built.
 - 2026-12-27, Rosie: Properties are plain text kept in the series; puzzles show the current values. Why: one place to correct them.
 - 2026-12-27, Rosie: An empty value says "Not filled in", and the app may offer values but never fills one in. Why: the owner wants no guessing.

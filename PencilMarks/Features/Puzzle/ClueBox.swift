@@ -46,6 +46,8 @@ enum ClueBoxMetrics {
     static let spare: CGFloat = 16
     /// The room that shows a clue about three sections with its buttons, where there is that much.
     static let usual: CGFloat = 150
+    /// The empty space at the end of what scrolls, which is nothing to read.
+    static func blankEnd(isWords: Bool) -> CGFloat { isWords ? aroundWords + 10 : 10 }
     static let circle: CGFloat = 48
     static let trailing: CGFloat = 12
     /// Under this height the pair buttons scroll with the clue's words. It
@@ -111,7 +113,7 @@ private struct OneClue: View {
                             .padding(.bottom, 4)
                     }
                     HStack(spacing: 0) {
-                        if contentHeight > roomHeight + 1 { rest(scroller) }
+                        if contentHeight - ClueBoxMetrics.blankEnd(isWords: !hasPairs || pairsAreBelow) > roomHeight { rest(scroller) }
                         Spacer(minLength: 0)
                         ways
                     }

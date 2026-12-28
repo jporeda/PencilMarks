@@ -26,6 +26,7 @@ enum ImportCameraProblem {
 
 /// Three large choices, and the promise that pages stay on the device.
 struct ImportChoicesView: View {
+    let purpose: ImportPurpose
     @Binding var photo: PhotosPickerItem?
     let cameraProblem: ImportCameraProblem?
     let onScan: () -> Void
@@ -35,7 +36,7 @@ struct ImportChoicesView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Pencil Marks reads the clues from the page. You type the categories and items yourself on a later screen.")
+            Text(purpose.introduction)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Label("The page is read on this device. Nothing is sent anywhere.", systemImage: "lock.shield")
                 .font(.callout)

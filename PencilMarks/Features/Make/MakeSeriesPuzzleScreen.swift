@@ -1,20 +1,27 @@
 // The sheet that makes a puzzle from a series: choose which of its
-// categories to use and how many items of each.
+// categories to use, how many items of each, and which.
 
 import SwiftUI
 
 /// `onMade` gets the saved puzzle; the caller closes the sheet and opens it.
+/// `onUseClues` gets the chosen categories with clues read from a page, to check and save.
 struct MakeSeriesPuzzleScreen: View {
     let record: SeriesRecord
     let onMade: (PuzzleRecord) -> Void
+    let onUseClues: (PuzzleDraft) -> Void
     let onCancel: () -> Void
 
     @State private var form: SeriesPuzzleForm
+    @State private var isImporting = false
+    /// Handed on once the import is off the screen.
+    @State private var imported: PuzzleDraft?
 
     init(record: SeriesRecord, series: PuzzleSeries, onMade: @escaping (PuzzleRecord) -> Void,
+         onUseClues: @escaping (PuzzleDraft) -> Void,
          onCancel: @escaping () -> Void) {
         self.record = record
         self.onMade = onMade
+        self.onUseClues = onUseClues
         self.onCancel = onCancel
         _form = State(initialValue: SeriesPuzzleForm(series: series))
     }
@@ -28,7 +35,7 @@ struct MakeSeriesPuzzleScreen: View {
         }, onMade: onMade, onCancel: onCancel) {
             Section {
                 ForEach(form.series.lists) { list in
-                    MakeCategoryRow(list: list, isChosen: form.chosen.contains(list.id)) { form.toggle(list) }
+                    MakeCategoryRow(list: list, isChosen: form.chosen.contains(list.id), needed: form.itemsNeeded) { form.toggle(list) }
                         .disabled(!form.canToggle(list))
                 }
             } header: {
@@ -40,13 +47,43 @@ struct MakeSeriesPuzzleScreen: View {
             }
             Section {
                 MakeCountStepper(label: "Items from each", value: $form.itemCount, range: form.itemCountRange)
+                ForEach(form.chosenLists) { list in
+                    NavigationLink { MakeItemsPage(form: $form, start: list) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(list.name)
+                            Text(form.itemsText(for: list)).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75))
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityLabel("Items of \(list.name)")
+                    .accessibilityValue(form.itemsText(for: list))
+                }
+            } header: {
+                Text("Items")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if let limit = form.itemLimitText { Text(limit) }
-                    Text("The items are picked at random.")
+                    Text("Tap a category to pick its items. The rest are picked at random.")
                 }
             }
+            Section {
+                Button("Import or Take Photo of Clues", systemImage: "doc.viewfinder") { isImporting = true }
+                    .disabled(form.chosen.isEmpty)
+            } header: {
+                Text("Have clues already?")
+            } footer: {
+                Text("For a puzzle from a book. It uses the categories chosen here and the items the clues name. You check it before it is saved.")
+            }
         }
+        .sheet(isPresented: $isImporting, onDismiss: {
+            if let imported { onUseClues(imported) }
+        }, content: {
+            ImportPuzzleScreen(purpose: .clues, onFinish: { read in
+                imported = form.draft(withClues: read.clueTexts)
+                isImporting = false
+            }, onCancel: { isImporting = false })
+                .presentationSizing(.page)
+        })
     }
 }
 
@@ -54,6 +91,8 @@ struct MakeSeriesPuzzleScreen: View {
 private struct MakeCategoryRow: View {
     let list: SeriesList
     let isChosen: Bool
+    /// How many items it needs to be chosen.
+    let needed: Int
     let toggle: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -79,7 +118,6 @@ private struct MakeCategoryRow: View {
     }
 
     private var detail: String {
-        SeriesPuzzleForm.isUsable(list) ? list.itemCountText
-            : "\(list.itemCountText), needs \(GridDefinition.itemCountRange.lowerBound)"
+        isChosen || list.items.count >= needed ? list.itemCountText : "\(list.itemCountText), needs \(needed)"
     }
 }

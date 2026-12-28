@@ -91,6 +91,11 @@ final class CategoryEditor {
             : PasteOutcome(added: [], leftOutCount: 0, problem: problem)
     }
 
+    /// Adds items read from a page, in one save. Returns what went wrong, or nil.
+    func addItems(_ plan: CategoryImportPlan) -> String? {
+        list.changeList { try plan.apply(to: &$0) }
+    }
+
     /// Takes a pasted list out again. Returns what went wrong, or nil.
     func removeItems(_ names: [String]) -> String? {
         list.changeList { $0.removeItems(named: names) }

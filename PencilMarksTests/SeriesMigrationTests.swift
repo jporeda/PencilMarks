@@ -86,7 +86,7 @@ struct SeriesMigrationTests {
 
         do {
             let schema = Schema([SchemaBeforeSetup.SeriesRecord.self, SchemaBeforeSetup.PuzzleRecord.self])
-            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
             let record = SchemaBeforeSetup.SeriesRecord(title: "Manor")
             record.listsData = lists
             let puzzle = SchemaBeforeSetup.PuzzleRecord(title: "Manor 1")
@@ -100,7 +100,7 @@ struct SeriesMigrationTests {
 
         let container = try ModelContainer(
             for: PuzzleStore.schema,
-            configurations: ModelConfiguration(schema: PuzzleStore.schema, url: url))
+            configurations: ModelConfiguration(schema: PuzzleStore.schema, url: url, cloudKitDatabase: .none))
         let store = PuzzleStore(context: container.mainContext)
         let record = try #require(try store.allSeries().first)
         #expect(record.isSetUp == nil)
@@ -136,7 +136,7 @@ struct SeriesMigrationTests {
 
         do {
             let schema = Schema([SchemaBeforeSeries.PuzzleRecord.self])
-            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
             let record = SchemaBeforeSeries.PuzzleRecord(title: "Saved before")
             record.notes = "old notes"
             record.definitionData = definition
@@ -146,7 +146,7 @@ struct SeriesMigrationTests {
 
         let container = try ModelContainer(
             for: PuzzleStore.schema,
-            configurations: ModelConfiguration(schema: PuzzleStore.schema, url: url))
+            configurations: ModelConfiguration(schema: PuzzleStore.schema, url: url, cloudKitDatabase: .none))
         let store = PuzzleStore(context: container.mainContext)
         let puzzles = try container.mainContext.fetch(FetchDescriptor<PencilMarks.PuzzleRecord>())
         #expect(puzzles.count == 1)

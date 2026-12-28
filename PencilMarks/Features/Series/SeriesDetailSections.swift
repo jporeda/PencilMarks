@@ -85,6 +85,7 @@ struct SeriesGuideSections: View {
                 SuggestedCategoryRow(name: name) { onEdit(.new(suggestion: name)) }
             }
             AddCategoryButton { onEdit(.new()) }
+            ImportCategoryButton { onEdit(.imported) }
         } header: {
             header(guide).textCase(nil)
         }

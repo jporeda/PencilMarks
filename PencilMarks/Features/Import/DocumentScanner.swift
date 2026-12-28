@@ -3,9 +3,16 @@
 import SwiftUI
 import VisionKit
 
+/// The pages of a scan. Each picture is made when asked for, on the main
+/// thread as VisionKit needs, and takes a noticeable part of a second.
+struct ScannedPages: Sendable {
+    let count: Int
+    let page: @MainActor @Sendable (Int) -> UIImage
+}
+
 /// Shows `VNDocumentCameraViewController` and hands back the scanned pages.
 struct DocumentScanner: UIViewControllerRepresentable {
-    let onScan: ([UIImage]) -> Void
+    let onScan: (ScannedPages) -> Void
     let onCancel: () -> Void
     let onError: (String) -> Void
 
@@ -30,7 +37,7 @@ struct DocumentScanner: UIViewControllerRepresentable {
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController,
                                           didFinishWith scan: VNDocumentCameraScan) {
-            scanner.onScan((0..<scan.pageCount).map(scan.imageOfPage(at:)))
+            scanner.onScan(ScannedPages(count: scan.pageCount) { scan.imageOfPage(at: $0) })
         }
 
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {

@@ -18,6 +18,7 @@ struct CategoriesScreen: View {
         List {
             Section {
                 AddCategoryButton { edit = .new() }
+                ImportCategoryButton { edit = .imported }
             } footer: {
                 if series?.lists.isEmpty == true { Text(SeriesWording.whatACategoryIs) }
             }

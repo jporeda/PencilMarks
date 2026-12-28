@@ -71,6 +71,41 @@ struct SeriesPuzzleTests {
         #expect(all.categoryLimitText == nil, "there is no other to choose")
     }
 
+    // MARK: Picking items
+
+    @Test func pickedItemsAreAlwaysInThePuzzleAndTheRestAreRandom() throws {
+        var form = SeriesPuzzleForm(series: series([6, 6, 6]))
+        let people = form.series.lists[0]
+        form.pick("Pe1", in: people)
+        form.pick("Pe4", in: people)
+        #expect(form.itemsText(for: people) == "Pe1, Pe4, and 2 at random")
+        #expect(form.itemsText(for: form.series.lists[1]) == "4 at random")
+        var seen: Set<[String]> = []
+        for seed in 0..<12 {
+            let items = try PuzzleGenerator.generate(form.request(seed: UInt64(seed))).draft.categories[0].items
+            #expect(items.count == 4 && items.contains("Pe1") && items.contains("Pe4"))
+            seen.insert(items)
+        }
+        #expect(seen.count > 1, "the other two change")
+        form.pickNone(in: people)
+        #expect(form.pickedItems(in: people).isEmpty)
+    }
+
+    @Test func thePuzzleGrowsForItemsPickedButNotPastTheShortestCategory() {
+        var form = SeriesPuzzleForm(series: series([8, 5, 8, 4]))
+        let people = form.series.lists[0]
+        form.toggle(form.series.lists[3])
+        for item in people.items.prefix(6) { form.pick(item, in: people) }
+        #expect(form.pickedItems(in: people).count == 5, "Rooms has 5")
+        #expect(form.itemCount == 5 && form.itemCountRange == 5...5)
+        #expect(!form.canPick("Pe7", in: people) && form.canPick("Pe0", in: people))
+        #expect(!form.canToggle(form.series.lists[3]), "4 items are too few now")
+        #expect(form.itemsNeeded == 5)
+        #expect(form.itemsText(for: form.series.lists[1]) == "All 5")
+        #expect(form.list(after: people) == form.series.lists[1])
+        #expect(form.list(after: form.series.lists[2]) == nil)
+    }
+
     // MARK: What comes out
 
     /// Small sizes, where every possible answer can be tried.

@@ -133,10 +133,18 @@ struct AddCategoryButton: View {
     var body: some View { Button("Add Category", systemImage: "plus", action: action) }
 }
 
+/// The row that adds a category from a page of a book.
+struct ImportCategoryButton: View {
+    let action: () -> Void
+
+    var body: some View { Button("Import or Take Photo", systemImage: "doc.viewfinder", action: action) }
+}
+
 /// A category's properties by name, or an invitation to add some.
 struct PropertiesRowLabel: View {
     let list: SeriesList?
     let categoryName: String
+    @AppStorage(RemovedSuggestions.storageKey) private var removed = RemovedSuggestions()
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -152,7 +160,7 @@ struct PropertiesRowLabel: View {
             .foregroundStyle(Color.primary)
             .contentShape(.rect)
         } else {
-            Label(PropertySuggestions.invitation(forCategory: categoryName), systemImage: "plus")
+            Label(PropertySuggestions.invitation(forCategory: categoryName, removed: removed), systemImage: "plus")
         }
     }
 

@@ -53,6 +53,16 @@ struct AddingEntry: Equatable {
         if shown != text { shown = text }
     }
 
+    /// Return in an empty field: `text` is the line break the field shows, until `dropLineBreak()`.
+    mutating func keepLineBreak() {
+        if isEmpty { text = shown }
+    }
+
+    /// Clears the field of line breaks, unless a name was begun meanwhile.
+    mutating func dropLineBreak() {
+        if isEmpty { text = "" }
+    }
+
     /// Return or Add: adds the name and clears the field for the next one.
     /// Does nothing with an empty field. Returns the name when it was added.
     mutating func add(suggesting icon: ItemIcon, _ save: (String, ItemIcon) -> String?) -> String? {

@@ -113,7 +113,7 @@ struct StorageSessionTests {
                           "_place"]
         let notSaved: Set = ["_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now",
                              "made", "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
-                             "answerKey", "checkRun", "deletedClue",
+                             "answerKey", "checkRun", "deletedClue", "savedAt",
                              "_$observationRegistrar"]
         #expect(labels == saved.union(notSaved))
     }

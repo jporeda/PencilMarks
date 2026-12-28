@@ -5,30 +5,32 @@ import SwiftUI
 
 /// Changes or deletes one item. It opens with the cursor in the name, on
 /// the icons, or, when the category has properties, on what is filled in.
-/// Save, and Return in the name, save everything and close.
+/// Save, and Return in the name, save everything and close. Next goes through
+/// the properties, then saves and goes on to the next item.
 struct ItemPopup: View {
-    let request: ItemPopupRequest
-    /// Saves the item. Returns what is wrong with it, or nil when it was saved.
-    let onSave: (String, ItemIcon, [ItemProperty.ID: String]) -> String?
-    let onDelete: () -> Void
+    @State private var request: ItemPopupRequest
+    /// Saves the item at a place. Returns what is wrong with it, or nil when it was saved.
+    let onSave: (Int, String, ItemIcon, [ItemProperty.ID: String]) -> String?
+    /// The item after the one at a place, as saved now; nil after the last.
+    let onNext: (Int) -> ItemPopupRequest?
+    let onDelete: (Int) -> Void
     let onClose: () -> Void
 
     @State private var entry: ItemEntry
     @State private var isChoosingIcon: Bool
     @State private var isSearching = false
-    @State private var choices: [ItemProperty.ID: ValueChoices]
     @FocusState private var isTyping: Bool
     @FocusState private var value: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(request: ItemPopupRequest, onSave: @escaping (String, ItemIcon, [ItemProperty.ID: String]) -> String?,
-         onDelete: @escaping () -> Void, onClose: @escaping () -> Void) {
-        self.request = request
+    init(request: ItemPopupRequest, onSave: @escaping (Int, String, ItemIcon, [ItemProperty.ID: String]) -> String?,
+         onNext: @escaping (Int) -> ItemPopupRequest?, onDelete: @escaping (Int) -> Void, onClose: @escaping () -> Void) {
+        _request = State(initialValue: request)
         self.onSave = onSave
+        self.onNext = onNext
         self.onDelete = onDelete
         self.onClose = onClose
         _entry = State(initialValue: ItemEntry(request))
-        _choices = State(initialValue: ValueChoices.all(in: request.list))
         _isChoosingIcon = State(initialValue: request.startsOnIcon)
     }
 
@@ -52,8 +54,13 @@ struct ItemPopup: View {
                 }
             }
         } buttons: {
-            SeriesBoxButton(title: "Cancel", action: onClose)
-            SeriesBoxButton(title: "Save", isMain: true, action: save).disabled(entry.text.trimmed.isEmpty)
+            SeriesBoxButton(title: "Cancel", isOfThree: hasNext, action: onClose)
+            if hasNext {
+                SeriesBoxButton(title: "Next", isOfThree: true, action: goOn)
+                    .disabled(nextName == nil || entry.text.trimmed.isEmpty)
+                    .accessibilityLabel(nextName.map { "Next: \($0)" } ?? "Next")
+            }
+            SeriesBoxButton(title: "Save", isMain: true, isOfThree: hasNext, action: save).disabled(entry.text.trimmed.isEmpty)
         }
     }
 
@@ -82,13 +89,16 @@ struct ItemPopup: View {
             VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 20 : 14) {
                 if !properties.isEmpty {
                     Text("Properties").font(.headline).accessibilityAddTraits(.isHeader)
+                    let index = request.index
                     ForEach(properties) { property in
                         ValueRow(label: property.name, item: request.name, property: property,
                                  value: entry.values[property.id] ?? request.list.value(of: property.id, for: request.name),
-                                 choices: ValueChoices.binding($choices, property, in: request.list),
                                  focusID: property.key, focus: $value,
                                  onChange: { entry.values[property.id] = $0 },
-                                 onReturn: { value = property.next(in: properties)?.key })
+                                 onReturn: {
+                                     // One press of Return can be reported twice.
+                                     if request.index == index, value == property.key { goOn() }
+                                 })
                             .id(property.key)
                     }
                 }
@@ -98,11 +108,12 @@ struct ItemPopup: View {
     }
 
     private var properties: [ItemProperty] { request.list.properties }
+    private var hasNext: Bool { !properties.isEmpty && !isChoosingIcon }
 
     private var deleteButton: some View {
         SeriesDestructiveButton(title: "Delete Item", systemImage: "trash") {
             onClose()
-            onDelete()
+            onDelete(request.index)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
@@ -122,8 +133,46 @@ struct ItemPopup: View {
         isTyping = !isChoosingIcon && properties.isEmpty
     }
 
+    /// The property after the one being typed in, or the first when none is.
+    private var nextProperty: ItemProperty? {
+        guard let typedIn = properties.first(where: { $0.key == value }) else { return properties.first }
+        return typedIn.next(in: properties)
+    }
+
+    private var nextItem: String? {
+        request.list.items.indices.contains(request.index + 1) ? request.list.items[request.index + 1] : nil
+    }
+
+    /// What Next goes to.
+    private var nextName: String? { nextProperty?.name ?? nextItem }
+
+    /// Goes to the next property; after the last, saves and goes to the next
+    /// item, or closes the keyboard when there is none.
+    private func goOn() {
+        if let nextProperty {
+            value = nextProperty.key
+            return
+        }
+        guard nextItem != nil else {
+            value = nil
+            return
+        }
+        let index = request.index
+        entry.submit { onSave(index, $0, $1, $2) }
+        if let problem = entry.problem {
+            AccessibilityNotification.Announcement(problem).post()
+        } else if let next = onNext(index) {
+            request = next
+            entry = ItemEntry(next)
+            // The rows stay for the next item, and so does the keyboard.
+            value = next.list.properties.first?.key
+        } else {
+            onClose()
+        }
+    }
+
     private func save() {
-        entry.submit(onSave)
+        entry.submit { onSave(request.index, $0, $1, $2) }
         if let problem = entry.problem {
             AccessibilityNotification.Announcement(problem).post()
         } else {

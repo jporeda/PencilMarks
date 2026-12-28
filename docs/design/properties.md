@@ -1,5 +1,7 @@
 # Properties, the name page and the build date: spec
 
+**Changed on 2026-12-27:** values are typed and never suggested. The value buttons (what other items have, and the built-in choices) described below are gone everywhere. Each suggested property has an "x" that removes it, and "Remove All Suggestions" is under them. A removed one is not suggested again in any series, until "Bring Back Removed Suggestions".
+
 Built on 2026-12-27. Two differences: typed values are saved with every letter, so no way of leaving can lose one; and the row being typed in moves to the top of its box, which keeps its buttons in view.
 
 Final design, by Rosie, after two rounds with the dream team. iPhone, portrait. On-screen words are in "quotes" and are exact.
@@ -11,7 +13,10 @@ Final design, by Rosie, after two rounds with the dream team. iPhone, portrait. 
 - A value is plain text. There are no property types. A value not given is stored as nothing and shown as **"Not filled in"**
   (never "Unknown", a dash, or blank). The app never fills in, guesses or copies a value on its own.
 - One set of values per item, kept in the series. Puzzles hold no copy: they always show the series' current values.
-- Everything is saved as it is done. The one exception is the Edit Item box, which has Cancel and Save today and keeps them (section 5).
+- Everything is saved as it is done, except in the Edit Item box (section 5). Every page and box has Cancel and Save: Cancel puts back what was there
+  when it opened, and asks first when something changed. This replaces "Saved as you go." and Done in sections 2, 3, 6 and 7.
+- Next, and Return, go from one value to the next: through the properties, then to the next item's first property, with the keyboard up. This holds in the
+  fill box, in Edit Item (which saves the item first) and on a property's page (a bar above the keyboard, not at accessibility sizes).
 - Every name, property name and value wraps and is never truncated or shrunk, up to the largest text size.
 - Every tap target is at least 44 x 44 pt, including the clear "x" and the pencil. Neighbors are at least 8 pt apart.
 - "Not filled in" uses the app's quiet text color (`PageColor.quietText`, or `Color.primary.opacity(0.7)` in series screens), not
@@ -23,7 +28,7 @@ Final design, by Rosie, after two rounds with the dream team. iPhone, portrait. 
 - Property names: trimmed; not empty; unique in the category by `nameKey`. Problems, in words:
   "The property needs a name." / "The category already has a property with that name."
 - Values: trimmed; line breaks become spaces; empty means not filled in. The spelling typed is kept.
-- Renaming a property keeps its values (id). Reordering keeps values. Deleting removes its values; Undo brings back name, place and values.
+- Renaming a property keeps its values (id). Reordering keeps values. Archiving puts it away with its values; Undo, "Bring Back" or adding its name again brings back name, place and values.
 - Renaming an item moves its values with it, as with icons. `RemovedItem` also carries the values, so Undo restores them.
 - `merge`, pasted lists and new items start with nothing filled in.
 - `takeCategoryRename`, when another puzzle still uses the old category name and a new list is made: copy the old list's properties, and
@@ -76,10 +81,12 @@ Title "Properties" (inline). Back is the system's. When it is a sheet, it has it
 - A good name still in the field when the page is left is added. A bad one is dropped with the page.
 - A row: name, then "3 of 8" on the same line if it fits, else "3 of 8 filled in" under it. No count when the category has no items.
   Tap: the property's page (section 3).
-- Swipe left: "Delete" (no full swipe, no question). Press and hold: "Move Up", "Move Down", "Delete". Drag to reorder works without an Edit button.
-- After a delete, a bar at the bottom like the item one: "Deleted Eye color" + "Undo", until another delete or the page is left.
-- VoiceOver row: label "Eye color", value "8 of 8 filled in", hint "Changes the property and fills it in", custom actions Move Up, Move Down, Delete.
-  Announce "Added Eye color", "Deleted Eye color", "Moved. Now 2 of 3."
+- Swipe left: "Archive" (no full swipe, no question). Press and hold: "Move Up", "Move Down", "Archive". Drag to reorder works without an Edit button.
+- After archiving, a bar at the bottom like the item one: "Archived Eye color" + "Undo", until another is archived or the page is left.
+- "Archived", at the end when there are any: each property with "Bring Back" and "Delete Forever". The second asks first, and takes the values with it.
+- A puzzle made before a property was archived still shows its value on the name's page, as "Eye color (archived)", to read only. One with no value isn't shown.
+- VoiceOver row: label "Eye color", value "8 of 8 filled in", hint "Changes the property and fills it in", custom actions Move Up, Move Down, Archive.
+  Announce "Added Eye color", "Archived Eye color", "Moved. Now 2 of 3."
 
 Suggestions show only for these category names (whole name, by `nameKey`), without those the category already has. The section goes when none are left.
 
@@ -100,7 +107,7 @@ Pushed from its row. Title: "Property" (the name itself is in the page, where it
 
     Name
     [ Eye color                    ]
-    Delete Property                        (red, trash)
+    Archive Property                       (archivebox)
 
     3 of 8 filled in. Saved as you go.
     Ada   [ Brown              (x) ]
@@ -110,7 +117,7 @@ Pushed from its row. Title: "Property" (the name itself is in the page, where it
 
 - The name is a visible text box, saved when the cursor leaves it, on Return, or on leaving the page. While it has a problem: the problem under it and
   "Keep Eye color", as for categories. Leaving with a problem keeps the old name.
-- "Delete Property" is right under the name, so it isn't below a long list. It goes back to the Properties page at once, where Undo shows.
+- "Archive Property" is right under the name, so it isn't below a long list. It goes back to the Properties page at once, where Undo shows.
 - Every item in the category's order, each a value row (section 4) labelled with the item's name (no icon).
 - With no items: "People has no items yet." instead of the rows.
 - No keyboard on opening. Return in an item's box saves and puts the cursor in the next item's box, scrolled into view above the keyboard;
@@ -249,7 +256,7 @@ A clue tapped there still opens at the grid. This replaces the filtered list, so
 
 - Structure: `Features/PuzzlePages` and `Features/Series` may not use each other in a loop. The value row, the fill box and the Properties page fit a folder of their own that both use.
   Rules (button order, counts, suggestions, the walk through names) go in Core and are unit tested. All saves go through `SeriesEditor`.
-- Unit: a series saved before this opens; rename, delete, undo and reorder keep the right values; item rename, delete and undo carry values; category rename copies them; button order frozen, capped, grouped by capitals; nothing is ever filled in unasked;
+- Unit: a series saved before this opens; rename, archive, undo and reorder keep the right values; item rename, delete and undo carry values; category rename copies them; button order frozen, capped, grouped by capitals; nothing is ever filled in unasked;
   each row of the table in section 7; clue header wording for 0, 1 and 2.
 - UI: type a value and close by each way out (Done, Next, back, swipe down, going to the background): it is saved. Cancel in Edit Item drops it. A clear, then the old value's button, restores it. Fast letters after Return aren't lost.
 - Layout, iPhone 17e, usual and largest text: a 20-character item, property and value together on every screen here; 10 properties and 10 clues on the name page; 0 and 1 of each; keyboard up in the fill box; label and buttons never overlap.

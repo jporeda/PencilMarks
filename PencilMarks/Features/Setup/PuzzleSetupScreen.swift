@@ -24,8 +24,11 @@ struct PuzzleSetupScreen: View {
     /// Set once the saved series are read, so the remembered series is
     /// only chosen as the form opens, never over the person's own choice.
     @State private var hasLoadedSeries = false
-    /// The category whose "Choose Names" sheet is open.
-    @State private var pickerTarget: SeriesPickerTarget?
+    /// The category whose page is open.
+    @State private var openCategory: Int?
+    /// A name typed on that page and not added yet.
+    @State private var unfinishedName = ""
+    @State private var isImportingClues = false
     @FocusState private var focus: SetupField?
     @State private var isAskingToDiscard = false
     @State private var saveFailure: String?
@@ -65,6 +68,12 @@ struct PuzzleSetupScreen: View {
             fields
                 .navigationTitle("New Puzzle")
                 .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(item: $openCategory) { category in
+                    SetupCategoryPage(form: $form, series: $series, category: category, unfinishedName: $unfinishedName) {
+                        openCategory = category + 1 < form.categoryCount ? category + 1 : nil
+                    }
+                    .id(category)
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", action: cancel)
@@ -81,9 +90,19 @@ struct PuzzleSetupScreen: View {
                     Text("What you've entered will be lost.")
                 }
         }
-        .sheet(item: $pickerTarget) { target in
-            picker(for: target.category)
+        .sheet(isPresented: $isImportingClues) {
+            ImportPuzzleScreen(purpose: .clues, onFinish: { read in
+                form.addClues(read.clueTexts)
+                isImportingClues = false
+            }, onCancel: { isImportingClues = false })
                 .presentationSizing(.page)
+        }
+        .onChange(of: openCategory) { left, _ in
+            if let left, let list = series.list(for: left, in: form.draft) {
+                var picker = SeriesPicker(list: list, category: left, in: form.draft)
+                if picker.add(unfinishedName) == nil { picker.apply(to: &form, category: left) }
+            }
+            unfinishedName = ""
         }
         .task { loadSeries() }
         .onChange(of: series.choice) {
@@ -97,18 +116,12 @@ struct PuzzleSetupScreen: View {
         .interactiveDismissDisabled(hasContent)
     }
 
+    private func open(_ category: Int) {
+        focus = nil
+        openCategory = category
+    }
+
     private var fields: some View {
-        ScrollViewReader { proxy in
-            form(advance: { advance(from: $0, scrolling: proxy) })
-        }
-    }
-
-    /// Return in a name field (see `ScrollViewProxy.advance`).
-    private func advance(from field: SetupField, scrolling proxy: ScrollViewProxy) {
-        proxy.advance($focus, to: series.next(after: field, in: form))
-    }
-
-    private func form(advance: @escaping (SetupField) -> Void) -> some View {
         Form {
             if offersSeries {
                 SetupSeriesSection(series: $series, focus: $focus)
@@ -116,21 +129,18 @@ struct PuzzleSetupScreen: View {
             Section {
                 SetupNameField(prompt: "Puzzle name", accessibilityName: "Puzzle name",
                                text: $form.title, field: .title, focus: $focus) {
-                    advance(.title)
+                    open(0)
                 }
             } footer: {
                 // Just under the Save button. Always present, so the form doesn't jump.
                 Text(status)
             }
             SetupSizeSection(form: $form)
-            ForEach(0..<form.categoryCount, id: \.self) { category in
-                SetupCategorySection(form: $form, series: $series, category: category, focus: $focus,
-                                     onReturn: advance) {
-                    focus = nil
-                    pickerTarget = SeriesPickerTarget(category: category)
-                }
+            SetupCategoriesSection(form: form, onOpen: open)
+            SetupCluesSection(form: $form, focus: $focus, status: status) {
+                focus = nil
+                isImportingClues = true
             }
-            SetupCluesSection(form: $form, focus: $focus, status: status)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -195,12 +205,6 @@ struct PuzzleSetupScreen: View {
 
 // MARK: Series
 
-/// Which category's picker is open.
-private struct SeriesPickerTarget: Identifiable {
-    let category: Int
-    var id: Int { category }
-}
-
 private extension PuzzleSetupScreen {
     /// Reads the saved series for the Series row. A series whose lists
     /// can't be read is left out, and if the store itself can't be read
@@ -214,18 +218,6 @@ private extension PuzzleSetupScreen {
         if !hasLoadedSeries {
             hasLoadedSeries = true
             series.start(with: seriesID ?? lastSeries.id)
-        }
-    }
-
-    /// The names of the series category this one is set to, and no others.
-    @ViewBuilder func picker(for category: Int) -> some View {
-        if let list = series.list(for: category, in: form.draft) {
-            SeriesPickerScreen(list: list, category: category, in: form.draft) { picker in
-                picker.apply(to: &form, category: category)
-                pickerTarget = nil
-            } onCancel: {
-                pickerTarget = nil
-            }
         }
     }
 }

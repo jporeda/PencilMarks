@@ -2,7 +2,13 @@
 
 import SwiftUI
 
-/// Adds, orders and deletes a category's properties, and opens each one's
+/// What Undo needs after suggestions were removed.
+private struct SuggestionRemoval {
+    let text: String
+    let before: RemovedSuggestions
+}
+
+/// Adds, orders and archives a category's properties, and opens each one's
 /// page. It is pushed, so it needs a navigation stack around it.
 struct PropertiesPage: View {
     let editor: ListEditor
@@ -10,14 +16,29 @@ struct PropertiesPage: View {
     @State private var entry = AddingEntry()
     @State private var opened: ItemProperty?
     @State private var failure: String?
+    @AppStorage(RemovedSuggestions.storageKey) private var removed = RemovedSuggestions()
+    /// The suggestions just removed, for Undo.
+    @State private var removal: SuggestionRemoval?
     @FocusState private var isTyping: Bool
+    /// The archived property waiting for the person to confirm its deletion.
+    @State private var deleting: ItemProperty?
+    /// The category and the removed suggestions as they were, for Cancel.
+    @State private var before: SeriesList?
+    @State private var removedBefore: RemovedSuggestions?
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(editor: ListEditor) {
+        self.editor = editor
+        _before = State(initialValue: editor.list)
+    }
 
     var body: some View {
         Form {
             if let list = editor.list {
                 propertiesSection(list)
-                suggestionsSection(PropertySuggestions.names(for: list))
+                archiveSection(list)
+                suggestionsSection(list)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
@@ -26,6 +47,16 @@ struct PropertiesPage: View {
         .navigationDestination(item: $opened) { property in
             PropertyPage(editor: editor, property: property) { opened = nil }
         }
+        .alert("Delete “\(deleting?.name ?? "")” forever?", isPresented: isAskingToDelete, presenting: deleting) { property in
+            Button("Delete Forever", role: .destructive) { deleteForever(property) }
+            Button("Cancel", role: .cancel) {}
+        } message: { property in
+            Text("Everything filled in for it goes too, and puzzles no longer show it.")
+        }
+        .modifier(SaveOrCancel(hasChanges: hasChanges, onCancel: cancel, onSave: save))
+        .onAppear { if removedBefore == nil { removedBefore = removed } }
+        // Undo on this page is then for what the property's page archived.
+        .onChange(of: editor.propertyUndo) { _, undo in if undo != nil { removal = nil } }
         .onChange(of: entry) { Task { entry.fieldWasRedrawn() } }
         // A good name still in the field is kept.
         .onDisappear { if !entry.isEmpty { add(staysOpen: false) } }
@@ -65,7 +96,7 @@ struct PropertiesPage: View {
         } header: {
             Text("Properties of \(list.name)").textCase(nil)
         } footer: {
-            Text("You can put the unit in the name, such as Height (cm). Everything is saved as you go.")
+            Text("You can put the unit in the name, such as Height (cm).")
         }
     }
 
@@ -100,7 +131,7 @@ struct PropertiesPage: View {
         .accessibilityActions { actions(property, at: index, count: list.properties.count) }
         .contextMenu { actions(property, at: index, count: list.properties.count) }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button("Delete", systemImage: "trash", role: .destructive) { delete(property) }
+            Button("Archive", systemImage: "archivebox") { archive(property) }
         }
     }
 
@@ -108,21 +139,17 @@ struct PropertiesPage: View {
     private func actions(_ property: ItemProperty, at index: Int, count: Int) -> some View {
         if index > 0 { Button("Move Up", systemImage: "arrow.up") { move(from: index, to: index - 1) } }
         if index < count - 1 { Button("Move Down", systemImage: "arrow.down") { move(from: index, to: index + 1) } }
-        Button("Delete", systemImage: "trash", role: .destructive) { delete(property) }
+        Button("Archive", systemImage: "archivebox") { archive(property) }
     }
 
     @ViewBuilder
-    private func suggestionsSection(_ names: [String]) -> some View {
+    private func suggestionsSection(_ list: SeriesList) -> some View {
+        let names = PropertySuggestions.names(for: list, removed: removed)
         if !names.isEmpty {
             Section {
-                ForEach(names, id: \.self) { name in
-                    Button {
-                        failure = editor.addProperty(name)
-                        announce(failure ?? "Added \(name)")
-                    } label: {
-                        Label(name, systemImage: "plus").fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityLabel("Add \(name)")
+                ForEach(names, id: \.self) { suggestion($0, of: list) }
+                if names.count > 1 {
+                    Button("Remove All Suggestions", systemImage: "xmark") { remove(names, of: list) }
                 }
             } header: {
                 let layout = typeSize.isAccessibilitySize
@@ -138,27 +165,136 @@ struct PropertiesPage: View {
                 }
                 .textCase(nil)
             } footer: {
-                Text("Only names. You fill in the values yourself.")
+                Text("One you remove isn't suggested again, in any series.")
+            }
+        }
+        if removed.hasAny(forCategory: list.name) {
+            Section {
+                Button("Bring Back Removed Suggestions", systemImage: "arrow.uturn.backward") {
+                    removal = nil
+                    removed.bringBack(forCategory: list.name)
+                    announce("Suggestions are back")
+                }
             }
         }
     }
 
+    @ViewBuilder
+    private func archiveSection(_ list: SeriesList) -> some View {
+        if !list.archivedProperties.isEmpty {
+            Section {
+                ForEach(list.archivedProperties) { archived in
+                    let property = archived.property
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(property.name).fixedSize(horizontal: false, vertical: true)
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 24))
+                        layout {
+                            Button("Bring Back") { bringBack(property) }
+                                .frame(minHeight: 44)
+                                .accessibilityLabel("Bring back \(property.name)")
+                            Button("Delete Forever", role: .destructive) { deleting = property }
+                                .frame(minHeight: 44)
+                                .accessibilityLabel("Delete \(property.name) forever")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text("Archived").textCase(nil)
+            } footer: {
+                Text("Puzzles made before a property was archived still show it.")
+            }
+        }
+    }
+
+    private func suggestion(_ name: String, of list: SeriesList) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                failure = editor.addProperty(name)
+                announce(failure ?? "Added \(name)")
+            } label: {
+                suggestionLabel(name)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Add \(name)")
+            Button { remove([name], of: list) } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(0.6))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Remove suggestion \(name)")
+        }
+        // Two buttons in one row, each answering only to its own part.
+        .buttonStyle(.borderless)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Remove", systemImage: "xmark", role: .destructive) { remove([name], of: list) }
+        }
+    }
+
+    /// At the largest text sizes a `Label` in a list wraps its words under its icon and cuts them.
+    @ViewBuilder
+    private func suggestionLabel(_ name: String) -> some View {
+        if typeSize.isAccessibilitySize {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "plus").font(.title3).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                Text(name).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            Label(name, systemImage: "plus")
+        }
+    }
+
+    /// Takes back the last archiving, Add All or removed suggestion.
     @ViewBuilder private var undoBar: some View {
-        if let undo = editor.propertyUndo, !isTyping {
+        if let text = removal?.text ?? editor.propertyUndo?.text, !isTyping {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
             layout {
-                Text(undo.text)
+                Text(text)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Undo") { failure = editor.undoProperties() }
-                    .fontWeight(.semibold)
-                    .frame(minHeight: 44)
+                Button("Undo") {
+                    if let removal {
+                        removed = removal.before
+                        self.removal = nil
+                    } else {
+                        failure = editor.undoProperties()
+                    }
+                }
+                .fontWeight(.semibold)
+                .frame(minHeight: 44)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .background(.regularMaterial)
         }
+    }
+
+    // MARK: Save and Cancel
+
+    private var hasChanges: Bool {
+        editor.hasChangedProperties(since: before) || !entry.isEmpty || removedBefore.map { $0 != removed } ?? false
+    }
+
+    private func cancel() {
+        failure = editor.putBackProperties(of: before)
+        guard failure == nil else { return }
+        entry = AddingEntry()
+        if let removedBefore { removed = removedBefore }
+        dismiss()
+    }
+
+    /// Stays when a name still in the field can't be added, and says why.
+    private func save() {
+        if !entry.isEmpty { add(staysOpen: false) }
+        guard entry.isEmpty else { return }
+        editor.forgetUndo()
+        dismiss()
     }
 
     // MARK: Changes
@@ -184,6 +320,7 @@ struct PropertiesPage: View {
 
     private func addAll(_ names: [String]) {
         isTyping = false
+        removal = nil
         failure = editor.addProperties(names, offersUndo: true).problem
         announce(failure ?? editor.propertyUndo?.text)
     }
@@ -193,10 +330,36 @@ struct PropertiesPage: View {
         announce(failure ?? "Moved. Now \(place + 1) of \(editor.list?.properties.count ?? 0).")
     }
 
-    private func delete(_ property: ItemProperty) {
+    private func remove(_ names: [String], of list: SeriesList) {
         isTyping = false
-        failure = editor.deleteProperty(property.id)
+        editor.forgetUndo()
+        let text = names.count == 1 ? "Removed the suggestion \(names[0])" : "Removed \(names.count) suggestions"
+        removal = SuggestionRemoval(text: text, before: removed)
+        removed.remove(names, forCategory: list.name)
+        announce(text)
+    }
+
+    private func archive(_ property: ItemProperty) {
+        isTyping = false
+        removal = nil
+        failure = editor.archiveProperty(property)
+        announce(failure ?? "Archived \(property.name)")
+    }
+
+    private func bringBack(_ property: ItemProperty) {
+        removal = nil
+        failure = editor.bringBackProperty(property.id)
+        announce(failure ?? "\(property.name) is back")
+    }
+
+    private func deleteForever(_ property: ItemProperty) {
+        removal = nil
+        failure = editor.deleteForever(property.id)
         announce(failure ?? "Deleted \(property.name)")
+    }
+
+    private var isAskingToDelete: Binding<Bool> {
+        Binding { deleting != nil } set: { if !$0 { deleting = nil } }
     }
 
     private func announce(_ words: String?) {

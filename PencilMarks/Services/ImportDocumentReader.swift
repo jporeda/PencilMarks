@@ -17,6 +17,8 @@ struct ImportReadResult: Equatable, Sendable {
     var text: String
     /// Pages of a long PDF that were not read.
     var skippedPages = 0
+    /// The pages that are laid out in cards, in order.
+    var cards: [PageCards] = []
 }
 
 /// Why something could not be read, in words for the person.
@@ -55,12 +57,15 @@ struct ImportDocumentReader: Sendable {
         switch source {
         case .pictures(let pictures):
             var pages: [String] = []
+            var cards: [PageCards] = []
             for (index, data) in pictures.enumerated() {
                 try Task.checkCancellation()
                 await progress(index + 1, pictures.count)
-                pages.append(try await recognizer.lines(inImageData: data).joined(separator: "\n"))
+                let page = try await recognizer.page(inImageData: data)
+                pages.append(page.lines.joined(separator: "\n"))
+                if let found = page.cards { cards.append(found) }
             }
-            return ImportReadResult(text: joined(pages))
+            return ImportReadResult(text: joined(pages), cards: cards)
         case .file(let url):
             let data = try await contents(of: url)
             guard data.prefix(1024).range(of: Data("%PDF".utf8)) != nil else {
@@ -111,6 +116,7 @@ struct ImportDocumentReader: Sendable {
         guard !document.isLocked else { throw ImportReadError.lockedPDF }
         let count = min(document.pageCount, Self.maxPDFPages)
         var pages: [String] = []
+        var cards: [PageCards] = []
         for index in 0..<count {
             try Task.checkCancellation()
             await progress(index + 1, count)
@@ -119,11 +125,13 @@ struct ImportDocumentReader: Sendable {
             if own.count(where: \.isLetter) >= Self.minimumPDFTextLength {
                 pages.append(own)
             } else if let image = render(page) {
-                let read = try await recognizer.lines(in: image).joined(separator: "\n")
+                let found = try await recognizer.page(in: image)
+                let read = found.lines.joined(separator: "\n")
+                if let page = found.cards { cards.append(page) }
                 pages.append(read.isEmpty ? own : read)
             }
         }
-        return ImportReadResult(text: joined(pages), skippedPages: document.pageCount - count)
+        return ImportReadResult(text: joined(pages), skippedPages: document.pageCount - count, cards: cards)
     }
 
     /// The page drawn upright on white, about 3000 pixels on its longer side.

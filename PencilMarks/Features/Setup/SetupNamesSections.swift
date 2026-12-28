@@ -1,49 +1,33 @@
-// The "Choose Names" sheet for one category of a puzzle: tick names from
-// the series category it is set to, or add new ones.
+// The names of the series category a puzzle's category is set to: tick
+// them, or add new ones.
 
 import SwiftUI
 
-/// Shows the names of one series category with ticks, and no other
-/// category's. Hands the ticks back on Done; changes nothing itself.
-struct SeriesPickerScreen: View {
-    private let onDone: (SeriesPicker) -> Void
-    private let onCancel: () -> Void
+/// Puts each change in the form at once. Give it a new identity when the list changes.
+struct SetupNamesSections: View {
+    @Binding var form: SetupForm
+    let category: Int
+    /// What is in the field for a new name, which the form adds when the page is left.
+    @Binding var unfinishedName: String
 
     @State private var picker: SeriesPicker
     /// The new name being typed.
     @State private var entry = SeriesNameEntry(text: "", keepsOpen: true)
 
-    init(list: SeriesList, category: Int, in draft: PuzzleDraft,
-         onDone: @escaping (SeriesPicker) -> Void, onCancel: @escaping () -> Void) {
-        self.onDone = onDone
-        self.onCancel = onCancel
-        _picker = State(initialValue: SeriesPicker(list: list, category: category, in: draft))
+    init(list: SeriesList, form: Binding<SetupForm>, category: Int, unfinishedName: Binding<String>) {
+        _form = form
+        _unfinishedName = unfinishedName
+        self.category = category
+        _picker = State(initialValue: SeriesPicker(list: list, category: category, in: form.wrappedValue.draft))
     }
 
-    var body: some View {
-        NavigationStack {
-            List {
-                newNameSection
-                extrasSection
-                namesSection
-            }
-            .navigationTitle("Choose Names")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    // A name still in the field is added first, so typing is not lost.
-                    Button("Done") {
-                        if entry.confirm({ picker.add($0) }) { onDone(picker) }
-                    }
-                }
-            }
-        }
-        // Closed only by Cancel or Done. A swipe, or on an iPad a touch
-        // beside the sheet, could close it as a name was being chosen.
-        .interactiveDismissDisabled()
+    @ViewBuilder var body: some View {
+        // On one section, since a modifier on several runs once for each.
+        namesSection
+            .onChange(of: picker) { _, picker in picker.apply(to: &form, category: category) }
+        extrasSection
+        newNameSection
+            .onChange(of: entry.text) { _, text in unfinishedName = text }
     }
 
     private var newNameSection: some View {
@@ -52,16 +36,13 @@ struct SeriesPickerScreen: View {
             Button("Add New Name", systemImage: "plus", action: addName)
                 .disabled(entry.text.trimmed.isEmpty)
             if let problem = entry.problem { SeriesProblemLabel(problem: problem) }
-        } header: {
-            // Here rather than in the title, so a long name wraps.
-            Text(picker.list.name).font(.headline).textCase(nil)
         }
     }
 
     private var namesSection: some View {
         Section {
             if picker.list.items.isEmpty {
-                Text("This category has no saved names yet. Add new ones above.")
+                Text("This category has no saved names yet. Add new ones below.")
                     .foregroundStyle(.secondary)
             } else {
                 // Always present, so the names below never move.

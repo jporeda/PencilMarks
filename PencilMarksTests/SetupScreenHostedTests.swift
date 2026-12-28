@@ -1,4 +1,4 @@
-// Puts the setup screen in a real window to check what pure tests can't:
+// Puts the form with every name on one page in a real window to check what pure tests can't:
 // that Return in a wrapping name field moves on, and long names wrap.
 
 import SwiftUI
@@ -15,7 +15,7 @@ struct SetupScreenHostedTests {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 375, height: 800)
         window.rootViewController = UIHostingController(
-            rootView: PuzzleSetupScreen(draft: draft, onSave: { _ in }, onCancel: {})
+            rootView: EditNamesScreen(names: draft, onSave: { _ in true }, onCancel: {})
                 .dynamicTypeSize(textSize))
         window.makeKeyAndVisible()
         return window

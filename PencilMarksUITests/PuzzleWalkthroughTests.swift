@@ -63,22 +63,30 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertGreaterThan(mentioned(), 0)
     }
 
-    func testTheWholeGridsArrowsAndSelect() throws {
+    /// Squares are marked as in one section, the arrows and marks move the
+    /// open section, and only Select leaves the whole grid.
+    func testTheWholeGridIsPlayedAndSelectGoesToASection() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Whole Grid")
-        driver.tap("Section to the Right")
+        XCTAssertFalse(driver.app.buttons["Whole Grid"].exists, "Select is in its place")
+        XCTAssertTrue(driver.app.buttons["Select People and Rooms"].waitForExistence(timeout: 4))
+        for control in ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "All Clues", "Next Clue"] {
+            XCTAssertTrue(driver.app.buttons[control].firstMatch.isHittable, control)
+        }
+        driver.tap("Ada, Library")
+        driver.check("Ada, Library", is: "cross")
+        driver.tap("Ada, Library")
+        driver.check("Ada, Library", is: "match")
+        driver.tap("Next Section")
         XCTAssertTrue(driver.app.buttons["Select People and Cakes"].waitForExistence(timeout: 4))
-        let back = driver.app.buttons["Back to People and Rooms"]
-        // The puzzle screen behind the page has the same arrows.
-        let arrow = try XCTUnwrap(driver.app.buttons.matching(identifier: "Section Below").allElementsBoundByIndex
-            .first(where: \.isHittable))
-        XCTAssertLessThanOrEqual(arrow.frame.maxY, back.frame.minY + 0.5)
-        back.tap()
-        XCTAssertTrue(driver.square("Ada, Library").waitForExistence(timeout: 4), "going back opens nothing else")
-        driver.tap("Whole Grid")
-        driver.tap("Section Below")
+        driver.tap("Lemon, Library")
+        XCTAssertTrue(driver.app.buttons["Select Cakes and Rooms"].waitForExistence(timeout: 4),
+                      "the section of the last mark is the open one")
+        XCTAssertTrue(driver.square("Ada, Library").exists, "marking doesn't leave the whole grid")
         driver.tap("Select Cakes and Rooms")
-        XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["Whole Grid"].waitForExistence(timeout: 4))
+        XCTAssertFalse(driver.square("Ada, Library").exists)
+        XCTAssertTrue(driver.square("Lemon, Library").exists)
     }
 
     func testReturnIsAtTheBottomAndCluesAreAddedFromTheTop() throws {
@@ -97,6 +105,10 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.app.keyboards.firstMatch.waitForExistence(timeout: 6), "ready to type at once")
         driver.app.typeText("Cy goes with Cellar.\n")
         driver.checkSays("Clue 5: Cy goes with Cellar.")
+        driver.choose("Import or Take Photo", from: "Add Clues")
+        XCTAssertTrue(driver.app.navigationBars["Import Clues"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose a Photo'")).firstMatch.exists)
+        driver.tap("Cancel")
         driver.tap("Back to Grid")
         driver.checkSays("Clue 1 of 5")
     }
@@ -112,13 +124,14 @@ final class PuzzleWalkthroughTests: XCTestCase {
             driver.value(of: "Age", is: "Not filled in")
             driver.tap("Eye color")
             driver.checkSays("Changes here apply to every puzzle in Manor.")
-            driver.tap("Violet")
-            driver.tap("Done")
+            driver.type("Violet", into: "Eye color for Dot")
+            driver.closeKeyboardIfLarge(isLargest)
+            driver.tap("Save")
             driver.value(of: "Eye color", is: "Violet")
             driver.tap("Age")
             driver.type("27", into: "Age for Dot")
             driver.closeKeyboardIfLarge(isLargest)
-            driver.tap("Done")
+            driver.tap("Save")
             driver.value(of: "Age", is: "27")
             driver.tap("Return")
             driver.tap("Ada")
@@ -140,7 +153,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Add Properties")
         driver.tap("Add all 6 suggested properties")
         driver.checkSays("Added 6 properties")
-        driver.tap("Done")
+        driver.tap("Save")
         driver.value(of: "Left- or right-handed", is: "Not filled in")
     }
 
@@ -216,10 +229,36 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.square("Plum, Kitchen").waitForExistence(timeout: 4))
     }
 
+    /// Names and Icons are never both on, one can be switched off again, and the choice is remembered.
+    func testTheWholeGridShowsNamesOrIcons() throws {
+        let driver = try AppDriver.open(.garden())
+        driver.tap("Whole Grid")
+        let names = driver.app.buttons["Names"], icons = driver.app.buttons["Icons"]
+        XCTAssertTrue(names.waitForExistence(timeout: 4))
+        XCTAssertFalse(names.isSelected || icons.isSelected, "neither is on at first")
+        names.tap()
+        XCTAssertTrue(names.isSelected && !icons.isSelected)
+        icons.tap()
+        XCTAssertTrue(icons.isSelected && !names.isSelected)
+        driver.tap("Next Section")
+        driver.tap("Select People and Cakes")
+        XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 4))
+        driver.tap("Whole Grid")
+        XCTAssertTrue(icons.waitForExistence(timeout: 4))
+        XCTAssertTrue(icons.isSelected, "the choice is remembered")
+        icons.tap()
+        XCTAssertFalse(names.isSelected || icons.isSelected)
+        names.tap()
+        driver.tap("Cellar")
+        XCTAssertTrue(driver.app.staticTexts["Cellar"].waitForExistence(timeout: 4), "a name opens its page")
+    }
+
     func testTheWholeGridAndTheArrowsOpenOtherSections() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Whole Grid")
-        driver.tap("Cakes and Rooms")
+        driver.tap("Next Section")
+        driver.tap("Next Section")
+        driver.tap("Select Cakes and Rooms")
         XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 4))
         XCTAssertFalse(driver.app.buttons["Section to the Right"].isEnabled, "the staircase ends here")
         XCTAssertFalse(driver.app.buttons["Section Below"].isEnabled)
@@ -228,6 +267,28 @@ final class PuzzleWalkthroughTests: XCTestCase {
             driver.tap(arrow)
             XCTAssertTrue(driver.square(square).waitForExistence(timeout: 4), arrow)
         }
+    }
+
+    /// Every button is in a corner the grid leaves empty, beside or above the
+    /// squares and not under them, also with a 20-letter name beside the grid.
+    func testTheWholeGridsButtonsAreInItsEmptyCorners() throws {
+        let driver = try AppDriver.open(.manor())
+        driver.tap("Whole Grid")
+        let first = driver.square("Ada, Library"), last = driver.square("Bell, Hall")
+        XCTAssertTrue(last.waitForExistence(timeout: 4))
+        for labels in ["Icons", "Names"] {
+            driver.tap(labels)
+            for control in ["Names", "Icons", "Clues", "Matches", "Notes", "Select People and Rooms", "Highlight", "What Taps Do"] {
+                let button = driver.app.buttons[control].firstMatch
+                XCTAssertTrue(button.isHittable, control)
+                let frame = button.frame
+                XCTAssertLessThanOrEqual(frame.maxY, last.frame.maxY + 1, "\(control) is not under the grid")
+                XCTAssertTrue(frame.minX > last.frame.maxX || (frame.maxX < first.frame.minX && frame.maxY < first.frame.minY),
+                              "\(control) is in a corner")
+                XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 40.9, control)
+            }
+        }
+        XCTAssertTrue(driver.app.buttons["Section to the Right"].exists || driver.app.buttons["Next Section"].exists)
     }
 
     /// From the top: clue, grid, controls. The arrows are at the right, beside two rows of three.
@@ -383,6 +444,42 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertLessThan(driver.square("A2, B2").frame.minY, before - 20, "the squares moved")
         XCTAssertFalse(driver.app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'"))
             .firstMatch.exists, "nothing was marked")
+    }
+
+    /// The largest whole grid is larger than the screen: a drag slides it,
+    /// marks nothing, and the arrows bring a section into view.
+    func testALargeWholeGridSlides() throws {
+        var seed = PuzzleSeed.garden()
+        seed.clues = []
+        seed.categories = ["A", "B", "C", "D", "E", "F"].map { letter in
+            PuzzleSeed.Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
+        }
+        let driver = try AppDriver.open(seed)
+        driver.tap("Whole Grid")
+        driver.tap("Names")
+        let before = driver.square("A3, B8").frame.minX
+        driver.square("A3, B8").press(forDuration: 0.05, thenDragTo: driver.square("A3, B2"))
+        XCTAssertLessThan(driver.square("A3, B8").frame.minX, before - 40, "the squares moved")
+        XCTAssertFalse(driver.app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'"))
+            .firstMatch.exists, "nothing was marked")
+        for _ in 0..<4 { driver.tap("Section to the Right") }
+        driver.tap("A2, F2")
+        driver.check("A2, F2", is: "cross")
+    }
+
+    func testTheLargestTextPlaysTheWholeGridToo() throws {
+        let driver = try AppDriver.open(.garden(), largestText: true)
+        driver.tap("Whole Grid")
+        for control in ["Names", "Icons", "Section to the Right", "Highlight", "What Taps Do"] {
+            XCTAssertTrue(driver.app.buttons[control].waitForExistence(timeout: 4), control)
+            XCTAssertTrue(driver.app.buttons[control].isHittable, control)
+        }
+        driver.tap("Ada, Library")
+        driver.check("Ada, Library", is: "cross")
+        driver.tap("Section to the Right")
+        driver.tap("Select People and Cakes")
+        XCTAssertTrue(driver.app.buttons["Whole Grid"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.square("Ada, Lemon").exists)
     }
 
     func testTheTitleBarHasEverything() throws {

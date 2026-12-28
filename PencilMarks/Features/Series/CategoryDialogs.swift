@@ -9,6 +9,8 @@ enum CategoryEdit: Identifiable, Hashable {
     /// A new category, whose name starts as the one given.
     case new(suggestion: String = "")
     case existing(SeriesList.ID)
+    /// A category from a photo, a scan or a file.
+    case imported
 
     var listID: SeriesList.ID? {
         guard case .existing(let id) = self else { return nil }
@@ -52,10 +54,38 @@ struct CategoryDialogs: ViewModifier {
     private var sheetHost: some View {
         Color.clear.sheet(item: $edit) { wanted in
             if let series {
-                CategorySheet(editor: SeriesEditor(context: modelContext), series: series, edit: wanted) { edit = nil }
-                    .presentationDetents([.large])
-                    .presentationSizing(.page)
+                Group {
+                    if wanted == .imported {
+                        ImportPuzzleScreen(purpose: .category(currentLists), onFinish: { _ in typeCategory() },
+                                           onItems: take, onCancel: { edit = nil })
+                    } else {
+                        CategorySheet(editor: SeriesEditor(context: modelContext), series: series, edit: wanted) { edit = nil }
+                    }
+                }
+                .presentationDetents([.large])
+                .presentationSizing(.page)
             }
+        }
+    }
+
+    private func currentLists() -> [SeriesList] { series?.lists ?? [] }
+
+    /// Adds a category read from a page, or its items to the category that has its name.
+    private func take(_ plan: CategoryImportPlan) -> String? {
+        guard let series else { return SeriesProblem.notFound.errorDescription }
+        return SeriesEditor(context: modelContext).change(seriesWithID: series.id, { series in
+            let name = plan.source.category.trimmed
+            let id = try series.list(named: name)?.id ?? series.addList(named: name)
+            try series.editList(id) { try plan.apply(to: &$0) }
+        }, onSaved: { _ in })
+    }
+
+    /// For a page that couldn't be read. The new category opens once the sheet is gone.
+    private func typeCategory() {
+        edit = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            edit = .new()
         }
     }
 

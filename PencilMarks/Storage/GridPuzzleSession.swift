@@ -89,6 +89,8 @@ final class GridPuzzleSession {
     @ObservationIgnored var answerKey: AnswerKey?
     /// Goes up when a check starts or its result can't count any more.
     @ObservationIgnored private(set) var checkRun = 0
+    /// The record's `updatedAt` as this session last read or wrote it.
+    @ObservationIgnored private var savedAt: Date
     /// The clue deleted last, and where it was, for bringing it back.
     @ObservationIgnored var deletedClue: (clue: Clue, index: Int, wasBeingRead: Bool)?
 
@@ -126,6 +128,7 @@ final class GridPuzzleSession {
         title = record.title
         notes = record.notes
         isFinished = record.isFinished
+        savedAt = record.updatedAt
         evaluation = GridInference.evaluate(definition: loadedDefinition, marks: loadedWork.marks, help: loadedHelp)
         place = PuzzlePlace(section: GridBlock(rowCategory: 0, columnCategory: 1), clueID: loadedClues.first?.id,
                             square: loadedWork.undoStack.last?.squares.first?.address, day: record.updatedAt)
@@ -257,6 +260,32 @@ final class GridPuzzleSession {
         return true
     }
 
+    // MARK: Changes from another device
+
+    /// Shows the puzzle as it now is in the store, when another device
+    /// changed it while it was open here. Every change made here is saved at
+    /// once, so there is nothing to lose. The person stays where they are.
+    /// Data that can't be read is left alone.
+    func takeChangesFromOtherDevices() {
+        guard !record.isDeleted, record.modelContext != nil, record.updatedAt != savedAt,
+              let new = try? GridPuzzleSession(record: record, context: context, slideTip: slideTip, now: now) else { return }
+        savedAt = record.updatedAt
+        definition = new.definition
+        title = new.title
+        work = new.work
+        help = new.help
+        clues = new.clues
+        notes = new.notes
+        isFinished = new.isFinished
+        evaluation = new.evaluation
+        answerKey = nil
+        deletedClue = nil
+        readSubjects()
+        forgetCheck()
+        place = place.fitted(to: definition, clues: clues)
+        status = nil
+    }
+
     // MARK: Saving
 
     private func gridChanged() {
@@ -290,7 +319,8 @@ final class GridPuzzleSession {
             record.title = title
             record.notes = notes
             record.isFinished = isFinished
-            record.updatedAt = now()
+            savedAt = now()
+            record.updatedAt = savedAt
         }
     }
 

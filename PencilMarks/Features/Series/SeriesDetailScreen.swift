@@ -98,6 +98,7 @@ struct SeriesDetailScreen: View {
                 CategoryRows(lists: series.lists, showsReadiness: false,
                              onOpen: { categoryEdit = .existing($0.id) }, onRemove: { listPendingRemoval = $0 })
                 AddCategoryButton { categoryEdit = .new() }
+                ImportCategoryButton { categoryEdit = .imported }
             }
         } else {
             SeriesCategoriesLink(lists: series.lists, action: onOpenCategories)

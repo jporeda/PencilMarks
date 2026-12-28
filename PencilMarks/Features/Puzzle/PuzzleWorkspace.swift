@@ -35,6 +35,11 @@ struct PuzzleWorkspace: View {
     @State private var cache = PuzzleRoomCache()
     @State private var touch = BoardTouch()
     @State private var tab: PuzzleTab
+    /// The whole grid shows in place of the open section.
+    @State private var showsWholeGrid = false
+    @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.none
+    /// The series' icons, and for other names the ones the app suggests. The whole grid's only.
+    private let allIcons: [ItemRef: ItemIcon]
     @State private var keyboardHeight: CGFloat = 0
     /// The result to show on the "Not quite yet" card.
     @State private var card: CheckResult?
@@ -42,6 +47,7 @@ struct PuzzleWorkspace: View {
     init(session: GridPuzzleSession, icons: [ItemRef: ItemIcon], page: Binding<PuzzlePage?>) {
         self.session = session
         self.icons = icons
+        allIcons = LetterColors.icons(for: session.definition, known: icons)
         _page = page
         // With no clues in the app, the matches are what there is to see.
         _tab = State(initialValue: session.clues.isEmpty ? .matches : .clues)
@@ -49,8 +55,10 @@ struct PuzzleWorkspace: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let room = cache.room(for: request(size: proxy.size))
-            column(room, bottomInset: proxy.safeAreaInsets.bottom)
+            let request = request(size: proxy.size)
+            let room = cache.room(for: request)
+            column(room, whole: showsWholeGrid && !room.isWholeGrid
+                   ? WholeGridRoom(request: request, room: room, labels: labels) : nil, bottomInset: proxy.safeAreaInsets.bottom)
                 .frame(maxWidth: PuzzleRoom.widest)
                 .frame(maxWidth: .infinity)
         }
@@ -78,7 +86,7 @@ struct PuzzleWorkspace: View {
 
     // MARK: The column
 
-    private func column(_ room: PuzzleRoom, bottomInset: CGFloat) -> some View {
+    private func column(_ room: PuzzleRoom, whole: WholeGridRoom?, bottomInset: CGFloat) -> some View {
         // While notes are typed, everything else gives its room to them.
         let isTyping = room.form == .usual && tab == .notes && keyboardHeight > 0 && page == nil
         return VStack(spacing: 0) {
@@ -86,28 +94,78 @@ struct PuzzleWorkspace: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.bottom, PuzzleRoom.gap)
             if !isTyping {
-                if !room.isWholeGrid {
-                    SectionBar(session: session, room: room, onWholeGrid: { page = .wholeGrid })
-                        .frame(height: room.sectionBar)
-                        .padding(.bottom, PuzzleRoom.gap)
+                if let whole {
+                    wholeGrid(whole)
+                } else {
+                    section(room)
                 }
-                GridBoard(session: session, layout: board(room), icons: icons, touch: touch,
-                          onName: { page = .clues(about: $0) })
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, PuzzleRoom.gap)
-                controls(room).padding(.bottom, PuzzleRoom.gap)
+                controls(room, whole: whole).padding(.bottom, PuzzleRoom.gap)
             }
         }
         .padding(.bottom, isTyping ? max(0, keyboardHeight - bottomInset) : 0)
     }
 
     @ViewBuilder
-    private func controls(_ room: PuzzleRoom) -> some View {
+    private func section(_ room: PuzzleRoom) -> some View {
+        if !room.isWholeGrid {
+            SectionBar(session: session, room: room, onWholeGrid: { showsWholeGrid = true })
+                .frame(height: room.sectionBar)
+                .padding(.bottom, PuzzleRoom.gap)
+        }
+        GridBoard(session: session, layout: board(room), icons: icons, touch: touch,
+                  onName: { page = .clues(about: $0) })
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, PuzzleRoom.gap)
+    }
+
+    /// VoiceOver reads the buttons before the squares, so nobody swipes through every square to them.
+    private func wholeGrid(_ whole: WholeGridRoom) -> some View {
+        VStack(spacing: PuzzleRoom.gap) {
+            if whole.place == .row {
+                WholeGridRow(session: session, labels: $labels, onSelect: { showsWholeGrid = false })
+            }
+            LabeledGrid(session: session, labels: labels, icons: allIcons, layout: whole.grid, room: whole.most,
+                        touch: touch, onName: { page = .clues(about: $0) })
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottomTrailing) {
+                    if case let .all(layout) = whole.place { controls(layout, in: .bottomRight) }
+                    if whole.place == .corner || whole.place == .stackedCorner {
+                        WholeGridButtons(size: whole.button, isStacked: whole.place == .stackedCorner, labels: $labels)
+                            .padding(.trailing, WholeGridRoom.margin)
+                            .accessibilitySortPriority(1)
+                    }
+                }
+                .padding(.top, whole.above)
+                .overlay(alignment: .topLeading) {
+                    if case let .all(layout) = whole.place { controls(layout, in: .topLeft) }
+                }
+            if whole.place == .strip {
+                WholeGridStrip(session: session, size: whole.button, labels: $labels).accessibilitySortPriority(1)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .padding(.bottom, PuzzleRoom.gap)
+    }
+
+    private func controls(_ layout: WholeGridCorner, in corner: WholeGridCorner.Corner) -> some View {
+        WholeGridControls(session: session, layout: layout, corner: corner, labels: $labels, tab: $tab,
+                          onSelect: { showsWholeGrid = false })
+            .padding(.horizontal, WholeGridRoom.margin)
+            .accessibilitySortPriority(corner == .topLeft ? 2 : 1)
+    }
+
+    @ViewBuilder
+    private func controls(_ room: PuzzleRoom, whole: WholeGridRoom?) -> some View {
         switch room.form {
         case .usual:
             StatusRow(session: session, touch: touch).frame(minHeight: room.statusRow)
-            ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid, tab: $tab,
-                         onWholeGrid: { page = .wholeGrid })
+            if case .all = whole?.place {
+                EmptyView()
+            } else {
+                ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid,
+                             isSelecting: showsWholeGrid && !room.isWholeGrid, tab: $tab,
+                             onWholeGrid: { showsWholeGrid.toggle() })
+            }
         case .card:
             MarkBar(session: session).frame(height: room.controls)
         }

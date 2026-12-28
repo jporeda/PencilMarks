@@ -109,7 +109,7 @@ struct AppDriver {
     /// each. Return goes on its own: sent with the text, letters are lost.
     func typeLines(_ lines: [String], file: StaticString = #filePath, line: UInt = #line) {
         for text in lines {
-            app.typeText(text)
+            if !text.isEmpty { app.typeText(text) }
             app.typeText("\n")
             checkRunning("typing \(text) and Return", file: file, line: line)
         }
@@ -143,7 +143,7 @@ struct AppDriver {
             if name != names.last { app.typeText("\n") }
         }
         tap("Done")
-        XCTAssertTrue(app.buttons["Delete Category"].waitForExistence(timeout: 4), "back on the category's sheet")
+        XCTAssertTrue(app.buttons["Import or Take Photo"].waitForExistence(timeout: 4), "back on the category's sheet")
         tap("Done")
         XCTAssertTrue(app.navigationBars["Add Category"].waitForNonExistence(timeout: 4), "the sheet closes")
     }
@@ -174,7 +174,7 @@ struct AppDriver {
         XCTAssertTrue(focused.waitForExistence(timeout: 4), "\(label) has no cursor", file: file, line: line)
         app.typeText(text)
         let filled = fields(label).matching(NSPredicate(format: "value CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(filled.waitForExistence(timeout: 4), "\(text) did not arrive in \(label)", file: file, line: line)
+        XCTAssertTrue(filled.waitForExistence(timeout: 4), "\(text) did not arrive in \(label). \(onScreen)", file: file, line: line)
         checkRunning("typing \(text) into \(label)", file: file, line: line)
     }
 
@@ -188,7 +188,7 @@ struct AppDriver {
     /// Checks what is filled in for a property on a name's page.
     func value(of property: String, is value: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", property, value)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 4), "\(property) is not \(value). \(onScreen)", file: file, line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 4), "\(property) is not \(value) but \(app.buttons[property].firstMatch.value ?? "gone"). \(onScreen)", file: file, line: line)
     }
 
     /// At the largest text a fill box shows Done only once the keyboard has gone.

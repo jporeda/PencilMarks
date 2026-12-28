@@ -246,6 +246,9 @@ struct RootRouteTests {
         let puzzle = UUID(), series = UUID()
         #expect(RootRoute.path(toPuzzle: puzzle, in: series) == [.series(series), .puzzle(puzzle)])
         #expect(RootRoute.path(toPuzzle: puzzle, in: nil) == [.puzzle(puzzle)])
+        #expect(RootRoute.puzzle(onScreenOf: [.series(series), .puzzle(puzzle)]) == puzzle)
+        #expect(RootRoute.puzzle(onScreenOf: [.series(series)]) == nil)
+        #expect(RootRoute.puzzle(onScreenOf: []) == nil)
     }
 
     @Test func whatTheSheetSaysItDid() {

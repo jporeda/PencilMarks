@@ -238,6 +238,12 @@ struct AddingBox: View {
         Binding { entry.text } set: { new in
             switch entry.edit(to: new) {
             case .typed: break
+            case .pressedReturn where entry.isEmpty:
+                // The field is cleared only when the text it was given changes,
+                // so it gets its own line break first. Otherwise it keeps the
+                // break, and loses the first letter of the next name with it.
+                entry.keepLineBreak()
+                Task { entry.dropLineBreak() }
             case .pressedReturn: add()
             case .pasted(let names):
                 entry.take(category.addItems(names))

@@ -3,11 +3,13 @@
 import SwiftUI
 import UIKit
 
-/// Says that a puzzle needs no clues in the app, with the two ways to add
+/// Says that a puzzle needs no clues in the app, with the ways to add
 /// them. For the Clues tab under the grid as well as the All Clues page.
 struct CluesEmptyView: View {
     let onType: () -> Void
     let onPaste: () -> Void
+    /// Reads clues from a page; without it there is no button for that.
+    var onImport: (() -> Void)?
 
     var body: some View {
         ScrollView {
@@ -20,6 +22,10 @@ struct CluesEmptyView: View {
                     .buttonStyle(PageButtonStyle(kind: .soft))
                 Button("Paste Clues", action: onPaste)
                     .buttonStyle(PageButtonStyle(kind: .soft))
+                if let onImport {
+                    Button("Import or Take Photo", action: onImport)
+                        .buttonStyle(PageButtonStyle(kind: .soft))
+                }
                 Text("Paste Clues: copy them first from a message, a web page or a document.")
                     .quietText()
             }

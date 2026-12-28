@@ -12,7 +12,6 @@ enum PuzzlePage: Hashable {
     case clue(Clue.ID)
     /// A name's properties and the clues that mention it.
     case clues(about: ItemRef)
-    case wholeGrid
     case solved(CheckResult)
 }
 
@@ -46,7 +45,6 @@ struct PuzzlePageView: View {
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
         case let .clues(item): NamePage(session: session, item: item, onClose: close, onRead: close)
-        case .wholeGrid: WholeGridPage(session: session, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,
                        onLeave: onLeave, onClose: close)

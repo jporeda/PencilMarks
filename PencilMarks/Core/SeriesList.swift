@@ -14,6 +14,9 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
     private(set) var icons: [String: ItemIcon] = [:]
     /// What can be filled in for each item, in the person's order.
     private(set) var properties: [ItemProperty] = []
+    /// Properties put away. Their values stay, for the puzzles made while they
+    /// were in use and for bringing them back.
+    private(set) var archivedProperties: [ArchivedProperty] = []
     /// What is filled in, by the item's `nameKey` and then the property's
     /// `key`. Nothing is stored for a value that is not given.
     private var values: [String: [String: String]] = [:]
@@ -34,6 +37,7 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
         items = try saved.decode([String].self, forKey: .items)
         icons = try saved.decodeIfPresent([String: ItemIcon].self, forKey: .icons) ?? [:]
         properties = try saved.decodeIfPresent([ItemProperty].self, forKey: .properties) ?? []
+        archivedProperties = try saved.decodeIfPresent([ArchivedProperty].self, forKey: .archivedProperties) ?? []
         values = try saved.decodeIfPresent([String: [String: String]].self, forKey: .values) ?? [:]
         giveMissingIcons()
     }
@@ -115,7 +119,9 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
         let name = try checkedItemName(item.name, replacing: nil)
         items.insert(name, at: min(item.index, items.count))
         icons[name.nameKey] = item.icon
-        for property in properties { values[name.nameKey, default: [:]][property.key] = item.values[property.key] }
+        for property in properties + archivedProperties.map(\.property) {
+            values[name.nameKey, default: [:]][property.key] = item.values[property.key]
+        }
     }
 
     /// Puts another name at a position, which keeps its icon and what is filled in. The caller
@@ -146,9 +152,12 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
         values[item.nameKey, default: [:]][property.uuidString] = line.isEmpty ? nil : line
     }
 
-    /// Adds a property at the end, with nothing filled in.
+    /// Adds a property at the end, with nothing filled in, or brings back the archived one with that name.
     @discardableResult
     mutating func addProperty(_ name: String) throws -> ItemProperty {
+        if let archived = archivedProperties.first(where: { $0.property.name.nameKey == name.nameKey }) {
+            return try bringBackProperty(archived.id)
+        }
         let property = ItemProperty(name: try checkedPropertyName(name, replacing: nil))
         properties.append(property)
         return property
@@ -173,27 +182,49 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
         properties.insert(properties.remove(at: index), at: place)
     }
 
-    /// Removes a property and its values. What it returns puts them back.
-    @discardableResult
-    mutating func removeProperty(_ id: ItemProperty.ID) throws -> RemovedProperty {
+    /// Puts a property away with its values.
+    mutating func archiveProperty(_ id: ItemProperty.ID, on date: Date = Date()) throws {
         let index = try propertyIndex(id)
-        let property = properties.remove(at: index)
-        let removed = RemovedProperty(property: property, index: index, values: values.compactMapValues { $0[property.key] })
-        for item in values.keys { values[item]?[property.key] = nil }
-        return removed
+        archivedProperties.append(ArchivedProperty(property: properties.remove(at: index), index: index, date: date))
     }
 
-    /// Puts a removed property back where it was, with its values.
-    mutating func restore(_ removed: RemovedProperty) throws {
-        _ = try checkedPropertyName(removed.property.name, replacing: nil)
-        properties.insert(removed.property, at: min(removed.index, properties.count))
-        for item in items { values[item.nameKey, default: [:]][removed.property.key] = removed.values[item.nameKey] }
+    /// Puts an archived property back where it was, with its values.
+    @discardableResult
+    mutating func bringBackProperty(_ id: ItemProperty.ID) throws -> ItemProperty {
+        guard let place = archivedProperties.firstIndex(where: { $0.id == id }) else { throw SeriesProblem.notFound }
+        let archived = archivedProperties[place]
+        _ = try checkedPropertyName(archived.property.name, replacing: nil)
+        archivedProperties.remove(at: place)
+        properties.insert(archived.property, at: min(archived.index, properties.count))
+        return archived.property
+    }
+
+    /// Removes a property for good, archived or not, with its values.
+    mutating func removeProperty(_ id: ItemProperty.ID) throws {
+        guard (properties + archivedProperties.map(\.property)).contains(where: { $0.id == id }) else { throw SeriesProblem.notFound }
+        properties.removeAll { $0.id == id }
+        archivedProperties.removeAll { $0.id == id }
+        for item in values.keys { values[item]?[id.uuidString] = nil }
+    }
+
+    /// The archived properties that a puzzle made on a date had, and that are filled in for an item.
+    func archivedProperties(for item: String, inPuzzleFrom date: Date) -> [ItemProperty] {
+        archivedProperties.filter { $0.date > date && value(of: $0.id, for: item) != nil }.map(\.property)
     }
 
     /// Takes another list's properties, and the values of the items both have.
     mutating func copyProperties(from other: SeriesList) {
         properties = other.properties
+        archivedProperties = other.archivedProperties
         values = other.values.filter { index(ofItem: $0.key) != nil }
+    }
+
+    /// Whether another list has the same properties in the same order, and the
+    /// same filled in for every item of this one.
+    func hasSameProperties(as other: SeriesList) -> Bool {
+        properties == other.properties && archivedProperties == other.archivedProperties && items.allSatisfy { item in
+            (properties + archivedProperties.map(\.property)).allSatisfy { value(of: $0.id, for: item) == other.value(of: $0.id, for: item) }
+        }
     }
 
     /// What stops a property having this name, or nil when it can.
