@@ -11,6 +11,8 @@ struct CategoryPage: View {
     let onClose: () -> Void
 
     @State private var index: Int
+    /// The size of the words before they grow to fill the page.
+    @ScaledMetric private var wordSize: CGFloat = 17
     @State private var series: PuzzleSeries?
     @State private var isUnreadable = false
 
@@ -24,33 +26,50 @@ struct CategoryPage: View {
     private var categories: [PuzzleCategory] { session.definition.categories }
 
     var body: some View {
-        let category = categories[index], list = session.list(ofCategory: index, in: series)
-        let facts = CategoryFacts.list(of: category, in: list, puzzleFrom: session.record.createdAt)
-        let icons = LetterColors.icons(for: session.definition, known: session.icons(in: series))
+        let category = categories[index]
         VStack(spacing: 0) {
             heading(category.name)
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(Array(facts.enumerated()), id: \.offset) { item, facts in
-                        let ref = ItemRef(category: index, item: item)
-                        Button { onEdit(ref) } label: { card(facts, icon: icons[ref] ?? .suggested(for: facts.item)) }
-                            .buttonStyle(.plain)
-                            .changesPuzzle(session)
-                            .accessibilityHint("Changes it in this puzzle")
-                    }
-                    if let note = note(for: category) { Text(note).quietText().frame(maxWidth: .infinity, alignment: .leading) }
+            // The largest words that stay on one line and fit without scrolling;
+            // then the usual size, which wraps, and scrolls when it must.
+            ViewThatFits(in: [.horizontal, .vertical]) {
+                ForEach(Self.scales, id: \.self) { items(of: category, scale: $0) }
+                ViewThatFits(in: .vertical) {
+                    items(of: category, scale: 1)
+                    ScrollView { items(of: category, scale: 1) }.scrollIndicatorsFlash(onAppear: true)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicatorsFlash(trigger: index)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             // Every category starts at its first item.
             .id(index)
+            if let note = note(for: category) {
+                Text(note).quietText().fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+            }
             controls
         }
         .accessibilityAction(.escape, onClose)
         .onAppear(perform: load)
+    }
+
+    /// How much larger than usual the words can be, largest first.
+    private static let scales: [CGFloat] = [1.8, 1.6, 1.45, 1.3, 1.15]
+
+    /// The items of a category, sharing all the height there is.
+    private func items(of category: PuzzleCategory, scale: CGFloat) -> some View {
+        let facts = CategoryFacts.list(of: category, in: session.list(ofCategory: index, in: series), puzzleFrom: session.record.createdAt)
+        let icons = LetterColors.icons(for: session.definition, known: session.icons(in: series))
+        return VStack(spacing: 8) {
+            ForEach(Array(facts.enumerated()), id: \.offset) { item, facts in
+                let ref = ItemRef(category: index, item: item)
+                Button { onEdit(ref) } label: { card(facts, icon: icons[ref] ?? .suggested(for: facts.item), scale: scale) }
+                    .buttonStyle(.plain)
+                    .changesPuzzle(session)
+                    .accessibilityHint("Changes it in this puzzle")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
 
     private func heading(_ name: String) -> some View {
@@ -68,23 +87,26 @@ struct CategoryPage: View {
         .padding(.vertical, 12)
     }
 
-    private func card(_ facts: CategoryFacts, icon: ItemIcon) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            ItemIconTile(icon: icon, name: facts.item, fontSize: 20, side: 34, corner: 9).accessibilityHidden(true)
+    private func card(_ facts: CategoryFacts, icon: ItemIcon, scale: CGFloat) -> some View {
+        let size = wordSize * scale, side = 34 * scale
+        return HStack(alignment: .top, spacing: 12) {
+            ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: 9 * scale).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(facts.item).font(.headline).fixedSize(horizontal: false, vertical: true).frame(minHeight: 34)
+                Text(facts.item).font(.system(size: size, weight: .semibold)).fixedSize(horizontal: false, vertical: true).frame(minHeight: side)
                 ForEach(facts.values, id: \.self) { value in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(value.name).foregroundStyle(PageColor.quietText)
                         Text(value.value).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
                     }
+                    .font(.system(size: size))
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "pencil").foregroundStyle(PageColor.link).frame(minHeight: 34).accessibilityHidden(true)
+            Image(systemName: "pencil").foregroundStyle(PageColor.link).frame(minHeight: side).accessibilityHidden(true)
         }
         .padding(12)
+        .frame(maxHeight: .infinity)
         .foregroundStyle(Color.primary)
         .background(PageColor.card, in: .rect(cornerRadius: 16))
         .contentShape(.rect(cornerRadius: 16))

@@ -364,6 +364,7 @@ and `+Check`. The rules and all wording are in `Core/`.
 - **Category page.** `CategoryPage` shows one category's items with the values the
   series has for them (`CategoryFacts`), starting at the people, with Return
   between the arrows to the other categories.
+  The items share the page's height, in the largest size whose words stay on one line. Tapping one opens `PuzzleItemBox`.
 - **Messages.** Marks show none. `FloatingStatus` is a card over the clue box for what ends a
   puzzle, a check that is running or failed, and on the whole grid the square under the finger.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.

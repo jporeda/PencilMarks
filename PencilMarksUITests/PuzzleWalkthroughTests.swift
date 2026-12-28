@@ -205,6 +205,10 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Next Category")
         driver.checkSays("2 of 4")
         XCTAssertTrue(app.staticTexts["Rooms"].exists)
+        // Rooms has no values, so its five items share the whole page.
+        let rooms = ["Library", "Kitchen", "Attic", "Cellar", "Hall"].map { app.buttons[$0].frame }
+        XCTAssertGreaterThan(rooms.map(\.height).reduce(0, +), app.frame.height * 0.5)
+        XCTAssertLessThan(rooms.map(\.maxY).max() ?? .infinity, places[0].minY)
         driver.tap("Previous Category")
         driver.tap("Previous Category")
         driver.checkSays("4 of 4")
