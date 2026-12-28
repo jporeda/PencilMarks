@@ -13,8 +13,11 @@ struct SeriesNameField: View {
     /// What the keyboard's Return key says.
     var submitLabel: SubmitLabel = .done
     let onReturn: () -> Void
-    /// The text when Return was last pressed.
+    /// The text when Return was last pressed, and when that was.
     @State private var returned: String?
+    @State private var returnedAt = Date.distantPast
+    /// How long a busy phone may take to clear the field on screen, in seconds.
+    private static let clearingTime: TimeInterval = 1
 
     var body: some View {
         TextField(name, text: singleLineText,
@@ -22,7 +25,10 @@ struct SeriesNameField: View {
             .submitLabel(submitLabel)
             .textInputAutocapitalization(.sentences)
             .autocorrectionDisabled()
-            .onSubmit(onReturn)
+            .onSubmit {
+                noteReturn(of: text)
+                onReturn()
+            }
             .accessibilityLabel(label ?? name)
     }
 
@@ -31,14 +37,20 @@ struct SeriesNameField: View {
         Binding {
             text
         } set: { new in
-            let result = SeriesNameText.singleLine(new, was: text, returned: returned)
+            let result = SeriesNameText.singleLine(new, was: text, returned: returned,
+                                                   isClearing: Date.now.timeIntervalSince(returnedAt) < Self.clearingTime)
             text = result.text
             if result.pressedReturn {
-                // Return pressed again on the empty field leaves the name to look for.
-                if !result.text.isEmpty { returned = result.text }
+                noteReturn(of: result.text)
                 onReturn()
             }
         }
+    }
+
+    /// Return pressed again on the empty field leaves the name to look for.
+    private func noteReturn(of name: String) {
+        guard !name.isEmpty else { return }
+        (returned, returnedAt) = (name, .now)
     }
 }
 
@@ -81,11 +93,17 @@ enum SeriesNameText {
     ///
     /// `returned` is the text Return was last pressed on. Letters typed
     /// before a field shows that it was cleared come after that text and a
-    /// line break; only the letters are kept.
-    static func singleLine(_ new: String, was old: String, returned: String? = nil) -> (text: String, pressedReturn: Bool) {
+    /// line break; only the letters are kept. While the field `isClearing`,
+    /// just after Return, they are kept too when there is no line break.
+    static func singleLine(_ new: String, was old: String, returned: String? = nil,
+                           isClearing: Bool = false) -> (text: String, pressedReturn: Bool) {
         if let returned, !returned.isEmpty, old != returned, new.hasPrefix(returned + "\n") {
             let typed = String(new.dropFirst(returned.count + 1))
             return typed.isEmpty ? (returned, true) : singleLine(typed, was: old)
+        }
+        if isClearing, let returned, !returned.isEmpty, !old.hasPrefix(returned), new.count > returned.count,
+           new.hasPrefix(returned + old) {
+            return singleLine(String(new.dropFirst(returned.count)), was: old)
         }
         guard new.contains(where: \.isNewline) else { return (new, false) }
         if new.components(separatedBy: .newlines).joined() == old { return (old, true) }

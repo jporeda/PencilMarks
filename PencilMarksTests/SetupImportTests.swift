@@ -84,4 +84,17 @@ struct SetupImportTests {
         #expect(SeriesNameText.singleLine("Zed\n\nYa", was: "", returned: "Zed").text == "Ya", "Return pressed twice")
         #expect(SeriesNameText.singleLine("Zed\nYan", was: "", returned: nil).text == "Zed Yan", "a pasted name")
     }
+
+    /// The field can show the last name without its line break for a moment more.
+    @Test func lettersTypedAfterANameStillBeingClearedStartTheNextName() {
+        func typed(_ new: String, was old: String, isClearing: Bool = true) -> String {
+            SeriesNameText.singleLine(new, was: old, returned: "Ada", isClearing: isClearing).text
+        }
+        #expect(typed("AdaB", was: "") == "B")
+        #expect(typed("AdaBe", was: "B") == "Be")
+        #expect(typed("AdaBen", was: "") == "Ben", "several letters at once")
+        #expect(typed("AdaBen", was: "", isClearing: false) == "AdaBen", "a name pasted later")
+        #expect(typed("Adam", was: "Ada") == "Adam", "a longer name typed letter by letter")
+        #expect(typed("Ada", was: "Ad") == "Ada", "the same name again")
+    }
 }
