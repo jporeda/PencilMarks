@@ -3,9 +3,12 @@
 
 import SwiftUI
 
-/// "Each clue starts with", and the choice. On two lines when one is too narrow.
+/// "Each clue starts with", or "Each statement starts with", and the choice. On two lines when one is too narrow.
 struct ClueSplitMenu: View {
     @Binding var split: ClueSplit
+    var kind = Clue.Kind.clue
+
+    private var question: String { "Each \(kind.name.lowercased()) starts with" }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -23,12 +26,12 @@ struct ClueSplitMenu: View {
     }
 
     private var title: some View {
-        Text("Each clue starts with").accessibilityHidden(true)
+        Text(question).accessibilityHidden(true)
     }
 
     private var menu: some View {
         Menu {
-            Picker("Each clue starts with", selection: $split) {
+            Picker(question, selection: $split) {
                 ForEach(ClueSplit.allCases) { Text($0.label).tag($0) }
             }
         } label: {
@@ -44,7 +47,7 @@ struct ClueSplitMenu: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .accessibilityLabel("Each clue starts with")
+        .accessibilityLabel(question)
         .accessibilityValue(split.label)
     }
 }
@@ -56,7 +59,7 @@ struct FoundCluesList: View {
     var body: some View {
         if !clues.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("The Clues").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(Clue.statementWords(of: clues[0]) == nil ? "The Clues" : "The Statements").font(.headline).accessibilityAddTraits(.isHeader)
                 ForEach(Array(clues.enumerated()), id: \.offset) { index, clue in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("\(index + 1).").monospacedDigit().foregroundStyle(PageColor.quietText)
@@ -73,10 +76,12 @@ struct FoundCluesList: View {
 
 /// The words about what was found.
 enum ClueSplitWording {
-    static func found(_ count: Int, leftOut: [String]) -> String {
-        let found = "Clues found: \(count)."
+    /// `statements` is nil on a page that has none to look for, and `clues` on one of statements.
+    static func found(_ clues: Int?, statements: Int? = nil, leftOut: [String]) -> String {
+        let found = [clues.map { "Clues found: \($0)." }, statements.map { "Statements found: \($0)." }].compactMap(\.self).joined(separator: " ")
+        let kind = clues == nil ? "statement" : "clue"
         guard let first = leftOut.first else { return found + " They are listed below." }
         let what = leftOut.count == 1 ? "“\(first)” is" : "The first \(leftOut.count) lines are"
-        return found + " \(what) before the first clue and not used."
+        return found + " \(what) before the first \(kind) and not used."
     }
 }

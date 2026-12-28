@@ -9,6 +9,8 @@ enum ImportPurpose {
     case newPuzzle
     /// Adding its clues to the puzzle that is open.
     case clues
+    /// The same for statements.
+    case statements
     /// Adding items to a category, which is as it was when the screen opened.
     case items(SeriesList)
     /// Adding a category to a series, given the categories it has at the time.
@@ -18,6 +20,7 @@ enum ImportPurpose {
         switch self {
         case .newPuzzle: "Import Puzzle"
         case .clues: "Import Clues"
+        case .statements: "Import Statements"
         case .items: "Import Items"
         case .category: "Import Category"
         }
@@ -28,6 +31,7 @@ enum ImportPurpose {
         switch self {
         case .newPuzzle: "Pencil Marks reads the clues from the page. You type the categories and items yourself on a later screen."
         case .clues: "Pencil Marks reads the clues from the page. You check them before they are added to this puzzle."
+        case .statements: "Pencil Marks reads the statements from the page. You check them before they are added to this puzzle."
         case .items(let list): "Pencil Marks reads a list of items from the page. You check them before they are added to \(list.name)."
         case .category: "Pencil Marks reads a category and its items from the page. You check them before they are added."
         }
@@ -38,6 +42,7 @@ enum ImportPurpose {
         switch self {
         case .newPuzzle: "the puzzle"
         case .clues: "the clues"
+        case .statements: "the statements"
         case .items: "the items"
         case .category: "the category"
         }
@@ -45,7 +50,7 @@ enum ImportPurpose {
 }
 
 /// Reads a puzzle page and hands back a `PuzzleDraft` for the person to check.
-/// For `.clues` only the draft's clues are of use. For `.items` and
+/// For `.clues` and `.statements` only the draft's `clueTexts` are of use. For `.items` and
 /// `.category` it hands back what to add, once the person has checked it.
 struct ImportPuzzleScreen: View {
     var purpose = ImportPurpose.newPuzzle
@@ -116,7 +121,10 @@ struct ImportPuzzleScreen: View {
         }
         // Swiping the sheet down would lose the text without asking.
         .interactiveDismissDisabled(model.step != .choosing)
-        .onAppear { model.readsCards = isForCategory }
+        .onAppear {
+            model.readsCards = isForCategory
+            if case .statements = purpose { model.wantsStatements = true }
+        }
         .onChange(of: photo) { _, item in read(item) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { cameraProblem = ImportCameraProblem.current() }
@@ -210,7 +218,7 @@ struct ImportPuzzleScreen: View {
     /// Goes on with the checked text.
     private func use() {
         switch purpose {
-        case .newPuzzle, .clues: onFinish(model.draft)
+        case .newPuzzle, .clues, .statements: onFinish(model.draft)
         case .items(let list): listed = CategoryImport(names: model.itemNames, category: list.name)
         case .category: listed = CategoryImport(names: model.itemNames, category: "")
         }
@@ -242,7 +250,7 @@ struct ImportPuzzleScreen: View {
 
     private var isForCategory: Bool {
         switch purpose {
-        case .newPuzzle, .clues: false
+        case .newPuzzle, .clues, .statements: false
         case .items, .category: true
         }
     }
@@ -253,7 +261,7 @@ struct ImportPuzzleScreen: View {
 
     private var lists: [SeriesList] {
         switch purpose {
-        case .newPuzzle, .clues: []
+        case .newPuzzle, .clues, .statements: []
         case .items(let list): [list]
         case .category(let lists): lists()
         }

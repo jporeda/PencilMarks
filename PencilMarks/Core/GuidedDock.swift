@@ -181,8 +181,8 @@ struct GuidedDock: Hashable, Sendable {
                 return GuidedDock(message: "Next: the clues", main: takePhoto("Take Photo of the Clues", .clues, facts),
                                   first: choosePhoto(.clues), second: type)
             }
-            return GuidedDock(message: OrganizeWording.count(count, "clue") + " found",
-                              main: .init(title: count == 1 ? "Check the Clue" : "Check the \(count) Clues", symbol: "checkmark", action: .open(.clues)),
+            return GuidedDock(message: ClueCount.words(work.clues.texts) + " found",
+                              main: .init(title: count == 1 ? "Check the Clue" : work.clues.hasStatements ? "Check All \(count)" : "Check the \(count) Clues", symbol: "checkmark", action: .open(.clues)),
                               first: choosePhoto(.clues), second: type)
         case .save:
             return saving(facts)
@@ -300,8 +300,9 @@ struct GuidedDock: Hashable, Sendable {
         let page = takePhoto(count == 0 ? "Take Photo" : "Next Page", .clues, facts)
         if work.waiting.contains(where: { $0.purpose == .clues || $0.purpose == .cluesAgain }) { return reading(work, first: text, second: page) }
         let stale = work.staleNames.first.map { "Clue \($0.clue + 1) says \($0.name), which isn’t in the puzzle now." }
-        let found = count == 0 ? "No clues yet. Take a photo of them, or type them." : OrganizeWording.count(count, "clue") + " found"
-        let use = GuidedDockButton(title: count == 0 ? "Use These Clues" : count == 1 ? "Use This Clue" : "Use These \(count) Clues",
+        let found = count == 0 ? "No clues yet. Take a photo of them, or type them." : ClueCount.words(work.clues.texts) + " found"
+        let use = GuidedDockButton(title: count == 0 ? "Use These Clues" : count == 1 ? "Use This Clue"
+                                       : work.clues.hasStatements ? "Use These \(count)" : "Use These \(count) Clues",
                                    symbol: "checkmark", action: .useClues)
         return GuidedDock(message: stale ?? found, main: use.off(if: count == 0 ? "There are no clues yet." : nil), first: text, second: page)
     }

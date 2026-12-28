@@ -28,6 +28,12 @@ final class ImportModel {
     var text = ""
     /// How the clues in the text are told apart: as found, or as the person chose.
     var split = ClueSplit.lines
+    /// The same for the statements.
+    var statementSplit = ClueSplit.names
+    /// What the text is: as found, or as the person chose.
+    var contents = PageContents.clues
+    /// The person asked for statements, so a page without headings is taken to be them.
+    var wantsStatements = false
     private(set) var skippedPages = 0
     /// What the pages laid out in cards say, one for each heading.
     private(set) var pages: [PageCards] = []
@@ -46,17 +52,22 @@ final class ImportModel {
     /// Whether the person has changed the recognized text.
     var hasEdits: Bool { step == .reviewing && text != readText }
 
-    var clueCount: Int { draft.clueTexts.count }
+    /// How many clues the text has; nil when it is all statements.
+    var clueCount: Int? { contents == .statements ? nil : draft.clueTexts.count { Clue.statementWords(of: $0) == nil } }
+
+    /// How many statements the text has; nil when it is all clues.
+    var statementCount: Int? { contents == .clues ? nil : draft.clueTexts.count { Clue.statementWords(of: $0) != nil } }
 
     /// The names in the text, one from each line, or from a line of several with commas.
     var itemNames: [String] { PastedNames.names(in: text) ?? [text.trimmed].filter { !$0.isEmpty } }
 
-    var draft: PuzzleDraft { ImportDraftBuilder.draft(from: text, split: split) }
+    var draft: PuzzleDraft { ImportDraftBuilder.draft(from: text, as: contents, split: split, statementSplit: statementSplit) }
 
-    /// Lines above the first number or bullet, which are used for nothing but the title.
+    /// Lines above the first number, bullet or name, which are used for nothing but the title.
     var linesLeftOut: [String] {
         let title = draft.title
-        return split.linesLeftOut(of: text).filter { $0 != title }
+        let parts = PageParts(text, as: contents)
+        return (split.linesLeftOut(of: parts.clues) + statementSplit.linesLeftOut(of: parts.statements)).filter { $0 != title }
     }
 
     /// Reads what `load` produces; a nil result means nothing was chosen.
@@ -124,7 +135,12 @@ final class ImportModel {
         }
         text = cleaned
         readText = cleaned
-        split = .found(in: cleaned)
+        contents = .found(in: cleaned)
+        if wantsStatements, contents == .clues { contents = .statements }
+        let parts = PageParts(cleaned, as: contents)
+        // The text as clues too, so that the rule is right when the person says that is what it is.
+        split = .found(in: contents == .both ? parts.clues : PageParts(cleaned, as: .clues).clues)
+        statementSplit = .found(inStatements: contents == .clues ? parts.clues : parts.statements)
         skippedPages = result.skippedPages
         pages = readsCards ? Self.joined(result.cards) : []
         for index in pages.indices { pages[index].markUnknownWords(KnownWords().contains) }

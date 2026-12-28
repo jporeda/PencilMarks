@@ -179,7 +179,7 @@ struct NamePage: View {
 
     private var cluesTitle: String {
         session.clues.isEmpty ? "This puzzle has no clues yet."
-            : NumberedClue.title(count: session.clues(about: item).count, about: name)
+            : NumberedClue.title(of: session.clues(about: item), about: name)
     }
 
     private var clueRows: some View {

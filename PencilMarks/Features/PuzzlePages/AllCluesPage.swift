@@ -22,10 +22,10 @@ struct AllCluesPage: View {
     @State private var tab: AllCluesTab
     /// The name found with "Find a Name", whose page then covers this one.
     @State private var name: ItemRef?
-    @State private var isTypingClues: Bool
+    @State private var typing: Clue.Kind?
     @State private var isTypingNotes = false
     @State private var isPasteEmpty = false
-    @State private var isImporting = false
+    @State private var importing: ImportPurpose?
     @FocusState private var focus: ClueListField?
 
     /// Opens at `tab`. `isTypingClues` opens the field for typing clues at once.
@@ -35,7 +35,7 @@ struct AllCluesPage: View {
         self.onEdit = onEdit
         self.onClose = onClose
         _tab = State(initialValue: tab)
-        _isTypingClues = State(initialValue: isTypingClues)
+        _typing = State(initialValue: isTypingClues ? .clue : nil)
     }
 
     var body: some View {
@@ -57,8 +57,8 @@ struct AllCluesPage: View {
                 AllCluesTabs(tab: $tab)
                 switch tab {
                 case .clues:
-                    ClueList(session: session, isTypingClues: $isTypingClues,
-                             focus: $focus, onPaste: paste, onImport: { isImporting = true }, onRead: onClose, onName: { name = $0 })
+                    ClueList(session: session, typing: $typing,
+                             focus: $focus, onPaste: paste, onImport: { importing = .clues }, onRead: onClose, onName: { name = $0 })
                 case .matches:
                     MatchesTable(session: session, onOpen: onClose)
                 case .notes:
@@ -68,18 +68,21 @@ struct AllCluesPage: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { if tab == .clues { DeletedClueBar(session: session) } }
         }
         .nothingToPasteAlert(isPresented: $isPasteEmpty)
-        .sheet(isPresented: $isImporting) {
-            ImportPuzzleScreen(purpose: .clues, onFinish: take, onCancel: { isImporting = false })
+        .sheet(isPresented: Binding { importing != nil } set: { if !$0 { importing = nil } }) {
+            ImportPuzzleScreen(purpose: importing ?? .clues, onFinish: take, onCancel: { importing = nil })
                 .presentationSizing(.page)
         }
     }
 
-    /// The ways to add clues.
+    /// The ways to add clues and statements.
     private var addMenu: some View {
         Menu {
-            Button("Type Clues", systemImage: "keyboard") { isTypingClues = true }
+            Button("Type Clues", systemImage: "keyboard") { typing = .clue }
             Button("Paste Clues", systemImage: "doc.on.clipboard", action: paste)
-            Button("Import or Take Photo", systemImage: "doc.viewfinder") { isImporting = true }
+            Button("Import or Take Photo", systemImage: "doc.viewfinder") { importing = .clues }
+            Divider()
+            Button("Type Statements", systemImage: "quote.bubble") { typing = .statement }
+            Button("Import Statements", systemImage: "doc.viewfinder") { importing = .statements }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 20, weight: .semibold))
@@ -90,14 +93,15 @@ struct AllCluesPage: View {
         }
         .buttonStyle(.plain)
         .changesPuzzle(session)
-        .accessibilityLabel("Add Clues")
+        .accessibilityLabel("Add Clues or Statements")
     }
 
-    /// Adds the clues read from a page, or opens the field when the person would rather type.
+    /// Adds the clues and statements read from a page, or opens the field when the person would rather type.
     private func take(_ draft: PuzzleDraft) {
-        isImporting = false
+        let kind: Clue.Kind = if case .statements = importing { .statement } else { .clue }
+        importing = nil
         session.addClues(draft.clueTexts)
-        if draft.clueTexts.isEmpty { isTypingClues = true }
+        if draft.clueTexts.isEmpty { typing = kind }
     }
 
     private func paste() {

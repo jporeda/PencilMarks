@@ -65,17 +65,13 @@ struct SetupCluesSection: View {
             Text("Clues (optional)")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Type or paste them all here, one per line. With numbers or bullets, a clue can run over several lines.")
+                Text("Type or paste them all here, one per line. With numbers or bullets, a clue can run over several lines. For a statement, start with “Statement:”.")
                 Text(status)
             }
         }
     }
 
     private var countText: String {
-        switch form.draft.clueTexts.count {
-        case 0: "No clues yet"
-        case 1: "1 clue found"
-        case let count: "\(count) clues found"
-        }
+        form.draft.clueTexts.isEmpty ? "No clues yet" : ClueCount.words(form.draft.clueTexts) + " found"
     }
 }

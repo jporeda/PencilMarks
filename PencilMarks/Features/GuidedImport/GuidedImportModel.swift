@@ -254,8 +254,8 @@ final class GuidedImportModel {
             let count = category.found.items.count, open = category.found.questions.count - category.answered
             announcement = OrganizeWording.count(count, "item") + " read" + (open > 0 ? ", \(open) to check" : "")
             if work.place == .puzzle { change { $0.place = category.openQuestion == nil ? .category(id) : .question(id) } }
-        case .clues(let count):
-            announcement = OrganizeWording.count(count, "clue") + " found"
+        case .clues:
+            announcement = ClueCount.words(work.clues.texts) + " found"
             if work.place == .puzzle, photo.purpose == .clues || photo.purpose == .cluesAgain { change { $0.place = .clues } }
         case .asked(let page):
             announcement = "This looks like clues"

@@ -24,7 +24,8 @@ extension SearchSource {
         let records = try LibraryRecords(in: context)
         self.init(library: records.contents)
         for puzzle in records.puzzles {
-            puzzleTexts[puzzle.id] = StoredText(notes: puzzle.notes, clues: puzzle.cluesData, definition: puzzle.definitionData)
+            puzzleTexts[puzzle.id] = StoredText(notes: puzzle.notes, clues: puzzle.cluesData, statements: puzzle.statementsData,
+                                                  definition: puzzle.definitionData)
         }
         for series in records.series { seriesLists[series.id] = series.listsData }
     }

@@ -6,8 +6,8 @@ import SwiftUI
 /// Every clue in number order.
 struct ClueList: View {
     let session: GridPuzzleSession
-    /// True while the field for typing clues is open.
-    @Binding var isTypingClues: Bool
+    /// What the open field is for typing; nil while there is none.
+    @Binding var typing: Clue.Kind?
     var focus: FocusState<ClueListField?>.Binding
     let onPaste: () -> Void
     let onImport: () -> Void
@@ -43,8 +43,8 @@ struct ClueList: View {
 
     var body: some View {
         Group {
-            if session.clues.isEmpty && !isTypingClues {
-                CluesEmptyView(onType: { isTypingClues = true }, onPaste: onPaste, onImport: onImport,
+            if session.clues.isEmpty && typing == nil {
+                CluesEmptyView(onType: { typing = .clue }, onPaste: onPaste, onImport: onImport,
                                isLocked: session.lock != nil)
             } else {
                 list
@@ -77,13 +77,14 @@ struct ClueList: View {
                     proxy.scrollTo(id, anchor: .top)
                 }
             }
-            .onChange(of: session.clues.last?.id) { _, last in
-                guard isTypingClues, let last else { return }
+            .onChange(of: session.clues.map(\.id)) { old, new in
+                // Not always the last of the list: statements come after the clues.
+                guard typing != nil, let last = new.last(where: { !old.contains($0) }) else { return }
                 // Once the list has the new row; before that it can't be scrolled to.
                 Task { withAnimation { proxy.scrollTo(last, anchor: Self.aboveKeyboard) } }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isTypingClues { newClueField }
+                if let typing { newField(typing) }
             }
         }
     }
@@ -113,16 +114,16 @@ struct ClueList: View {
 
     /// Under the list, not in it: a field in the list loses the keyboard
     /// when the clue it added pushes it down.
-    private var newClueField: some View {
+    private func newField(_ kind: Clue.Kind) -> some View {
         HStack(alignment: .bottom) {
-            TextField("Type a clue", text: $newClue, axis: .vertical)
+            TextField("Type a \(kind.name.lowercased())", text: $newClue, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .focused(focus, equals: .newClue)
                 .frame(minHeight: 44)
-                .accessibilityLabel("New clue")
+                .accessibilityLabel("New \(kind.name.lowercased())")
                 .onChange(of: newClue) { old, value in
                     // Return types a line break in a wrapping field: take it as "add".
-                    let (added, rest) = ClueDrafts.taking(value, was: old)
+                    let (added, rest) = ClueDrafts.taking(value, was: old, kind: kind)
                     // What can't be added stays in the field.
                     guard rest != value, session.canChange() else { return }
                     newClue = rest
@@ -136,7 +137,7 @@ struct ClueList: View {
             Button("Add", action: commitNewClue)
                 .buttonStyle(PageButtonStyle(kind: .solid, isWide: false))
                 .fixedSize()
-                .accessibilityLabel("Add Clue")
+                .accessibilityLabel("Add \(kind.name)")
         }
         .changesPuzzle(session)
         .padding(.horizontal, 16)
@@ -149,7 +150,7 @@ struct ClueList: View {
     private func commitNewClue() {
         // What can't be added stays in the field, not lost.
         guard session.canChange() else { return }
-        let added = ClueDrafts.newClues(from: newClue)
+        let added = ClueDrafts.newClues(from: newClue, kind: typing ?? .clue)
         newClue = ""
         session.addClues(added)
     }
@@ -158,7 +159,7 @@ struct ClueList: View {
         switch old {
         case .newClue:
             commitNewClue()
-            isTypingClues = false
+            typing = nil
         case let .editing(id, part):
             // Every change is already saved; this only closes the editor.
             if new != old, edit?.id == id, edit?.part == part { edit = nil }

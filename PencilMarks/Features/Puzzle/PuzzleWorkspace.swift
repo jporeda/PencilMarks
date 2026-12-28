@@ -146,7 +146,7 @@ struct PuzzleWorkspace: View {
     private func clueHeight(width: CGFloat) -> CGFloat {
         guard !typeSize.isAccessibilitySize, !session.clues.isEmpty else { return 0 }
         let contents = session.clues.enumerated().map { index, clue in
-            ClueBoxHeight.Content(place: "\(index + 1)/\(session.clues.count)", text: clue.text, note: clue.note,
+            ClueBoxHeight.Content(place: "\(index + 1)/\(session.clues.count)", text: clue.shownText, note: clue.note,
                                   pairs: session.hasSeveralSections(clue) ? session.places(in: clue).map(\.title) : [])
         }
         return cache.clueHeight(for: ClueBoxHeight(contents: contents, width: min(width, PuzzleRoom.widest) - 16,

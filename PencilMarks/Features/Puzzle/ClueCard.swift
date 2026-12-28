@@ -84,9 +84,9 @@ struct ClueCard: View {
     private var clueView: some View {
         if let index = session.clues.firstIndex(where: { $0.id == session.place.clueID }) {
             let clue = session.clues[index]
-            words(clue.text)
-                .accessibilityLabel("Clue \(index + 1): \(clue.text)")
-                .accessibilityValue(clue.state.shown.word)
+            words(clue.shownText)
+                .accessibilityLabel("\(clue.kind.name) \(index + 1): \(clue.text)")
+                .accessibilityValue(clue.stateWord)
             HStack(spacing: 8) {
                 step("Previous Clue", symbol: "chevron.left", by: -1, isPossible: session.openClue(by: -1) != nil)
                 Text("\(index + 1)/\(session.clues.count)")
@@ -97,7 +97,7 @@ struct ClueCard: View {
                     .frame(maxWidth: .infinity)
                 step("Next Clue", symbol: "chevron.right", by: 1, isPossible: session.openClue(by: 1) != nil)
                 more { page = .clue(clue.id) }
-                    .accessibilityLabel("More for Clue \(index + 1)")
+                    .accessibilityLabel("More for \(clue.kind.name) \(index + 1)")
             }
         } else {
             words(session.clues.isEmpty ? "No clues in the app." : "Every clue is done.")

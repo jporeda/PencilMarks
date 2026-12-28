@@ -29,7 +29,8 @@ struct GuidedCluesContent: View {
     }
 
     private func row(_ index: Int, _ clue: String, stale: [String]) -> some View {
-        Button {
+        let entry = Clue(line: clue)
+        return Button {
             model.change { $0.open(.clue(index)) }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -50,8 +51,8 @@ struct GuidedCluesContent: View {
         }
         .buttonStyle(.plain)
         .id(GuidedCluesContent.rowID(index))
-        .accessibilityLabel("Clue \(index + 1). \(clue)" + (stale.isEmpty ? "" : ". Still says \(stale.joined(separator: ", "))"))
-        .accessibilityHint("Changes the clue")
+        .accessibilityLabel("\(entry.kind.name) \(index + 1). \(entry.text)" + (stale.isEmpty ? "" : ". Still says \(stale.joined(separator: ", "))"))
+        .accessibilityHint("Changes the \(entry.kind.name.lowercased())")
     }
 
     /// Names a clue's row, to scroll to it.
@@ -79,7 +80,7 @@ struct GuidedCluesTextPage: View {
                 .background(PageColor.card, in: .rect(cornerRadius: 16))
                 .padding(.horizontal, GuidedSize.margin)
                 .accessibilityLabel("The clues")
-            Text("Clues found: \(model.work.clues.texts.count).")
+            Text(ClueCount.words(model.work.clues.texts) + " found. Statements come after a line that says Statements.")
                 .font(.subheadline).foregroundStyle(PageColor.quietText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, GuidedSize.margin * 2)

@@ -18,13 +18,25 @@ struct ImportReviewView: View {
             Text("Check the Text")
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(isItems ? "Fix any mistakes and delete anything that is not an item." : "Fix any mistakes and delete anything that is not a clue.")
+            Text(isItems ? "Fix any mistakes and delete anything that is not an item." : "Fix any mistakes and delete anything that is not a clue or a statement.")
             if isNewPuzzle { Text("You will type the categories and items on the next screen.") }
             if model.skippedPages > 0 {
                 Label("Only the first \(ImportDocumentReader.maxPDFPages) pages were read.",
                       systemImage: "exclamationmark.triangle")
             }
-            if !isItems { ClueSplitMenu(split: $model.split) }
+            if !isItems {
+                Picker("The page has", selection: $model.contents) {
+                    ForEach(PageContents.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(minHeight: 44)
+                // One row whatever is chosen, so the text doesn't move. With both, it is about the clues.
+                if model.contents == .statements {
+                    ClueSplitMenu(split: $model.statementSplit, kind: .statement)
+                } else {
+                    ClueSplitMenu(split: $model.split)
+                }
+            }
             TextEditor(text: $model.text)
                 .focused($isEditing)
                 // It would change names it doesn't know.
@@ -35,7 +47,7 @@ struct ImportReviewView: View {
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityLabel("Text from the page")
             Text(isItems ? "Items found: \(count). Each item is on its own line."
-                 : ClueSplitWording.found(count, leftOut: model.linesLeftOut))
+                 : ClueSplitWording.found(model.clueCount, statements: model.statementCount, leftOut: model.linesLeftOut))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Room for two lines, so the buttons stay put as the words change.
                 .frame(minHeight: noteHeight, alignment: .top)
@@ -58,7 +70,7 @@ struct ImportReviewView: View {
 
     private var isItems: Bool {
         switch purpose {
-        case .newPuzzle, .clues: false
+        case .newPuzzle, .clues, .statements: false
         case .items, .category: true
         }
     }
@@ -67,12 +79,19 @@ struct ImportReviewView: View {
         if case .newPuzzle = purpose { true } else { false }
     }
 
-    private var count: Int { isItems ? model.itemNames.count : model.clueCount }
+    private var count: Int { isItems ? model.itemNames.count : (model.clueCount ?? 0) + (model.statementCount ?? 0) }
+
+    /// "10 Clues", "1 Statement" or "10 Clues and 5 Statements".
+    private var addedWords: String {
+        let parts = [(model.clueCount, "Clue"), (model.statementCount, "Statement")].compactMap { count, word in count.map { ($0, word) } }
+        let some = parts.filter { $0.0 > 0 }
+        return OrganizeWording.list((some.isEmpty ? Array(parts.prefix(1)) : some).map { OrganizeWording.count($0.0, $0.1) })
+    }
 
     private var useTitle: String {
         switch purpose {
         case .newPuzzle: "Use This Text"
-        case .clues: count == 1 ? "Add 1 Clue" : "Add \(count) Clues"
+        case .clues, .statements: "Add " + addedWords
         case .items, .category: count == 1 ? "Check 1 Item" : "Check \(count) Items"
         }
     }

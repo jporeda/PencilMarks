@@ -50,6 +50,7 @@ private struct LibraryCopy: Sendable {
         let isFinished: Bool
         let definition: Data
         let clues: Data
+        let statements: Data?
         let made: Data?
         let work: Data
         let help: Data
@@ -61,6 +62,7 @@ private struct LibraryCopy: Sendable {
             isFinished = record.isFinished
             definition = record.definitionData
             clues = record.cluesData
+            statements = record.statementsData
             made = record.madeCluesData
             work = record.workData
             help = record.helpData
@@ -71,7 +73,7 @@ private struct LibraryCopy: Sendable {
             do {
                 return PuzzleCSVEntry(series: series, title: title,
                                       categories: try decoder.decode(GridDefinition.self, from: definition).categories,
-                                      clues: try decoder.decode([Clue].self, from: clues),
+                                      clues: try Clue.list(clues: clues, statements: statements, decoder: decoder),
                                       made: made.flatMap { try? decoder.decode([MadeClue].self, from: $0) } ?? [],
                                       marks: try decoder.decode(GridWork.self, from: work).marks,
                                       help: try decoder.decode(HelpSettings.self, from: help),
@@ -241,7 +243,7 @@ extension PuzzleStore {
                 let series = puzzle.series.isEmpty ? nil : changed[puzzle.series.nameKey]
                 let draft = PuzzleDraft(title: puzzle.title, categories: puzzle.categories, clueTexts: [])
                 let record = try insertGridPuzzle(from: draft, in: series, made: [])
-                record.cluesData = try encoder.encode(puzzle.clues)
+                try record.setClues(puzzle.clues)
                 record.madeCluesData = try encoder.encode(puzzle.made)
                 record.workData = try encoder.encode(GridWork(marks: puzzle.marks))
                 record.helpData = try encoder.encode(puzzle.help)

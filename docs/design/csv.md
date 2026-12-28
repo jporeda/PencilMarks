@@ -32,6 +32,7 @@ The columns are Series, Number, Puzzle, Part and then details. Each puzzle has s
 |---|---|
 | Category | its name, then its items |
 | Clue | words, Not done / Partly done / Done, note, the number of its Clue data |
+| Statement | words, Not marked / True / False, note |
 | Clue data | words, number, the clue as JSON: lets the app check a puzzle it made |
 | Match, Cross | category, item, category, item |
 | Help | the switches that are on |

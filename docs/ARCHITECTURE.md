@@ -630,6 +630,29 @@ an empty line. In one import all clues start the same way. `ClueSplit.found(in:)
 picks one, and `ClueSplitMenu` lets the person change it, which
 `ImportDraftBuilder` applies to the text again.
 
+### Statements
+
+A statement is what someone in the puzzle says, which is true or false. It is a
+`Clue` whose `truth` (`StatementTruth`) isn't nil, so every list, the box, the
+highlight, notes and search treat it as they do a clue. What differs:
+
+- `Clue.inOrder` keeps statements after the clues, in one numbered list. The
+  session applies it to every change, so no other code has to.
+- It is stored apart, in `PuzzleRecord.statementsData`. A version of the app that
+  doesn't know the field shows the puzzle without them and leaves them alone, so
+  `StoredFormat.current` stays as it is.
+- Its `state` is always not done. So it is never hidden, passed over or counted
+  as done. `StatementButtons` stands where a clue has its circle.
+- In text it is a line that starts with "Statement:" (`Clue.init(line:)`,
+  `Clue.shownText`). `PuzzleDraft.clueTexts`, the clue box of the forms and the
+  guided import hold such lines, so none of them needs a second list.
+
+`PageParts` cuts a text at the headings "Clues" and "Statements", and
+`PageContents` is what the page is taken to be, which the person can change.
+Statements are told apart by `ClueSplit.names`: a name and a colon at the start
+of a line. In a CSV file a statement has rows of its own part, Statement, with
+True, False or Not marked.
+
 ## Putting a puzzle together from photos (guided import)
 
 "Photograph Step by Step" on a series' New Puzzle screen (`NewPuzzleSheet`; `PhotosRow` is its

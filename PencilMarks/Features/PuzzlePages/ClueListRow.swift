@@ -1,4 +1,4 @@
-// One clue in the All Clues list: its state, words, note and "..." menu.
+// One clue or statement in the All Clues list: its state, words, note and "..." menu.
 
 import SwiftUI
 
@@ -56,7 +56,7 @@ struct ClueDoneButton: View {
     }
 }
 
-/// A single clue. At accessibility text sizes the circle and the menu have
+/// A single clue, or a statement with True and False in place of the circle. At accessibility text sizes the circle and the menu have
 /// their own row, so the words keep the full width.
 struct ClueListRow: View {
     let session: GridPuzzleSession
@@ -71,6 +71,8 @@ struct ClueListRow: View {
 
     private var clue: Clue { entry.clue }
     private var number: Int { entry.number }
+    /// "clue" or "statement", inside a sentence.
+    private var name: String { clue.kind.name.lowercased() }
     private var isBeingRead: Bool { session.place.clueID == clue.id }
 
     var body: some View {
@@ -109,16 +111,18 @@ struct ClueListRow: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 4) {
             if isEditing(.text) {
-                editor(.text, label: "Text of clue \(number)", prompt: "Clue text")
+                editor(.text, label: "Text of \(name) \(number)", prompt: "\(clue.kind.name) text")
             } else {
                 clueText
             }
             if isEditing(.note) {
-                editor(.note, label: "Note on clue \(number)", prompt: "Note")
+                editor(.note, label: "Note on \(name) \(number)", prompt: "Note")
             } else if !clue.note.isEmpty {
                 note
             }
-            if isBeingRead { ClueDoneButton(session: session, clue: clue) }
+            if clue.kind == .statement {
+                StatementButtons(session: session, statement: clue, number: number)
+            } else if isBeingRead { ClueDoneButton(session: session, clue: clue) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 6)
@@ -126,7 +130,7 @@ struct ClueListRow: View {
 
     private var clueText: some View {
         Button(action: onRead) {
-            Text("\(number). \(clue.text)")
+            Text("\(number). \(clue.shownText)")
                 .fontWeight(isBeingRead ? .semibold : .regular)
                 .foregroundStyle(clue.state == .done ? PageColor.quietText : .primary)
                 .multilineTextAlignment(.leading)
@@ -135,8 +139,8 @@ struct ClueListRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("Clue \(number): \(clue.text)")
-        .accessibilityValue(clue.state.shown.word)
+        .accessibilityLabel("\(clue.kind.name) \(number): \(clue.text)")
+        .accessibilityValue(clue.stateWord)
         .accessibilityHint("Goes to its section of the grid")
         .accessibilityAddTraits(isBeingRead ? [.isSelected] : [])
     }
@@ -155,7 +159,7 @@ struct ClueListRow: View {
         }
         .buttonStyle(.borderless)
         .disabled(session.lock != nil)
-        .accessibilityLabel("Note on clue \(number): \(clue.note)")
+        .accessibilityLabel("Note on \(name) \(number): \(clue.note)")
         .accessibilityHint("Edits the note")
     }
 
@@ -211,7 +215,16 @@ struct ClueListRow: View {
 
     // MARK: Buttons
 
+    @ViewBuilder
     private var circle: some View {
+        if clue.kind == .statement {
+            StatementSymbol().frame(width: 44, height: 44)
+        } else {
+            doneCircle
+        }
+    }
+
+    private var doneCircle: some View {
         Button {
             session.setClueState(clue.state == .done ? .notDone : .done, id: clue.id)
         } label: {
@@ -229,13 +242,13 @@ struct ClueListRow: View {
 
     private var menu: some View {
         Menu {
-            Button("Edit Clue", systemImage: "pencil") { begin(.text) }
+            Button("Edit \(clue.kind.name)", systemImage: "pencil") { begin(.text) }
             Button(clue.note.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text") { begin(.note) }
             Button("Move Up", systemImage: "arrow.up") { move(to: number - 2) }
-                .disabled(number == 1)
+                .disabled(!session.canMove(clue.id, by: -1))
             Button("Move Down", systemImage: "arrow.down") { move(to: number + 1) }
-                .disabled(number == session.clues.count)
-            Button("Delete Clue", systemImage: "trash", role: .destructive, action: onDelete)
+                .disabled(!session.canMove(clue.id, by: 1))
+            Button("Delete \(clue.kind.name)", systemImage: "trash", role: .destructive, action: onDelete)
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(PageColor.link)
@@ -245,14 +258,14 @@ struct ClueListRow: View {
         .buttonStyle(.borderless)
         // Everything in it changes the clue.
         .changesPuzzle(session)
-        .accessibilityLabel("More for clue \(number)")
+        .accessibilityLabel("More for \(name) \(number)")
     }
 
     /// `destination` counts as a list move does: before the clue at that place.
     private func move(to destination: Int) {
         session.moveClues(fromOffsets: IndexSet(integer: number - 1), toOffset: destination)
         if let newNumber = session.number(of: clue.id) {
-            PageAnnouncement.say("Moved. It is now clue \(newNumber).")
+            PageAnnouncement.say("Moved. It is now \(name) \(newNumber).")
         }
     }
 }

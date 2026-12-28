@@ -55,6 +55,7 @@ enum CheckBlocker: Hashable, Sendable {
     /// the app made: its categories are one theme's, or every clue is
     /// worded as a series' clues are. Only decides which reason is shown.
     private static func looksMade(_ clues: [Clue], _ definition: GridDefinition) -> Bool {
+        let clues = clues.filter { $0.kind == .clue }
         guard !clues.isEmpty else { return false }
         let names = definition.categories.map(\.name)
         let isTheme = ThemeBank.all.contains { theme in

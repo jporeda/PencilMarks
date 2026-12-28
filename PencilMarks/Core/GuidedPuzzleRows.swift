@@ -95,7 +95,7 @@ extension GuidedImport {
         let count = clues.texts.count
         let stale = staleNames
         let warning = stale.first.map { stale.count == 1 ? $0.text : "\($0.text), and \(stale.count - 1) more" }
-        let counted = OrganizeWording.count(count, "clue")
+        let counted = ClueCount.words(clues.texts)
         if count > 0 {
             let isDone = clues.isDecided
             return .init(id: "clues", mark: isDone ? .done : .cluesNow, title: "Clues", detail: isDone ? counted : "\(counted), to check",

@@ -38,7 +38,7 @@ private struct Snapshot: Equatable {
 enum SessionChange: CaseIterable, Sendable {
     case set, undo, redo, restart, help, clueNote, clueText
     case addClue, deleteClue, moveClues, notes, finished, rename, names, item
-    case tap, slide, clueState, openSection, readClue
+    case tap, slide, clueState, openSection, readClue, addStatement, truth
 
     @MainActor func apply(to session: GridPuzzleSession) {
         let id = session.clues[0].id
@@ -68,6 +68,12 @@ enum SessionChange: CaseIterable, Sendable {
         case .clueState: session.setClueState(.partlyDone, id: id)
         case .openSection: session.stepSection(by: 1)
         case .readClue: session.read(session.clues[2].id)
+        case .addStatement: session.addClue(text: "Statement: Cy: I sang.")
+        case .truth:
+            session.asOneSave {
+                session.addClue(text: "Statement: Cy: I sang.")
+                if let last = session.clues.last { session.setTruth(.isFalse, id: last.id) }
+            }
         }
     }
 }
@@ -128,7 +134,7 @@ struct StorageSessionTests {
     /// by `PuzzleStore` when the puzzle joins or leaves a series or is organized.
     @Test func everyRecordFieldIsAccountedFor() throws {
         let entity = try #require(PuzzleStore.schema.entities.first { $0.name == "PuzzleRecord" })
-        let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData", "itemEditsData",
+        let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData", "statementsData", "itemEditsData",
                                   "workData", "helpData", "definitionData", "placeData"]
         let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary", "madeCluesData"]
         let setByTheStore: Set = ["seriesID", "folderID", "tagIDs", "archivedAt"]

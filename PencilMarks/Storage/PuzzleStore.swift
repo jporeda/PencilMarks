@@ -82,10 +82,10 @@ struct PuzzleStore {
         let definition = GridDefinition(categories: clean.categories)
         let record = PuzzleRecord(title: clean.title, kind: .logicGrid)
         record.definitionData = try JSONEncoder().encode(definition)
-        let clues = clean.clueTexts.map { Clue(text: $0) }
-        record.cluesData = try JSONEncoder().encode(clues)
+        let clues = Clue.inOrder(clean.clueTexts.map(Clue.init(line:)))
+        try record.setClues(clues)
         // Clue data that doesn't line up with the texts is worse than none.
-        let madeClues = made.count == clues.count
+        let madeClues = made.count == clues.count(where: { $0.kind == .clue })
             ? zip(clues, made).map { MadeClue(id: $0.id, clue: $1, text: $0.text) } : []
         record.madeCluesData = try JSONEncoder().encode(madeClues)
         record.workData = try JSONEncoder().encode(GridWork())

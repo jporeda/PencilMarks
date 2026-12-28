@@ -34,21 +34,55 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(back.frame.minY, driver.app.frame.height * 0.8)
         XCTAssertGreaterThan(back.frame.width, driver.app.frame.width * 0.85)
-        XCTAssertFalse(driver.app.buttons["Add Clues"].exists)
+        XCTAssertFalse(driver.app.buttons["Add Clues or Statements"].exists)
         driver.tap("Return")
         driver.tap("All Clues")
-        XCTAssertLessThan(driver.app.buttons["Add Clues"].frame.maxY, driver.app.frame.height * 0.2)
+        XCTAssertLessThan(driver.app.buttons["Add Clues or Statements"].frame.maxY, driver.app.frame.height * 0.2)
         XCTAssertFalse(driver.app.buttons["Type Clues"].exists)
-        driver.choose("Type Clues", from: "Add Clues")
+        driver.choose("Type Clues", from: "Add Clues or Statements")
         XCTAssertTrue(driver.app.keyboards.firstMatch.waitForExistence(timeout: 10), "ready to type at once")
         driver.app.typeText("Cy goes with Cellar.\n")
         driver.checkSays("Clue 5: Cy goes with Cellar.")
-        driver.choose("Import or Take Photo", from: "Add Clues")
+        driver.choose("Import or Take Photo", from: "Add Clues or Statements")
         XCTAssertTrue(driver.app.navigationBars["Import Clues"].waitForExistence(timeout: 10))
         XCTAssertTrue(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose a Photo'")).firstMatch.exists)
         driver.tap("Cancel")
         driver.tap("Back to Grid")
         driver.checkSays("Clue 1 of 5")
+    }
+
+    /// They come after the clues, are true or false, and stay when done clues are hidden.
+    func testStatementsFollowTheCluesAndAreTrueOrFalse() throws {
+        var seed = PuzzleSeed.garden()
+        seed.clues += ["Statement: Cy: Ada was in the Library.", "Statement: Ada: Cy is wrong about that."]
+        seed.done = [1, 2, 3, 4]
+        let driver = try AppDriver.open(seed)
+        driver.checkSays("Statement 5 of 6: Cy: Ada was in the Library.")
+        let isTrue = driver.app.buttons["Statement 5 is true"], isFalse = driver.app.buttons["Statement 5 is false"]
+        XCTAssertFalse(driver.app.buttons["Clue 5 done"].exists)
+        for button in [isTrue, isFalse, driver.app.buttons["All Clues"], driver.app.buttons["Next Clue"]] {
+            XCTAssertTrue(button.isHittable)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+        }
+        XCTAssertLessThanOrEqual(isFalse.frame.maxX, driver.app.buttons["All Clues"].frame.minX)
+        isTrue.tap()
+        XCTAssertTrue(isTrue.isSelected && !isFalse.isSelected)
+        isFalse.tap()
+        XCTAssertTrue(isFalse.isSelected && !isTrue.isSelected)
+        driver.checkSays("Statement 5 of 6")
+        driver.tap("Next Clue")
+        driver.checkSays("Statement 6 of 6")
+        driver.tap("All Clues")
+        driver.tap("Hide Done Clues (4)")
+        XCTAssertFalse(driver.app.buttons["Clue 1: Ada does not go with Attic."].exists)
+        XCTAssertTrue(isFalse.exists && isFalse.isSelected)
+        driver.choose("Type Statements", from: "Add Clues or Statements")
+        XCTAssertTrue(driver.app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        driver.app.typeText("Ben: I was asleep.\n")
+        driver.checkSays("Statement 7: Ben: I was asleep.")
+        driver.choose("Import Statements", from: "Add Clues or Statements")
+        XCTAssertTrue(driver.app.navigationBars["Import Statements"].waitForExistence(timeout: 10))
+        driver.tap("Cancel")
     }
 
     func testOneClueAtATimeOpensItsSections() throws {

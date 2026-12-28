@@ -42,7 +42,7 @@ enum RecordFields {
     static let puzzle: [String: (PuzzleRecord) -> AnyHashable] = [
         "id": { $0.id }, "title": { $0.title }, "kindRaw": { $0.kindRaw }, "createdAt": { $0.createdAt },
         "updatedAt": { $0.updatedAt }, "isFinished": { $0.isFinished }, "notes": { $0.notes },
-        "cluesData": { $0.cluesData }, "definitionData": { $0.definitionData }, "workData": { $0.workData },
+        "cluesData": { $0.cluesData }, "statementsData": { $0.statementsData }, "definitionData": { $0.definitionData }, "workData": { $0.workData },
         "helpData": { $0.helpData }, "madeCluesData": { $0.madeCluesData }, "placeData": { $0.placeData },
         "summary": { $0.summary }, "seriesID": { $0.seriesID }, "folderID": { $0.folderID }, "tagIDs": { $0.tagIDs },
         "archivedAt": { $0.archivedAt }, "formatVersion": { $0.formatVersion }, "itemEditsData": { $0.itemEditsData },

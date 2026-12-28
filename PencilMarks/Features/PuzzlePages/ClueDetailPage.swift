@@ -22,11 +22,15 @@ struct ClueDetailPage: View {
             ScrollView {
                 if let clue {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(clue.text)
+                        Text(clue.shownText)
                             .font(.title2.bold())
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.bottom, 8)
-                        ClueDoneButton(session: session, clue: clue, isWide: true)
+                        if clue.kind == .statement {
+                            StatementButtons(session: session, statement: clue, number: session.number(of: clueID) ?? 0)
+                        } else {
+                            ClueDoneButton(session: session, clue: clue, isWide: true)
+                        }
                         note(of: clue)
                         moreButtons
                     }
@@ -38,7 +42,7 @@ struct ClueDetailPage: View {
     }
 
     private var title: String {
-        session.number(of: clueID).map { "Clue \($0)" } ?? "Clue"
+        [clue?.kind.name ?? "Clue", session.number(of: clueID).map(String.init)].compactMap(\.self).joined(separator: " ")
     }
 
     @ViewBuilder
@@ -49,7 +53,7 @@ struct ClueDetailPage: View {
                                                 set: { session.setClueNote($0, id: clueID) }), axis: .vertical)
                     .focused($isTyping)
                     .disabled(session.lock != nil)
-                    .accessibilityLabel("Note on this clue")
+                    .accessibilityLabel("Note on this \(clue.kind.name.lowercased())")
                     .onAppear { isTyping = true }
                 Button("Finish Editing") {
                     isTyping = false

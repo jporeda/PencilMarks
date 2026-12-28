@@ -21,8 +21,10 @@ struct GuidedClues: Codable, Hashable, Sendable {
     var split = ClueSplit.lines
     var state = State.notYet
 
-    /// The clues, told apart by `split`, without the page's title.
+    /// The clues, told apart by `split`, and then the statements, without the page's title.
     var texts: [String] { draft.clueTexts }
+
+    var hasStatements: Bool { texts.contains { Clue.statementWords(of: $0) != nil } }
 
     /// The puzzle's name when the page has an obvious heading, or "".
     var title: String { draft.title }
@@ -36,8 +38,14 @@ struct GuidedClues: Codable, Hashable, Sendable {
     /// The first text says what starts a clue.
     mutating func take(_ read: String, replacing: Bool = false) {
         let wasEmpty = text.trimmed.isEmpty || replacing
-        text = wasEmpty ? read : text + "\n" + read
-        if wasEmpty { split = .found(in: text) }
+        let hadClues = !PageParts(text, as: .both).clues.trimmed.isEmpty
+        let read = PageContents.found(in: read) == .statements && !PageParts(read, as: .both).hasStatementsHeading
+            ? "STATEMENTS\n" + read : read
+        // Clues go on from the clues, not from the statements after them.
+        let goesOn = !wasEmpty && PageParts(text, as: .both).hasStatementsHeading && !read.components(separatedBy: .newlines)
+            .contains { PageParts.heading($0.trimmed) != nil }
+        text = wasEmpty ? read : text + (goesOn ? "\nCLUES\n" : "\n") + read
+        if wasEmpty || !hadClues { split = .found(in: PageParts(text, as: .both).clues) }
         if state == .skipped { state = .asked }
     }
 
@@ -50,7 +58,8 @@ struct GuidedClues: Codable, Hashable, Sendable {
         var all = texts
         guard all.indices.contains(index) else { return }
         let lines = clue.components(separatedBy: .newlines).map(\.trimmed).filter { !$0.isEmpty }
-        all[index] = lines.joined(separator: " ")
+        // A statement stays one, also when its "Statement:" is taken away.
+        all[index] = Clue.line(lines.joined(separator: " "), kind: Clue(line: all[index]).kind)
         let heading = title
         let numbered = all.filter { !$0.isEmpty }.enumerated().map { "\($0.offset + 1). \($0.element)" }
         text = ((heading.isEmpty ? [] : [heading]) + numbered).joined(separator: "\n")
@@ -93,7 +102,7 @@ struct GuidedRead: Hashable, Sendable {
     /// What kind of page it is.
     enum Kind: Hashable, Sendable {
         case category(CategoryImport)
-        /// Numbered sentences and no cards.
+        /// Numbered sentences or statements, and no cards.
         case clues(lineCount: Int)
         case nothing
     }
@@ -102,11 +111,12 @@ struct GuidedRead: Hashable, Sendable {
     var cards: PageCards?
 
     /// What the page is. Cards are a category; numbered lines that are mostly
-    /// sentences are clues; any other text is a plain list of items, whose
+    /// sentences are clues, and so are statements; any other text is a plain list of items, whose
     /// category has no name yet. `lists` are the categories the series has.
     func kind(lists: [SeriesList]) -> Kind {
         if let cards { return .category(CategoryImport(cards, lists: lists)) }
         guard !text.trimmed.isEmpty else { return .nothing }
+        if PageContents.found(in: text) != .clues { return .clues(lineCount: ImportDraftBuilder.draft(from: text).clueTexts.count) }
         let numbered = ClueSplit.numbers.clues(in: text)
         if ClueSplit.found(in: text) == .numbers, numbered.count > 1,
            numbered.count(where: { $0.split(separator: " ").count > 3 }) * 2 > numbered.count {

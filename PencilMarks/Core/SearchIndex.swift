@@ -6,10 +6,12 @@ import Foundation
 
 /// A copy of the library's text as it is stored, before it is decoded.
 struct SearchSource: Sendable {
-    /// One puzzle's notes, its encoded `Clue`s and its encoded `GridDefinition`.
+    /// One puzzle's notes, its encoded clues, statements and `GridDefinition`.
     struct StoredText: Sendable {
         var notes = ""
         var clues = Data()
+        /// Nil when the puzzle has none.
+        var statements: Data?
         var definition = Data()
     }
 
@@ -37,8 +39,8 @@ struct SearchIndex: Sendable {
     private struct Place: Sendable {
         let reason: SearchReason
         let entry: Entry
-        /// The clue's number, for a clue or a note on one.
-        var number = 0
+        /// "Clue 3" or "Statement 11", for one or a note on it.
+        var name = ""
     }
 
     private struct IndexedPuzzle: Sendable {
@@ -67,14 +69,14 @@ struct SearchIndex: Sendable {
         puzzles = try library.puzzles.map { puzzle in
             try Task.checkCancellation()
             let text = source.puzzleTexts[puzzle.id] ?? .init()
-            let clues = (try? decoder.decode([Clue].self, from: text.clues)) ?? []
+            let clues = (try? Clue.list(clues: text.clues, statements: text.statements, decoder: decoder)) ?? []
             let names = (try? decoder.decode(GridDefinition.self, from: text.definition))?.categories.flatMap(\.items) ?? []
             var places = [Place(reason: .title, entry: Entry(puzzle.title))]
             places += library.tags(of: puzzle).compactMap { tag in tags[tag.id].map { Place(reason: .tag(tag.id), entry: $0) } }
             if !text.notes.isEmpty { places.append(Place(reason: .notes, entry: Entry(text.notes))) }
             places += clues.enumerated().filter { !$1.note.isEmpty }
-                .map { Place(reason: .clueNote($1.id), entry: Entry($1.note), number: $0 + 1) }
-            places += clues.enumerated().map { Place(reason: .clue($1.id), entry: Entry($1.text), number: $0 + 1) }
+                .map { Place(reason: .clueNote($1.id), entry: Entry($1.note), name: "\($1.kind.name) \($0 + 1)") }
+            places += clues.enumerated().map { Place(reason: .clue($1.id), entry: Entry($1.text), name: "\($1.kind.name) \($0 + 1)") }
             places += names.map { Place(reason: .itemName, entry: Entry($0)) }
             return IndexedPuzzle(puzzle: puzzle, places: places)
         }
@@ -172,9 +174,9 @@ struct SearchIndex: Sendable {
         return switch place.reason {
         case .title: nil
         case .tag: MarkedText(plain: "Tagged ") + words.marked(text)
-        case .clue: MarkedText(plain: "Clue \(place.number): ") + words.snippet(of: text)
+        case .clue: MarkedText(plain: "\(place.name): ") + words.snippet(of: text)
         case .notes: MarkedText(plain: "Note: “") + words.snippet(of: text) + MarkedText(plain: "”")
-        case .clueNote: MarkedText(plain: "Note on clue \(place.number): “") + words.snippet(of: text) + MarkedText(plain: "”")
+        case .clueNote: MarkedText(plain: "Note on \(place.name.lowercased()): “") + words.snippet(of: text) + MarkedText(plain: "”")
         case .itemName: MarkedText(plain: "Has the name ") + words.marked(text)
         }
     }

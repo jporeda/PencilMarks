@@ -146,7 +146,14 @@ private struct OneClue: View {
             ScrollViewReader { scroller in
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 0) {
-                        ClueCircle(session: session, clue: clue, number: number)
+                        if clue.kind == .statement {
+                            StatementSymbol()
+                                .font(.body)
+                                .offset(y: -4)
+                                .frame(width: ClueBoxMetrics.circle, height: ClueBoxMetrics.button)
+                        } else {
+                            ClueCircle(session: session, clue: clue, number: number)
+                        }
                         ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
                                 words.id(Part.start)
@@ -177,7 +184,12 @@ private struct OneClue: View {
                             .padding(.bottom, ClueBoxMetrics.underPairs)
                     }
                     HStack(spacing: 0) {
-                        if contentHeight - blankEnd > roomHeight { rest(scroller) }
+                        let goesOn = contentHeight - blankEnd > roomHeight
+                        if goesOn { rest(scroller) }
+                        if clue.kind == .statement {
+                            StatementButtons(session: session, statement: clue, number: number, aroundWords: 8)
+                                .padding(.leading, goesOn ? 0 : ClueBoxMetrics.trailing)
+                        }
                         Spacer(minLength: 0)
                         ways
                     }
@@ -201,14 +213,14 @@ private struct OneClue: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isAtEnd ? "Start of the Clue" : "Rest of the Clue")
+        .accessibilityLabel(isAtEnd ? "Start of the \(clue.kind.name)" : "Rest of the \(clue.kind.name)")
     }
 
     /// "3/5" and the clue. A tap goes back to its section of the grid.
     private var words: some View {
         Button { session.read(clue.id) } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(Text("\(number)/\(session.clues.count)").bold())  \(clue.text)")
+                Text("\(Text("\(number)/\(session.clues.count)").bold())  \(clue.shownText)")
                 if !clue.note.isEmpty {
                     Label(clue.note, systemImage: "note.text").font(.subheadline).foregroundStyle(PageColor.quietText)
                 }
@@ -222,8 +234,8 @@ private struct OneClue: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Clue \(number) of \(session.clues.count): \(clue.text)")
-        .accessibilityValue([clue.state.shown.word, clue.note].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel("\(clue.kind.name) \(number) of \(session.clues.count): \(clue.text)")
+        .accessibilityValue([clue.stateWord, clue.note].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityHint("Opens its section of the grid")
     }
 

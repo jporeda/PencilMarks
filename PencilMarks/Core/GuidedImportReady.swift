@@ -83,8 +83,7 @@ extension GuidedImport {
 
     /// "4 categories, 4 items each, 6 clues": what is saved, for the last check.
     var summary: String {
-        let count = clues.texts.count
-        return "\(inPuzzle.count) categories, \(itemCount ?? 0) items each, " + (count == 0 ? "no clues yet" : OrganizeWording.count(count, "clue"))
+        return "\(inPuzzle.count) categories, \(itemCount ?? 0) items each, " + (clues.texts.isEmpty ? "no clues yet" : ClueCount.words(clues.texts))
     }
 
     /// What there is to continue, for the row that opens the unfinished puzzle.

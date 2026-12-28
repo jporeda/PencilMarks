@@ -9,6 +9,7 @@ struct PuzzleParts: Hashable {
     var definition: GridDefinition
     var work: GridWork
     var help: HelpSettings
+    /// The clues, then the statements. The record holds each apart.
     var clues: [Clue]
     var itemEdits: PuzzleItemEdits
     var title: String
@@ -22,7 +23,14 @@ struct PuzzleParts: Hashable {
         if definition != old.definition { record.definitionData = try encoder.encode(definition) }
         if work != old.work { record.workData = try encoder.encode(work) }
         if help != old.help { record.helpData = try encoder.encode(help) }
-        if clues != old.clues { record.cluesData = try encoder.encode(clues) }
+        for kind in Clue.Kind.allCases {
+            let part = clues.filter { $0.kind == kind }
+            guard part != old.clues.filter({ $0.kind == kind }) else { continue }
+            switch kind {
+            case .clue: record.cluesData = try encoder.encode(part)
+            case .statement: record.statementsData = part.isEmpty ? nil : try encoder.encode(part)
+            }
+        }
         if itemEdits != old.itemEdits { record.itemEditsData = itemEdits.isEmpty ? nil : try encoder.encode(itemEdits) }
         if title != old.title { record.title = title }
         if notes != old.notes { record.notes = notes }
@@ -41,7 +49,8 @@ struct StoredPuzzleParts: Hashable {
     private let updatedAt: Date
 
     init(_ record: PuzzleRecord) {
-        encoded = [record.definitionData, record.workData, record.helpData, record.cluesData, record.itemEditsData]
+        encoded = [record.definitionData, record.workData, record.helpData, record.cluesData, record.statementsData,
+                   record.itemEditsData]
         title = record.title
         notes = record.notes
         isFinished = record.isFinished

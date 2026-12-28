@@ -86,10 +86,10 @@ struct ClueShortcut: Hashable, Sendable {
 
     /// The first skipped clue: not done, and before one the person has got
     /// to. When there is none, the first partly done clue. The clue being
-    /// read is never pointed at.
+    /// read is never pointed at, and a statement, which is never done, isn't either.
     static func next(in clues: [Clue], reading id: Clue.ID?) -> ClueShortcut? {
         let reached = clues.lastIndex { $0.id == id || $0.state != .notDone } ?? 0
-        if let index = clues.prefix(reached).firstIndex(where: { $0.state == .notDone && $0.id != id }) {
+        if let index = clues.prefix(reached).firstIndex(where: { $0.kind == .clue && $0.state == .notDone && $0.id != id }) {
             return ClueShortcut(clueID: clues[index].id, title: "Go to Clue \(index + 1)")
         }
         let partly = clues.filter { $0.state == .partlyDone && $0.id != id }

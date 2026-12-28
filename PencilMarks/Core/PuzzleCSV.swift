@@ -21,7 +21,7 @@ struct PuzzleCSVEntry: Hashable, Sendable {
     func isSamePuzzle(as other: PuzzleCSVEntry) -> Bool {
         func names(_ entry: PuzzleCSVEntry) -> [[String]] { entry.categories.map { ([$0.name] + $0.items).map(\.nameKey) } }
         return title.nameKey == other.title.nameKey && names(self) == names(other)
-            && clues.map(\.text.trimmed) == other.clues.map(\.text.trimmed)
+            && clues.map(\.shownText.trimmed) == other.clues.map(\.shownText.trimmed)
     }
 }
 
@@ -34,6 +34,7 @@ enum PuzzleCSV {
     private enum Part: String, CaseIterable {
         case category = "Category"
         case clue = "Clue"
+        case statement = "Statement"
         /// A clue as the app made it, which lets the app check the marks.
         case clueData = "Clue data"
         case match = "Match"
@@ -69,7 +70,10 @@ enum PuzzleCSV {
         encoder.outputFormatting = .sortedKeys
         // A clue and its data share a number, as either can be there without the other.
         let numbers = Dictionary(puzzle.made.enumerated().map { ($1.id, String($0 + 1)) }, uniquingKeysWith: { first, _ in first })
-        rows += puzzle.clues.map { [Part.clue.rawValue, $0.text, $0.state.word, $0.note, numbers[$0.id] ?? ""] }
+        rows += puzzle.clues.map {
+            $0.kind == .statement ? [Part.statement.rawValue, $0.text, $0.stateWord, $0.note]
+                : [Part.clue.rawValue, $0.text, $0.state.word, $0.note, numbers[$0.id] ?? ""]
+        }
         rows += try puzzle.made.enumerated().map { index, made in
             [Part.clueData.rawValue, made.text, String(index + 1), String(decoding: try encoder.encode(made.clue), as: UTF8.self)]
         }
@@ -124,6 +128,10 @@ enum PuzzleCSV {
                 clue.state = [.done, .partlyDone].first { $0.word.nameKey == row[5].nameKey } ?? .notDone
                 puzzle.clues.append(clue)
                 if !row[7].isEmpty { clueNumbers[row[7]] = clue.id }
+            case .statement:
+                guard !row[4].isEmpty else { throw CSVProblem("The statement has no words.", row: row.number) }
+                let truth = StatementTruth.allCases.first { $0.word.nameKey == row[5].nameKey } ?? .notMarked
+                puzzle.clues.append(Clue(text: row[4], note: row[6], truth: truth))
             case .clueData:
                 data.append((row[5], row[4], try? JSONDecoder().decode(GridClue.self, from: Data(row[6].utf8))))
             case .match, .cross: marks.append(row)
@@ -135,6 +143,7 @@ enum PuzzleCSV {
             case .finished: puzzle.isFinished = row[4].nameKey == "yes"
             }
         }
+        puzzle.clues = Clue.inOrder(puzzle.clues)
         try check(puzzle, row: rows[0].number)
         for row in marks { puzzle.marks[try square(in: row, of: puzzle)] = Part(cell: row[3]) == .match ? .yes : .no }
         puzzle.made = made(data, numbers: clueNumbers, in: puzzle)

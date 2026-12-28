@@ -6,7 +6,7 @@ import Foundation
 /// How the clues of one import are told apart. One rule holds for the whole
 /// import: when clues have numbers, a line without one is never a clue.
 enum ClueSplit: String, CaseIterable, Codable, Identifiable, Sendable {
-    case numbers, bullets, lines, sentences, emptyLines
+    case numbers, bullets, names, lines, sentences, emptyLines
 
     var id: Self { self }
 
@@ -15,6 +15,7 @@ enum ClueSplit: String, CaseIterable, Codable, Identifiable, Sendable {
         switch self {
         case .numbers: "A number"
         case .bullets: "A bullet"
+        case .names: "A name and a colon"
         case .lines: "A new line"
         case .sentences: "A new sentence"
         case .emptyLines: "An empty line"
@@ -39,10 +40,15 @@ enum ClueSplit: String, CaseIterable, Codable, Identifiable, Sendable {
         return numbers >= bullets ? .numbers : .bullets
     }
 
+    /// The rule for statements: a name and a colon where lines start with them, or else as for clues.
+    static func found(inStatements text: String) -> ClueSplit {
+        ClueSplit.names.clues(in: text).count > 1 ? .names : found(in: text)
+    }
+
     /// The clues in a text, without their numbers and bullets.
     func clues(in text: String) -> [String] {
         switch self {
-        case .numbers, .bullets:
+        case .numbers, .bullets, .names:
             let lines = Self.lines(of: text)
             var clues: [[String]] = []
             for (line, start) in zip(lines, starts(in: lines)) {
@@ -65,17 +71,18 @@ enum ClueSplit: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    /// The lines before the first number or bullet, which are in no clue.
+    /// The lines before the first number, bullet or name, which are in no clue.
     func linesLeftOut(of text: String) -> [String] {
-        guard self == .numbers || self == .bullets else { return [] }
+        guard [.numbers, .bullets, .names].contains(self) else { return [] }
         let lines = Self.lines(of: text)
         return zip(lines, starts(in: lines)).prefix { $1 == nil }.map(\.0)
     }
 
     // MARK: Marks
 
-    /// For each line, what follows its number or bullet, or nil when it has none.
+    /// For each line, what follows its number or bullet, or nil when it has none. A name stays.
     private func starts(in lines: [String]) -> [String?] {
+        if self == .names { return lines.map(Self.named) }
         guard self == .numbers else { return lines.map(Self.afterBullet) }
         var last = 0
         return lines.map { line in
@@ -95,6 +102,15 @@ enum ClueSplit: String, CaseIterable, Codable, Identifiable, Sendable {
             }
             return nil
         }
+    }
+
+    /// The line, when it starts with who says it: up to five words in capitals or title case, and a colon.
+    private static func named(_ line: String) -> String? {
+        let line = withoutMark(line)
+        guard let match = line.firstMatch(of: /^(\p{Lu}[^:!?()]{0,39}):(?:\s|$)/) else { return nil }
+        let small: Set<Substring> = ["the", "of", "and", "de", "van", "von", "la"]
+        let words = match.1.split(separator: " ")
+        return words.count <= 5 && words.allSatisfy { small.contains($0) || $0.first(where: \.isLetter)?.isLowercase != true } ? line : nil
     }
 
     private static func afterBullet(_ line: String) -> String? {

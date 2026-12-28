@@ -49,7 +49,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         driver.tap("Clues")
         driver.tap("All Clues")
         _ = lockLine(driver, saying: Self.newer)
-        XCTAssertFalse(driver.app.buttons["Add Clues"].isEnabled)
+        XCTAssertFalse(driver.app.buttons["Add Clues or Statements"].isEnabled)
         XCTAssertFalse(driver.app.buttons["Set clue 1 to done"].isEnabled)
     }
 

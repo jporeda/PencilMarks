@@ -130,7 +130,7 @@ final class GridPuzzleSession {
             loadedDefinition = try decoder.decode(GridDefinition.self, from: record.definitionData)
             loadedWork = try decoder.decode(GridWork.self, from: record.workData)
             loadedHelp = try decoder.decode(HelpSettings.self, from: record.helpData)
-            loadedClues = try decoder.decode([Clue].self, from: record.cluesData)
+            loadedClues = try Clue.list(clues: record.cluesData, statements: record.statementsData, decoder: decoder)
             loadedEdits = try record.itemEditsData.map { try decoder.decode(PuzzleItemEdits.self, from: $0) } ?? PuzzleItemEdits()
         } catch {
             throw PuzzleStoreError(message: isNewer ? StoredFormat.cannotOpenMessage : "This puzzle's saved data couldn't be read.")
@@ -199,14 +199,14 @@ final class GridPuzzleSession {
         gridChanged()
     }
 
-    /// Changes the clue list and saves. When clues came, went or were
+    /// Changes the list of clues and statements and saves; the statements stay last. When clues came, went or were
     /// reworded, what was worked out from them is done again.
     func changeClues(_ change: (inout [Clue]) -> Void) {
         guard canChange() else { return }
         let old = clues
         var changed = clues
         change(&changed)
-        clues = changed
+        clues = Clue.inOrder(changed)
         if old.map(\.id) != clues.map(\.id) || old.map(\.text) != clues.map(\.text) {
             readSubjects()
             forgetCheck()

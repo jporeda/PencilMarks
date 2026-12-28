@@ -49,6 +49,9 @@ for every puzzle on this device. A longer clue scrolls, with a chevron at the bo
 - At the bottom right, for the thumb: All Clues, previous, next.
 - Done clues are passed over. Ticking the open clue goes to the next one. A done clue tapped on All Clues still
   shows, since it was asked for. When all are done: "Every clue is done."
+- A statement comes after the last clue and goes on with its number: "11/15 Statement: …". A speech bubble stands where the circle
+  is, and True and False are at the bottom left (`StatementButtons`). The chosen one is blue; a second tap takes the mark away. It is
+  never done, hidden or passed over, so with statements "Every clue is done." doesn't show.
 - A puzzle without clues offers Type Clues and Paste Clues (`CluesEmptyView`), and opens on Matches.
 
 **Matches** (`MatchesTable`) and **Notes** (`NotesEditor`) fill the box. With one section showing they take all the free
@@ -133,10 +136,12 @@ second, with Cancel; a check that failed; and, on the whole grid, the two names 
 
 **All Clues** (`AllCluesPage`)
 - Tabs for Clues, Matches and Notes. The clues are in number order.
-- "..." at the top adds clues: Type Clues, Paste Clues, Import or Take Photo. Find a Name opens a name's page. Done clues can be
+- "..." at the top adds clues: Type Clues, Paste Clues, Import or Take Photo, and under a line Type Statements and Import
+  Statements. Find a Name opens a name's page. Done clues can be
   hidden, with their count on the button.
 - A row has the circle, the words (a tap opens the clue at the grid), the note, and "...": Edit Clue, Add or Edit Note, Move Up,
   Move Down, Delete Clue. The clue being read is yellow.
+- A statement's row has True and False under its words, always. Clues and statements are each moved among themselves.
 - Rows can be dragged while no clue is hidden. A deleted clue has Bring It Back.
 
 **Category** (`CategoryPage`)

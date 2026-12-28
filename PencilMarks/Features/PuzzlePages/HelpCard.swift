@@ -49,7 +49,7 @@ struct HelpCard: View {
             ForEach(content.lines, id: \.self) { Text($0) }
             if let clue = session.clues.first(where: { $0.id == content.clueID }),
                let number = session.number(of: clue.id) {
-                Text("\(number). \(clue.text)")
+                Text("\(number). \(clue.shownText)")
                     .font(.title3.weight(.semibold))
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)

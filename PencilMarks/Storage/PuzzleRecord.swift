@@ -21,6 +21,9 @@ final class PuzzleRecord {
     var notes: String = ""
     /// The puzzle's `Clue` list, JSON encoded.
     var cluesData: Data = Data()
+    /// The puzzle's statements, JSON encoded as the clues are; nil when it has none. In a
+    /// field of their own, which a version of the app that doesn't know them leaves alone.
+    var statementsData: Data?
     /// The puzzle's shape, JSON encoded. For a logic grid: a `GridDefinition`.
     var definitionData: Data = Data()
     /// The person's work, JSON encoded. For a logic grid: a `GridWork`.
@@ -61,6 +64,13 @@ final class PuzzleRecord {
     /// The puzzle's kind, or nil when it was saved by a newer version of
     /// the app with a kind this version does not know.
     var kind: PuzzleKind? { PuzzleKind(rawValue: kindRaw) }
+
+    /// Stores the clues and the statements of a list, each in its own field.
+    func setClues(_ list: [Clue]) throws {
+        let statements = list.filter { $0.kind == .statement }
+        cluesData = try JSONEncoder().encode(list.filter { $0.kind == .clue })
+        statementsData = statements.isEmpty ? nil : try JSONEncoder().encode(statements)
+    }
 
     /// A newer version of the app saved this puzzle: it can be shown,
     /// organized and deleted here, and nothing else.

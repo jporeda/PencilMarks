@@ -229,7 +229,10 @@ extension GridPuzzleSession {
             if let before = undone.restarted {
                 changeClues { clues in
                     for index in clues.indices {
-                        if let old = before.clues.first(where: { $0.id == clues[index].id }) { clues[index].state = old.state }
+                        if let old = before.clues.first(where: { $0.id == clues[index].id }) {
+                            clues[index].state = old.state
+                            if clues[index].truth != nil { clues[index].truth = old.truth ?? .notMarked }
+                        }
                     }
                 }
                 setFinished(before.wasFinished)
@@ -258,11 +261,11 @@ extension GridPuzzleSession {
         open(square)
     }
 
-    /// Clears every mark and sets every clue back to not done, as one
-    /// change. Notes are kept.
+    /// Clears every mark and sets every clue back to not done and
+    /// every statement to not marked, as one change. Notes are kept.
     func restart() {
         asOneSave {
-            guard canChange(), !work.marks.isEmpty || isFinished || clues.contains(where: { $0.state != .notDone }) else { return }
+            guard canChange(), !work.marks.isEmpty || isFinished || clues.contains(where: \.isMarked) else { return }
             let state = restartedState
             changeWork { $0.restart(from: state) }
             clearClueStates()
@@ -274,12 +277,15 @@ extension GridPuzzleSession {
     }
 
     private var restartedState: RestartedState {
-        RestartedState(clues: clues.map { .init(id: $0.id, state: $0.state) }, wasFinished: isFinished)
+        RestartedState(clues: clues.map { .init(id: $0.id, state: $0.state, truth: $0.truth) }, wasFinished: isFinished)
     }
 
     private func clearClueStates() {
         changeClues { clues in
-            for index in clues.indices { clues[index].state = .notDone }
+            for index in clues.indices {
+                clues[index].state = .notDone
+                if clues[index].truth != nil { clues[index].truth = .notMarked }
+            }
         }
         setFinished(false)
     }
