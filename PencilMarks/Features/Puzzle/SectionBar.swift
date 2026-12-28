@@ -61,33 +61,3 @@ struct SectionBar: View {
         .padding(.horizontal, SectionBarMetrics.gap)
     }
 }
-
-/// The grid's sections as small boxes: the open one filled in, and those
-/// with a name of the clue being read outlined in orange.
-struct StaircasePicture: View {
-    let definition: GridDefinition
-    let open: GridBlock
-    let highlighted: Set<GridBlock>
-
-    var body: some View {
-        Canvas { context, size in
-            let rows = definition.rowCategories, columns = definition.columnCategories
-            let side = min(size.width, size.height) / CGFloat(max(3, columns.count))
-            for section in definition.blocks {
-                guard let row = rows.firstIndex(of: section.rowCategory),
-                      let column = columns.firstIndex(of: section.columnCategory) else { continue }
-                let box = Path(roundedRect: CGRect(x: side * CGFloat(column), y: side * CGFloat(row),
-                                                   width: side, height: side).insetBy(dx: 2, dy: 2),
-                               cornerRadius: side / 6)
-                if section == open {
-                    context.fill(box, with: .color(PageColor.link))
-                } else if highlighted.contains(section) {
-                    context.stroke(box, with: .color(PageColor.readingEdge), lineWidth: 3)
-                } else {
-                    context.stroke(box, with: .color(PageColor.quietText.opacity(0.6)), lineWidth: 1)
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}

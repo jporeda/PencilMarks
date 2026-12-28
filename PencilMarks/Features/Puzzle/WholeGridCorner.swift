@@ -47,7 +47,11 @@ struct WholeGridCorner: Equatable {
     /// The space between the buttons and the sections beside them.
     static let clear: CGFloat = 4
     private static let leastButton: CGFloat = 40
-    private static let leastArrows: CGFloat = 80
+    /// A button is wide enough for its word at this width.
+    private static let wide: CGFloat = 72
+    /// Larger arrows take room that the buttons can use.
+    private static let usualArrows: CGFloat = 112
+    private static let leastArrows: CGFloat = 78
     /// How much smaller they can be on a narrow phone, rather than leave the corner.
     private static let narrow: CGFloat = 0.86
 
@@ -86,6 +90,26 @@ struct WholeGridCorner: Equatable {
                 }
             }
         }
+        if arrangement.isInColumns {
+            // From the right. A column is a section wide, and one section higher than the one at its left.
+            var right = size.width, pad = CGRect.zero
+            for (index, block) in arrangement.steps.enumerated() {
+                let left = size.width - (room.part.width * CGFloat(index + 1) + room.beside - Self.clear)
+                let top = room.part.height * CGFloat(index)
+                var box = CGRect(x: left, y: top, width: right - left, height: size.height - top)
+                if index == 0 {
+                    let height = (box.width * arrangement.arrows).rounded()
+                    pad = CGRect(x: left, y: size.height - height, width: box.width, height: height)
+                    box.size.height -= height + Self.between
+                }
+                fill(box, block)
+                right = left - Self.between
+            }
+            arrows = pad
+            slots = first + zip(Self.controls(labels: labels, without: first), frames).map { Slot(control: $0, frame: $1) }
+            self.size = size
+            return
+        }
         // From the top step down. A step is a section high, and one section wider than the one over it.
         for step in 0..<steps {
             let width = room.part.width * CGFloat(step + 1) + room.beside - Self.clear
@@ -112,14 +136,19 @@ struct WholeGridCorner: Equatable {
                      Block(rows: 2, columns: 1))
             }
             arrows = CGRect(x: low.minX + column * left, y: low.minY, width: pad, height: low.height)
-            var controls = Control.allCases.filter { control in control != .names && control != .icons && !first.contains { $0.control == control } }
-            controls.insert(.names, at: labels.0)
-            controls.insert(.icons, at: labels.1)
-            slots = first + zip(controls, frames).map { Slot(control: $0, frame: $1) }
+            slots = first + zip(Self.controls(labels: labels, without: first), frames).map { Slot(control: $0, frame: $1) }
             self.size = size
             return
         }
         (slots, arrows, self.size) = ([], .zero, size)
+    }
+
+    /// The buttons in the order of their places, with Names and Icons at two of them.
+    private static func controls(labels: (Int, Int), without first: [Slot]) -> [Control] {
+        var controls = Control.allCases.filter { control in control != .names && control != .icons && !first.contains { $0.control == control } }
+        controls.insert(.names, at: labels.0)
+        controls.insert(.icons, at: labels.1)
+        return controls
     }
 
     /// The arrangement whose worst room is the best. With a `margin`, a tap in the middle of Names or
@@ -191,22 +220,24 @@ struct WholeGridCorner: Equatable {
     }
 
     /// Higher is better; 0 when something is too small. Wide buttons have larger
-    /// words, and buttons near a square and of one size look like a set.
+    /// words, but only up to a point: and arrows only up to a thumb's reach. Buttons near a square and of
+    /// one size look like a set.
     private func score(scale: CGFloat) -> CGFloat {
         let least = Self.leastButton * scale
-        var narrowest = CGFloat.infinity, lowest = CGFloat.infinity, shape: CGFloat = 0
+        var narrowest = CGFloat.infinity, widest: CGFloat = 0, lowest = CGFloat.infinity, shape: CGFloat = 0
         var smallest = CGFloat.infinity, largest: CGFloat = 0
         for slot in slots {
             let size = slot.frame.size
             guard size.width >= least, size.height >= least else { return 0 }
-            (narrowest, lowest) = (min(narrowest, size.width), min(lowest, size.height))
+            (narrowest, widest, lowest) = (min(narrowest, size.width), max(widest, size.width), min(lowest, size.height))
             shape += abs(log(size.width / size.height)) / CGFloat(slots.count)
             (smallest, largest) = (min(smallest, size.width * size.height), max(largest, size.width * size.height))
         }
         guard min(arrows.width, arrows.height) >= Self.leastArrows * min(1, scale) else { return 0 }
         let cross = abs(log(arrows.width / arrows.height))
         guard cross < 0.8 else { return 0 }
-        return 100 + min(narrowest, 66) + min(lowest, 50) * 0.5 - shape * 14 - log(largest / smallest) * 8 - cross * 14
+        return 100 + min(narrowest, 66) + min(lowest, 50) * 0.5 - max(0, widest - Self.wide) * 0.8
+            - (max(0, arrows.width - Self.usualArrows) + max(0, arrows.height - Self.usualArrows)) * 0.3 - shape * 14 - log(largest / smallest) * 24 - cross * 14
     }
 }
 
@@ -230,6 +261,9 @@ private struct Arrangement {
     var arrows: CGFloat
     /// Two buttons at the right of the arrows, one over the other.
     var hasEnd = false
+    /// The blocks of `steps` are columns from the right instead: the first is over the arrows,
+    /// at the bottom right, and `arrows` is their height as a part of the column's width.
+    var isInColumns = false
 
     /// Every arrangement of all the buttons, for three to five categories.
     static let usual = Dictionary(uniqueKeysWithValues: (1...3).map { ($0, all(steps: $0)) })
@@ -241,7 +275,16 @@ private struct Arrangement {
             guard steps > 0 else { return [[]] }
             return blocks.filter { $0.count < left }.flatMap { block in shares(steps - 1, left - block.count).map { [block] + $0 } }
         }
-        return shares(steps - 1, count).flatMap { upper in
+        let inColumns = steps < 2 ? [] : shares(steps - 1, count).flatMap { upper -> [Arrangement] in
+            let left = count - upper.reduce(0) { $0 + $1.count }
+            return blocks.filter { $0.count == left }.flatMap { last in
+                [CGFloat(0.85), 1, 1.2].map {
+                    Arrangement(steps: upper + [last], above: Block(rows: 0, columns: 0), beside: Block(rows: 0, columns: 0),
+                                arrows: $0, isInColumns: true)
+                }
+            }
+        }
+        return inColumns + shares(steps - 1, count).flatMap { upper in
             let left = count - upper.reduce(0) { $0 + $1.count }
             return ([Block(rows: 0, columns: 0)] + blocks).flatMap { above in
                 // Without buttons at their left, the arrows are as high as one to three rows.

@@ -116,15 +116,28 @@ struct LabeledGridLayout: Equatable {
         return min(start + part, room) - max(start, 0) >= min(length, part) - 1
     }
 
-    /// The nearest place to slide to that isn't the corner with no sections,
-    /// which is past the staircase's edge.
-    func offsetOnSections(_ offset: CGPoint) -> CGPoint {
+    /// The nearest place to slide to that isn't past the staircase's edge. With two sections
+    /// or more in view each way it stops earlier, where every section can still be whole.
+    func offsetOnSections(_ offset: CGPoint, view: CGSize) -> CGPoint {
         // Counted in sections, since they can be higher than wide.
-        let across = offset.x / part.width, most = CGFloat(columns - 1)
+        let across = offset.x / part.width, edge = CGFloat(columns - 1)
+        let most = min(edge, max(edge - 1, edge + 2 - view.width / part.width - view.height / part.height))
         let past = across + offset.y / part.height - most
         guard past > 0 else { return offset }
         let x = min(max(0, across - past / 2), most)
         return CGPoint(x: x * part.width, y: (most - x) * part.height)
+    }
+
+    /// The row of the empty place beside the staircase that is most in view, for the map.
+    /// The place's column is `columns` less its row.
+    func mapRow(at offset: CGPoint, view: CGSize) -> Int? {
+        func shown(_ row: Int) -> CGFloat {
+            let place = CGRect(x: part.width * CGFloat(columns - row), y: part.height * CGFloat(row), width: part.width, height: part.height)
+            let seen = place.intersection(CGRect(origin: offset, size: view))
+            return seen.isNull ? 0 : seen.width * seen.height
+        }
+        guard columns > 1, let row = (1..<columns).max(by: { shown($0) < shown($1) }), shown(row) > 0 else { return nil }
+        return row
     }
 
     /// The nearest place to slide to with no square cut in half at the names.

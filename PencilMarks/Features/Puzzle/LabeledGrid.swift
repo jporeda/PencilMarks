@@ -75,16 +75,20 @@ struct LabeledGrid: View {
         if axes.isEmpty {
             content
         } else {
-            ScrollView(axes) { content }
-                .scrollPosition($position)
-                .scrollTargetBehavior(StaysOnSections(layout: layout))
-                .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
-                .scrollIndicatorsFlash(onAppear: true)
-                .scrollIndicatorsFlash(trigger: labels)
-                .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in
-                    scroll.offset = offset
+            ScrollView(axes) {
+                content.overlay(alignment: .topLeading) {
+                    StaircaseMaps(session: session, layout: layout, view: view, scroll: scroll)
                 }
-                .frame(width: view.width, height: view.height)
+            }
+            .scrollPosition($position)
+            .scrollTargetBehavior(StaysOnSections(layout: layout, view: view))
+            .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
+            .scrollIndicatorsFlash(onAppear: true)
+            .scrollIndicatorsFlash(trigger: labels)
+            .onScrollGeometryChange(for: CGPoint.self) { $0.contentOffset } action: { _, offset in
+                scroll.offset = offset
+            }
+            .frame(width: view.width, height: view.height)
         }
     }
 
@@ -118,12 +122,13 @@ struct LabeledGrid: View {
     }
 }
 
-/// Ends a slide where there are sections, never in the staircase's empty corner.
+/// Ends a slide where there are sections, with little of the staircase's empty corner in view.
 private struct StaysOnSections: ScrollTargetBehavior {
     let layout: LabeledGridLayout
+    let view: CGSize
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        target.rect.origin = layout.wholeSquares(layout.offsetOnSections(target.rect.origin))
+        target.rect.origin = layout.wholeSquares(layout.offsetOnSections(target.rect.origin, view: view))
     }
 }
 

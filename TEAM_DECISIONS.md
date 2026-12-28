@@ -3,6 +3,8 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: A whole grid that slides has a small map in its empty corner; tapping a section there opens it.
+- 2026-12-27, owner: The whole grid's buttons are less wide, and Names is only its word, without "Aa". The arrows are small, with buttons in the room beside and above them. Lead: Names and Icons show that they are on by a darker fill and an outline, not a check mark.
 - 2026-12-27, dream team round 2 and lead: On the whole grid, long names at the side take two lines where that makes the squares clearly wider; all small buttons have one size of words; names whose icons look the same get two letters, there only.
 - 2026-12-27, lead: Notes rank before clues in search. Many puzzles share the words of a clue.
 - 2026-12-27, lead: Tags keep their order while a page is open, chosen or not, and Show All is in the filtered list's heading. Nothing moves under the finger.

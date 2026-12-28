@@ -158,7 +158,7 @@ struct LabeledGridTests {
                     // A narrow phone, or a name of 20 letters, leaves less.
                     let isUsual = width > 375 && names != Self.longest
                     #expect(corner.slots.allSatisfy { min($0.frame.width, $0.frame.height) >= (isUsual ? 40 : 34) }, comment)
-                    #expect(min(corner.arrows.width, corner.arrows.height) >= (isUsual ? 80 : 68), comment)
+                    #expect(min(corner.arrows.width, corner.arrows.height) >= (isUsual ? 78 : 67), comment)
                     let free = whole.most.height - whole.grid.head - whole.grid.squares.height
                     #expect(free >= -0.5 && (free < CGFloat(items * whole.grid.columns) / 3 + 1 || whole.grid.row >= whole.grid.square * 2.4),
                             "fills the height: \(free), \(comment)")
@@ -251,15 +251,45 @@ struct LabeledGridTests {
 
     @Test func aSlideNeverEndsInTheEmptyCorner() {
         let layout = layout(6, 8, .names)
-        let part = layout.part
+        let part = layout.part, view = part
         let kept = CGPoint(x: part.width, y: part.height * 2)
-        #expect(layout.offsetOnSections(kept) == kept)
+        #expect(layout.offsetOnSections(kept, view: view) == kept)
         for x in stride(from: CGFloat(0), through: 5, by: 0.3) {
             for y in stride(from: CGFloat(0), through: 5, by: 0.3) {
-                let offset = layout.offsetOnSections(CGPoint(x: part.width * x, y: part.height * y))
+                let offset = layout.offsetOnSections(CGPoint(x: part.width * x, y: part.height * y), view: view)
                 #expect(offset.x >= 0 && offset.y >= 0 && offset.x / part.width + offset.y / part.height <= 4.01)
             }
         }
+    }
+
+    /// Where two sections are in view each way, at most one of the four places is empty.
+    @Test func aSlideStopsEarlierWhereMoreIsInView() {
+        let layout = layout(6, 8, .none)
+        let part = layout.part, view = CGSize(width: part.width * 2, height: part.height * 2)
+        let end = layout.offsetOnSections(CGPoint(x: part.width * 2, y: part.height * 2), view: view)
+        #expect(abs(end.x / part.width + end.y / part.height - 3) < 0.01)
+    }
+
+    /// One map at a time, in the empty place that shows most.
+    @Test func theMapIsInTheEmptyPlaceMostInView() {
+        let layout = layout(6, 8, .none)
+        let part = layout.part, view = CGSize(width: part.width * 1.9, height: part.height * 1.9)
+        #expect(layout.mapRow(at: .zero, view: view) == nil, "nothing is empty at the first sections")
+        #expect(layout.mapRow(at: CGPoint(x: part.width, y: part.height * 2), view: view) == 3)
+        #expect(layout.mapRow(at: CGPoint(x: part.width * 1.3, y: part.height * 1.7), view: view) == 3)
+        #expect(layout.mapRow(at: CGPoint(x: part.width * 1.7, y: part.height * 1.3), view: view) == 2)
+    }
+
+    /// A tap on the map opens the section drawn there.
+    @Test func theMapOpensTheSectionThatIsTapped() throws {
+        let definition = BoardTest.definition(categories: 6, items: 8, names: nil)
+        let boxes = StaircaseBoxes(definition: definition, filling: CGSize(width: 150, height: 200))
+        for section in definition.blocks {
+            let frame = try #require(boxes.frame(of: section))
+            #expect(frame.size == CGSize(width: 30, height: 40))
+            #expect(boxes.section(at: CGPoint(x: frame.midX, y: frame.midY)) == section)
+        }
+        #expect(boxes.section(at: CGPoint(x: 145, y: 195)) == nil, "its own empty corner")
     }
 
     @Test func aSlideEndsBetweenSquares() {

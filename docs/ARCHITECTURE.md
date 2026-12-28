@@ -321,7 +321,8 @@ and `+Check`. The rules and all wording are in `Core/`.
   out the height, and `WholeGridCorner` stretches every button and the arrows
   to fill the corner the staircase leaves empty. It uses the same arrangement
   for every kind of labels where it can, so Names and Icons stay under the
-  finger. A grid that slides, and the largest text sizes, keep
+  finger. In a grid that slides, `StaircaseMaps` fills the
+  places without a section with a map to tap. A grid that slides, and the largest text sizes, keep
   the usual controls below. Both grids use `BoardSquares`, so marking
   is the same. The open section follows the last marked square, and Zoom
   goes back to it.

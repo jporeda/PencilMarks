@@ -77,7 +77,7 @@ struct HighlightButton: View {
 /// A symbol over a word, filling its button.
 struct ControlLabel: View {
     let title: String
-    let symbol: String
+    let symbol: String?
     let isLarge: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -86,9 +86,11 @@ struct ControlLabel: View {
     var body: some View {
         let scale = PuzzleRoom.buttonScale(textScale: PuzzleText.scale(typeSize))
         VStack(spacing: isLarge ? 3 : 1) {
-            Image(systemName: symbol)
-                .font(.system(size: isLarge ? 26 : 17, weight: .semibold))
-                .frame(height: isLarge ? 32 : 20)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: isLarge ? 26 : 17, weight: .semibold))
+                    .frame(height: isLarge ? 32 : 20)
+            }
             Text(title)
                 .font(.system(size: isLarge ? 26 : small?.size ?? 15 * scale, weight: .semibold))
                 .fontWidth(small?.isNarrow == true ? .condensed : .standard)

@@ -507,6 +507,35 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(cell.frame.width, word.width)
     }
 
+    func testTheMapOfASlidingGridOpensASection() throws {
+        var seed = PuzzleSeed.garden()
+        seed.clues = []
+        seed.categories = ["A", "B", "C", "D", "E", "F"].map { letter in
+            PuzzleSeed.Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
+        }
+        let driver = try AppDriver.open(seed), app = driver.app
+        driver.tap("Whole Grid")
+        XCTAssertTrue(app.buttons["Section to the Right"].waitForExistence(timeout: 4))
+        let first = app.buttons["Section Above"].isEnabled || app.buttons["Section to the Left"].isEnabled
+        XCTAssertFalse(first, "it starts at the first section")
+        // To the middle of the staircase's edge, where the place to the right and below is empty.
+        for step in ["Section to the Right", "Section Below", "Section to the Right", "Section Below"] { driver.tap(step) }
+        // The arrows slide no further than they need to, so a finger does.
+        for _ in 0..<2 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42)))
+        }
+        let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Map of the grid'"))
+            .allElementsBoundByIndex.first { app.frame.insetBy(dx: 20, dy: 60).contains(CGPoint(x: $0.frame.minX + 30, y: $0.frame.minY + 30)) }
+        let shown = try XCTUnwrap(map, "a map is in the empty corner")
+        // The first section is at the map's top left.
+        shown.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.12)).tap()
+        XCTAssertTrue(app.buttons["Section Above"].waitForExistence(timeout: 4))
+        let isBack = expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: app.buttons["Section Above"])
+        wait(for: [isBack], timeout: 4)
+        XCTAssertFalse(app.buttons["Section to the Left"].isEnabled, "the map opened the first section")
+    }
+
     func testEverySquareOfTheLargestGridIsInView() throws {
         var seed = PuzzleSeed.garden()
         seed.clues = []

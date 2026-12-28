@@ -13,7 +13,7 @@ struct WholeGridButtons: View {
             : AnyLayout(HStackLayout(spacing: WholeGridRoom.between))
         stack {
             Group {
-                WholeGridLabelButton(title: "Names", kind: .names, symbol: "textformat", labels: $labels)
+                WholeGridLabelButton(title: "Names", kind: .names, labels: $labels)
                 WholeGridLabelButton(title: "Icons", kind: .icons, symbol: "star.square", labels: $labels)
             }
             .frame(width: size.width, height: size.height)
@@ -25,16 +25,18 @@ struct WholeGridButtons: View {
 struct WholeGridLabelButton: View {
     let title: String
     let kind: WholeGridLabels
-    let symbol: String
+    /// Names is only its word.
+    var symbol: String?
     @Binding var labels: WholeGridLabels
 
     var body: some View {
         let isOn = labels == kind
         Button { labels = labels.tapping(kind) } label: {
-            // A tick, so that being on doesn't depend on color.
-            ControlLabel(title: title, symbol: isOn ? "checkmark" : symbol, isLarge: false)
+            ControlLabel(title: title, symbol: symbol, isLarge: false)
                 .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)
                 .controlBackground(isOn ? PageColor.shown : PageColor.card, isLarge: false)
+                // An outline, so that being on doesn't depend on a shade of color.
+                .overlay { if isOn { RoundedRectangle(cornerRadius: 10).strokeBorder(PageColor.shownText, lineWidth: 2.5) } }
         }
         .buttonStyle(.plain)
         .labelsAccessibility(title, isOn: isOn)
@@ -51,7 +53,7 @@ struct WholeGridControlButton: View {
 
     var body: some View {
         switch control {
-        case .names: WholeGridLabelButton(title: "Names", kind: .names, symbol: "textformat", labels: $labels)
+        case .names: WholeGridLabelButton(title: "Names", kind: .names, labels: $labels)
         case .icons: WholeGridLabelButton(title: "Icons", kind: .icons, symbol: "star.square", labels: $labels)
         case .clues: PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
         case .matches: PartButton(part: .matches, symbol: "tablecells", tab: $tab)
