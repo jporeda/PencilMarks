@@ -47,7 +47,7 @@ struct SeriesPageSettings: DynamicProperty {
 /// Ticking puzzles and whole folders. Plain rules, no views.
 enum PuzzleTicks {
     /// Whether all, some or none of these puzzles are ticked. None for an empty folder.
-    static func mark(of ids: [UUID], in ticked: Set<UUID>) -> Bubble.Mark {
+    static func mark(of ids: [UUID], in ticked: Set<UUID>) -> SelectionMark {
         let count = ids.count(where: ticked.contains)
         return count == 0 ? .none : count == ids.count ? .all : .some
     }

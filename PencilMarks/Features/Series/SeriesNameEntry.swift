@@ -1,5 +1,5 @@
 // What is typed in a name sheet and what came of saving it, kept apart
-// from the sheet so the rules for Return, Save and Done can be tested.
+// from the sheet so the rules for Return and Save can be tested.
 
 import Foundation
 
@@ -47,21 +47,5 @@ struct SeriesNameEntry: Equatable {
         }
         isFinished = true
         return true
-    }
-
-    /// The sheet's confirming button: Save, or Done on a sheet that keeps
-    /// open. Done saves a name still in the field, so typing is not lost,
-    /// and closes with nothing typed. Returns true when the sheet should close.
-    mutating func confirm(_ save: (String) -> String?) -> Bool {
-        guard keepsOpen else { return submit(save) }
-        if text.trimmed.isEmpty { return true }
-        submit(save)
-        return problem == nil
-    }
-
-    /// The names added so far in words, such as "Added: Ada, Ben", or nil
-    /// before the first.
-    var addedText: String? {
-        added.isEmpty ? nil : "Added: " + added.joined(separator: ", ")
     }
 }

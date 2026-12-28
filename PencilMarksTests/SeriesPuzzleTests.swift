@@ -120,7 +120,7 @@ struct SeriesPuzzleTests {
                 title: "Manor", lists: lists, itemCount: size.1, difficulty: level, seed: UInt64(seed)))
             let all = TestChecker.allAnswers(categories: size.0, items: size.1)
             #expect(TestChecker.answers(to: puzzle.clues, from: all).count == 1)
-            #expect(puzzle.clues.allSatisfy { $0.orderedCategory == nil }, "a series has no order")
+            #expect(puzzle.clues.allSatisfy { !$0.isOrdered }, "a series has no order")
         }
     }
 
@@ -194,5 +194,15 @@ struct SeriesPuzzleStorageTests {
 
     @Test func numberingUsesTheFirstFreeNumber() {
         #expect(MadeTitle.numbered("Manor", among: ["manor 1", "Manor 3"]) == "Manor 2")
+    }
+}
+
+private extension GridClue {
+    /// Whether the clue compares places in an order.
+    var isOrdered: Bool {
+        switch self {
+        case .before, .adjacent, .exactly: true
+        case .same, .different, .either, .allDifferent: false
+        }
     }
 }

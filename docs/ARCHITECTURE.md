@@ -91,7 +91,7 @@ Screens: the home screen (`LibraryScreen`) shows when the app was built
 (`BuildTime`, written by the "Write Build Time" build phase), the field that
 opens Search, Random, then the series (`LibrarySeriesSection`, with a + that
 makes one), the saved puzzles that are in no series
-(`LibraryPuzzleSections`), and the Archive. The person's own puzzles are typed in or
+(`LibraryPuzzleSections`), the Archive and the Privacy Policy. Options is in its title bar. The person's own puzzles are typed in or
 imported from the Add Puzzle menu.
 
 Tapping a series opens `SeriesDetailScreen`. A new series is guided
@@ -122,7 +122,7 @@ keyboard at every text size. An open puzzle's More menu opens
 `PuzzleSeriesSheet` to put it in a series, move it or take it out. These
 screens save through `SeriesEditor`, which answers with the wording of
 what went wrong; `SeriesNameEdit` is each edit that asks for one name and
-`SeriesNameEntry` the rules for Return, Save and Done in its sheet. The series sheet
+`SeriesNameEntry` the rules for Return and Save in its sheet. The series sheet
 of a puzzle stays open after each change and shows the result at the top.
 Deleting a series from its own page goes back to the last page that is not
 about it (`RootRoute.path(_:afterDeletingSeries:)`); archiving it there goes
@@ -244,7 +244,15 @@ that in one step.
 
 ### Parts any screen can use
 
-`Features/Organize/` knows no other screen. Sheets are an `OrganizeSheet`: one
+`Features/Style/` has the look of every page and uses no other feature: the
+colors (`PageColor`, whose `link` is also the asset AccentColor), `PageButtonStyle`
+for wide and small buttons, `quietText()` for small grey words, `pageCard()`,
+`SelectionCircle` and `ItemTickRow` for what can be chosen, `ItemIconTile` for an
+item's icon, `CountStepper`, `EmptyMessage`, `DiscardAlert` and `PageAnnouncement`.
+A screen uses these rather than drawing its own. `OrganizeWording.count` words
+every "1 puzzle" and "3 puzzles".
+
+`Features/Organize/` opens no other screen. Sheets are an `OrganizeSheet`: one
 height, and room for the Undo bar from the start. `NameBox` asks for every
 folder's and tag's name; it keeps room for two lines and a message, so it never
 changes size. `PuzzleOrganizeSheet` is a puzzle's folder and tags,
@@ -279,7 +287,7 @@ person's notes come before clues, which many puzzles can share, and
   was archived on its own page `leaveSeries` goes home, where the Undo bar is;
   after deleting, to the last page that was not about it.
 - **`Features/Organize/`** has what several of these pages share and uses no
-  other feature but `SeriesParts`, `Waiting`, `Style` and `PageStyle.swift`.
+  other feature but `SeriesParts`, `Waiting` and `Style`.
   `organizing(_:undo:)` gives a page all of it: a puzzle's sheet, the question
   before deleting (`deleteQuestion`) and the `undoBar`. What was chosen in the
   sheet is done once the sheet has closed, or its alert would be dropped.
@@ -287,7 +295,7 @@ person's notes come before clues, which many puzzles can share, and
   is done, when a box or sheet opens (`isCovered`) or when the page is left. The
   list keeps room for it from the start, so its last rows scroll clear of it.
 - **Home** (`LibraryScreen`): the search field is a button that opens Search
-  without a slide. `ArchiveLinkRow` is always the last row.
+  without a slide. `ArchiveLinkRow` and then the Privacy Policy are always the last rows.
 - **The Archive** (`ArchiveScreen`) shows an `ArchiveList`, which follows the
   library but keeps the place of a row that was brought back until the page is
   left. `ArchiveRow` lays out both states and hides one, so its height is fixed.
@@ -331,7 +339,7 @@ and `+Check`. The rules and all wording are in `Core/`.
   picture (`highlightedSections`), where sections in which two of them cross have another
   color (`crossingSections`). Reading a clue switches it on again.
 - **Moving between sections.** Four `SectionArrow` buttons at the bottom right,
-  placed like the arrows of a keyboard. The largest text sizes have `SectionPad`, a cross.
+  placed like the arrows of a keyboard; on the whole grid they are cells of `WholeGridCorner`. The largest text sizes have `SectionPad`, a cross.
   `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
 - **Buttons.** The grid's size comes first; buttons are as large as what is left
@@ -475,7 +483,7 @@ under the bar, in one column at most 600 points wide.
 `Features/PuzzlePages/` holds the pages over the grid. Each is given the
 `GridPuzzleSession` and an `onClose` closure; a page that leads somewhere
 in the grid opens it through the session first, then closes. The folder
-depends on no other feature.
+uses only `Style` and `Import`, for adding clues from a photo or a file.
 
 - `HelpPage`: `PlacesToLook`, a hint, a check, and `HelpSwitches`.
   `HelpRequest` times the wait and drops cancelled results. What was found

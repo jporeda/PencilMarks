@@ -54,12 +54,12 @@ struct MakeSeriesPuzzleScreen: View {
                      + "\(GridDefinition.categoryCountRange.upperBound).")
             }
             Section {
-                MakeCountStepper(label: "Items from each", value: $form.itemCount, range: form.itemCountRange)
+                CountStepper(label: "Items from each", value: form.itemCount, range: form.itemCountRange) { form.itemCount = $0 }
                 ForEach(form.chosenLists) { list in
                     NavigationLink { MakeItemsPage(form: $form, start: list) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(list.name)
-                            Text(form.itemsText(for: list)).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75))
+                            Text(form.itemsText(for: list)).quietText()
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -114,7 +114,7 @@ private struct MakeCategoryRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(list.name).foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-                    Text(detail).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75))
+                    Text(detail).quietText()
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

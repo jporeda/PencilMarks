@@ -84,7 +84,7 @@ struct StaircaseCornerMap: View {
     let scroll: BoardScrollState
 
     /// The space between the map and the sections beside it.
-    private static let clear: CGFloat = 4
+    private static let clear = WholeGridCorner.clear
 
     var body: some View {
         ZStack(alignment: .topLeading) {

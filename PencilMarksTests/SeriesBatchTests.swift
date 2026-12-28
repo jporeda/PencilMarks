@@ -161,7 +161,7 @@ struct SeriesNameEntryTests {
             #expect(entry.text.isEmpty)
         }
         #expect(saved.names == ["Ada", "Ben", "Cy"])
-        #expect(entry.addedText == "Added: Ada, Ben, Cy")
+        #expect(entry.added == ["Ada", "Ben", "Cy"])
         #expect(entry.problem == nil)
     }
 
@@ -190,20 +190,10 @@ struct SeriesNameEntryTests {
         do { let closed = entry.submit(saved.save); #expect(!closed) }
         #expect(entry.text == "ada")
         #expect(entry.problem == "duplicate")
-        do { let closed = entry.confirm(saved.save); #expect(!closed, "Done does not close over a refused name") }
         entry.text = "Adah"
-        do { let closed = entry.confirm(saved.save); #expect(closed) }
+        entry.submit(saved.save)
+        #expect(entry.problem == nil && entry.text.isEmpty)
         #expect(saved.names == ["Ada", "Adah"])
-    }
-
-    @Test func doneSavesWhatIsStillTypedAndClosesWhenNothingIs() {
-        let saved = Saved()
-        var entry = SeriesNameEntry(text: "", keepsOpen: true)
-        do { let closed = entry.confirm(saved.save); #expect(closed, "nothing typed: just close") }
-        #expect(saved.names.isEmpty && entry.problem == nil)
-        entry.text = "Ada"
-        do { let closed = entry.confirm(saved.save); #expect(closed) }
-        #expect(saved.names == ["Ada"])
     }
 
     @Test func aSheetForOneNameClosesOnceAndSavesOnce() {
@@ -211,16 +201,15 @@ struct SeriesNameEntryTests {
         var entry = SeriesNameEntry(text: "Manor", keepsOpen: false)
         do { let closed = entry.submit(saved.save); #expect(closed) }
         do { let closed = entry.submit(saved.save); #expect(!closed, "the second report of Return does nothing") }
-        do { let closed = entry.confirm(saved.save); #expect(!closed) }
         #expect(saved.names == ["Manor"])
         #expect(entry.problem == nil)
-        #expect(entry.addedText == nil)
+        #expect(entry.added.isEmpty)
     }
 
     @Test func aSheetForOneNameStaysOpenOnAnEmptyName() {
         let saved = Saved()
         var entry = SeriesNameEntry(text: " ", keepsOpen: false)
-        do { let closed = entry.confirm(saved.save); #expect(!closed) }
+        do { let closed = entry.submit(saved.save); #expect(!closed) }
         #expect(entry.problem == "empty")
     }
 

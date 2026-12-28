@@ -172,16 +172,10 @@ private struct ArchiveEmptyView: View {
     var body: some View {
         // Scrolls, since at the largest text sizes it is higher than the page.
         ScrollView {
-            VStack(spacing: 8) {
-                Image(systemName: "archivebox").font(.largeTitle).foregroundStyle(PageColor.quietText).accessibilityHidden(true)
-                Text("Nothing in the Archive").font(.headline).accessibilityAddTraits(.isHeader)
-                Text("Archive puts a series, a folder or a puzzle out of the way. It keeps everything, and you can bring it back here.")
-                    .quietText()
-            }
-            .multilineTextAlignment(.center)
-            .padding(32)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 80)
+            EmptyMessage(symbol: "archivebox", title: "Nothing in the Archive",
+                         text: "Archive puts a series, a folder or a puzzle out of the way. It keeps everything, and you can bring it back here.")
+                .padding(32)
+                .padding(.top, 80)
         }
         .scrollBounceBehavior(.basedOnSize)
     }

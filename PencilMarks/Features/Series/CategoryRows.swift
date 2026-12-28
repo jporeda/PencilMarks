@@ -92,8 +92,7 @@ struct NameSummaryText: View {
                 Text(summary.line)
             }
         }
-        .font(.subheadline)
-        .foregroundStyle(Color.primary.opacity(0.7))
+        .quietText()
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
@@ -112,8 +111,7 @@ struct SuggestedCategoryRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).foregroundStyle(Color.primary)
                     Text("Suggested. You can change the name.")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.primary.opacity(0.7))
+                        .quietText()
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

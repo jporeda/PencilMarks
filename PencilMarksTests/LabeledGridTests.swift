@@ -422,3 +422,10 @@ private extension CGFloat {
         return abs(count - count.rounded()) < 0.01
     }
 }
+
+private extension WholeGridCorner {
+    /// The place of a button, counted from the grid's bottom right, which stays where it is.
+    func frameFromBottomRight(of control: Control) -> CGRect {
+        slots.first { $0.control == control }?.frame.offsetBy(dx: -size.width, dy: -size.height) ?? .null
+    }
+}

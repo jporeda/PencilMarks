@@ -127,9 +127,4 @@ struct WholeGridCorner: Equatable {
         return CGRect(x: step.minX + width * CGFloat(column), y: step.minY + height * CGFloat(row),
                       width: width - between, height: height - between)
     }
-
-    /// The place of a button, counted from the grid's bottom right, which stays where it is.
-    func frameFromBottomRight(of control: Control) -> CGRect {
-        slots.first { $0.control == control }?.frame.offsetBy(dx: -size.width, dy: -size.height) ?? .null
-    }
 }

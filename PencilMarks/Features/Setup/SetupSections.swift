@@ -9,41 +9,14 @@ struct SetupSizeSection: View {
 
     var body: some View {
         Section("Grid size") {
-            SetupCountStepper(label: "Categories", value: form.categoryCount,
+            CountStepper(label: "Categories", value: form.categoryCount,
                               range: GridDefinition.categoryCountRange) {
                 form.resize(categoryCount: $0, itemCount: form.itemCount)
             }
-            SetupCountStepper(label: "Items in each", value: form.itemCount,
+            CountStepper(label: "Items in each", value: form.itemCount,
                               range: GridDefinition.itemCountRange) {
                 form.resize(categoryCount: form.categoryCount, itemCount: $0)
             }
-        }
-    }
-}
-
-/// A labelled minus and plus. At accessibility text sizes the buttons move
-/// under the label so the label has the whole width.
-private struct SetupCountStepper: View {
-    let label: String
-    let value: Int
-    let range: ClosedRange<Int>
-    let onChange: (Int) -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading))
-            : AnyLayout(HStackLayout())
-        layout {
-            Text("\(label): \(value)")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-            // Closures rather than `in:`, so an imported count outside the
-            // range is shown as it is and can be stepped back into it.
-            Stepper("\(label): \(value)",
-                    onIncrement: value < range.upperBound ? { onChange(value + 1) } : nil,
-                    onDecrement: value > range.lowerBound ? { onChange(value - 1) } : nil)
-                .labelsHidden()
         }
     }
 }
@@ -87,7 +60,7 @@ struct SetupCluesSection: View {
                 .accessibilityLabel("Clues")
                 .accessibilityHint("One clue per line, or number them")
             Text(countText)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PageColor.quietText)
         } header: {
             Text("Clues (optional)")
         } footer: {

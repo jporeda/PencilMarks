@@ -64,7 +64,6 @@ extension GridPuzzleSession {
     /// How many matches a section shows, for "2 of 8".
     func matchCount(in section: GridBlock) -> Int { evaluation.matchCount(in: section) }
 
-    var matchesFound: Int { evaluation.matches.count }
     var matchesNeeded: Int { definition.matchesNeeded }
 
     /// What the status row says when the puzzle opens: how to start, or

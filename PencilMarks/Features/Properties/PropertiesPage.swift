@@ -108,12 +108,12 @@ struct PropertiesPage: View {
                     HStack(spacing: 12) {
                         Text(property.name).fixedSize()
                         Spacer(minLength: 0)
-                        if let count { Text(count).foregroundStyle(Color.primary.opacity(0.7)).fixedSize() }
+                        if let count { Text(count).foregroundStyle(PageColor.quietText).fixedSize() }
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(property.name).fixedSize(horizontal: false, vertical: true)
                         if let count {
-                            Text("\(count) filled in").font(.subheadline).foregroundStyle(Color.primary.opacity(0.7))
+                            Text("\(count) filled in").quietText()
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -223,7 +223,7 @@ struct PropertiesPage: View {
             Button { remove([name], of: list) } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.6))
+                    .foregroundStyle(PageColor.quietText)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
@@ -252,26 +252,17 @@ struct PropertiesPage: View {
     /// Takes back the last archiving, Add All or removed suggestion.
     @ViewBuilder private var undoBar: some View {
         if let text = removal?.text ?? editor.propertyUndo?.text, !isTyping {
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
-            layout {
-                Text(text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Undo") {
-                    if let removal {
-                        removed = removal.before
-                        self.removal = nil
-                    } else {
-                        failure = editor.undoProperties()
-                    }
+            UndoBar(message: text) {
+                if let removal {
+                    removed = removal.before
+                    self.removal = nil
+                } else {
+                    failure = editor.undoProperties()
                 }
-                .fontWeight(.semibold)
-                .frame(minHeight: 44)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(.regularMaterial)
+            .id(text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
     }
 

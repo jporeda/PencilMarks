@@ -145,9 +145,13 @@ struct SearchResultsList: View {
     /// A row of the list, so that it scrolls at the largest text sizes.
     @ViewBuilder private var message: some View {
         if let problem {
-            SearchMessage(symbol: "exclamationmark.triangle", title: "Search isn't working", text: problem)
+            EmptyMessage(symbol: "exclamationmark.triangle", title: "Search isn't working", text: problem)
+                .padding(.vertical, 24)
+                .listRowBackground(Color.clear)
         } else if let results, results.isEmpty, !memory.query.isEmpty {
-            SearchMessage(symbol: "magnifyingglass", title: results.nothingFound, text: "Check the spelling, or try a shorter word.")
+            EmptyMessage(symbol: "magnifyingglass", title: results.nothingFound, text: "Check the spelling, or try a shorter word.")
+                .padding(.vertical, 24)
+                .listRowBackground(Color.clear)
         } else if memory.query.isEmpty {
             Section {
                 Text("Looks in series, folders, puzzles, tags, clues, names and your notes.")
@@ -186,25 +190,5 @@ private struct SearchPlacesSection: View {
         } header: {
             ListHeading(title: title, action: found.count > limit && !showsAll ? "Show All \(found.count)" : nil) { showsAll = true }
         }
-    }
-}
-
-/// What the page says when there is nothing to list.
-private struct SearchMessage: View {
-    let symbol: String
-    let title: String
-    let text: String
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol).font(.largeTitle).foregroundStyle(PageColor.quietText).accessibilityHidden(true)
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(text).quietText()
-        }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity)
-        .listRowBackground(Color.clear)
     }
 }

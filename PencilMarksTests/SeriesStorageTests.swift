@@ -100,7 +100,7 @@ struct SeriesStorageTests {
 
         var series = try record.series()
         let people = try #require(series.list(named: "people")).id
-        try series.renameItem(at: 0, in: people, to: "Adelaide")
+        try series.editList(people) { try $0.changeItem(at: 0, to: "Adelaide") }
         try series.removeList(try #require(series.list(named: "Things")).id)
         try series.rename(to: "The Manor")
         try store.updateSeries(record, to: series)

@@ -61,7 +61,7 @@ struct ClueDetailPage: View {
             .onChange(of: isTyping) { _, typing in
                 guard !typing else { return }
                 isEditingNote = false
-                session.setClueNote(clue.note.trimmingCharacters(in: .whitespacesAndNewlines), id: clueID)
+                session.setClueNote(clue.note.trimmed, id: clueID)
             }
         } else {
             if !clue.note.isEmpty {

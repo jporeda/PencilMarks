@@ -85,7 +85,7 @@ extension GuidedImport {
         }
         let names = category.tickedNames
         let warning = countProblem(for: category.id)?.rowText ?? problem(with: category.id)
-        let count = names.count == 1 ? "1 item" : "\(names.count) items"
+        let count = OrganizeWording.count(names.count, "item")
         let spoken = ([label, warning == nil ? "done" : "needs a look", count] + names + [warning].compactMap { $0 }).joined(separator: ", ")
         return .init(id: category.id.uuidString, mark: warning == nil ? .done : .wrong, title: label,
                      detail: names.joined(separator: ", "), warning: warning, action: .open(.category(category.id)), spoken: spoken)
@@ -95,7 +95,7 @@ extension GuidedImport {
         let count = clues.texts.count
         let stale = staleNames
         let warning = stale.first.map { stale.count == 1 ? $0.text : "\($0.text), and \(stale.count - 1) more" }
-        let counted = count == 1 ? "1 clue" : "\(count) clues"
+        let counted = OrganizeWording.count(count, "clue")
         if count > 0 {
             let isDone = clues.isDecided
             return .init(id: "clues", mark: isDone ? .done : .cluesNow, title: "Clues", detail: isDone ? counted : "\(counted), to check",

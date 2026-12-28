@@ -40,9 +40,8 @@ struct PlacesToLook: Hashable, Sendable {
         }
         let partly = clues.enumerated().filter { $0.element.state == .partlyDone }
         let numbers = partly.map { String($0.offset + 1) }
-        partlyDoneTitle = partly.isEmpty ? nil : "\(partly.count) partly done \(partly.count == 1 ? "clue" : "clues")"
-        partlyDoneNumbers = numbers.count < 2 ? numbers.joined()
-            : numbers.dropLast().joined(separator: ", ") + " and " + numbers[numbers.count - 1]
+        partlyDoneTitle = partly.isEmpty ? nil : OrganizeWording.count(partly.count, "partly done clue")
+        partlyDoneNumbers = OrganizeWording.list(numbers)
         firstPartlyDone = partly.first?.element.id
     }
 }

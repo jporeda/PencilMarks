@@ -59,12 +59,7 @@ struct EditNamesScreen: View {
                         .disabled(!form.draft.problems.isEmpty)
                 }
             }
-            .alert("Discard your changes?", isPresented: $isAskingToDiscard) {
-                Button("Discard", role: .destructive, action: onCancel)
-                Button("Keep Editing", role: .cancel) {}
-            } message: {
-                Text("The names will stay as they were.")
-            }
+            .modifier(DiscardAlert(isAsking: $isAskingToDiscard, onDiscard: onCancel))
         }
         .interactiveDismissDisabled(hasChanges)
     }

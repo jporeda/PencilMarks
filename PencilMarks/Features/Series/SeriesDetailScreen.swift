@@ -71,7 +71,8 @@ struct SeriesDetailScreen: View {
         let page = SeriesPage(of: seriesID, in: library, choices: SeriesPageChoices(
             sort: settings.sort, showsFolders: settings.showsFolders, tagIDs: library.tags.map(\.id).filter(chosenTags.contains),
             archivedFolderID: archivedFolderID))
-        content(page, library)
+        let series = try? record?.series()
+        content(page, series, library)
             .navigationTitle("Series")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isSelecting(page))
@@ -93,7 +94,7 @@ struct SeriesDetailScreen: View {
             }
             .nameBox($naming, onDone: named)
             .deleteQuestion(about: $pendingDeletion, onArchived: archivedInstead, onDeleted: deleted)
-            .modifier(CategoryDialogs(series: try? record?.series(), edit: $categoryEdit,
+            .modifier(CategoryDialogs(series: series, edit: $categoryEdit,
                                       pendingRemoval: $listPendingRemoval))
             .background { ErrorAlert(message: $errorMessage) }
             .onAppear { openFolderAskedFor(in: library) }
@@ -103,8 +104,8 @@ struct SeriesDetailScreen: View {
 
     // MARK: Contents
 
-    @ViewBuilder private func content(_ page: SeriesPage?, _ library: LibraryContents) -> some View {
-        if let record, let page, let series = try? record.series() {
+    @ViewBuilder private func content(_ page: SeriesPage?, _ series: PuzzleSeries?, _ library: LibraryContents) -> some View {
+        if let record, let page, let series {
             ScrollViewReader { proxy in
                 List { sections(of: series, record: record, page: page, library) }
                     .listSectionSpacing(12)
@@ -176,7 +177,7 @@ struct SeriesDetailScreen: View {
     private func tools(_ page: SeriesPage, seriesName: String, _ library: LibraryContents) -> some View {
         let isSelecting = isSelecting(page)
         return VStack(alignment: .leading, spacing: 12) {
-            SeriesSearchButton(seriesName: seriesName) { openPlace(.search(series: seriesID)) }
+            SearchFieldButton(words: "Search in \(seriesName)") { openPlace(.search(series: seriesID)) }
             TagRow(library: library, seriesID: seriesID, chosen: $chosenTags, onOpen: { undo = nil }, onDone: { undo = $0 })
             if isSelecting, typeSize.isAccessibilitySize {
                 // The bar has no room for it at this size.

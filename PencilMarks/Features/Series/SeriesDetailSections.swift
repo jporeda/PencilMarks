@@ -44,7 +44,7 @@ struct SeriesTopSection: View {
 
     /// As high as Continue, whether that is there or not, so nothing under it moves.
     private func button(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
-        SeriesMainButton(action: action) {
+        Button(action: action) {
             ContinueWords(title: "A").hidden().overlay {
                 // Not a Label: in a list its symbol takes the button's own blue.
                 HStack(spacing: 8) {
@@ -53,6 +53,7 @@ struct SeriesTopSection: View {
                 }
             }
         }
+        .buttonStyle(PageButtonStyle(kind: .solid, greysWhenOff: true))
         .accessibilityLabel(title)
     }
 }
@@ -61,17 +62,12 @@ struct SeriesTopSection: View {
 private struct SeriesContinueButton: View {
     let item: PuzzleListItem
     let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             ContinueWords(title: item.puzzle.title)
-                .foregroundStyle(isEnabled ? PageColor.link : Color.secondary)
-                .frame(maxWidth: .infinity, minHeight: 34)
         }
-        .buttonStyle(.bordered)
-        .tint(PageColor.link)
-        .buttonBorderShape(.roundedRectangle(radius: 24))
+        .buttonStyle(PageButtonStyle(kind: .soft, greysWhenOff: true))
         .accessibilityLabel("Continue: \(item.puzzle.title)")
         .accessibilityValue(item.folderTitle ?? OrganizeWording.notInAFolder)
     }
@@ -89,7 +85,7 @@ private struct ContinueWords: View {
             }
             Text("A\nA").hidden().accessibilityHidden(true)
                 .frame(maxWidth: .infinity)
-                .overlay { Text(title).lineLimit(2).minimumScaleFactor(0.7) }
+                .overlay { Text(title).fontWeight(.regular).lineLimit(2).minimumScaleFactor(0.7) }
                 .font(.subheadline)
         }
         .multilineTextAlignment(.center)
@@ -109,26 +105,6 @@ struct SeriesBarTitle: View {
             .minimumScaleFactor(0.5)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// The one solid, full-width button of the page. Its words wrap.
-struct SeriesMainButton<Words: View>: View {
-    let action: () -> Void
-    @ViewBuilder let label: Words
-
-    var body: some View {
-        Button(action: action) {
-            label
-                .font(.headline)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(PageColor.solid)
-        .buttonBorderShape(.roundedRectangle(radius: 24))
     }
 }
 
@@ -155,7 +131,8 @@ struct SeriesGuideSections: View {
         }
         if let step = guide.nextStep {
             Section {
-                SeriesMainButton { take(step) } label: { Text(step.title) }
+                Button { take(step) } label: { Text(step.title) }
+                    .buttonStyle(PageButtonStyle(kind: .solid))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
@@ -166,8 +143,7 @@ struct SeriesGuideSections: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("New Puzzle")
                         Text(Self.newPuzzleDetail)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.primary.opacity(0.7))
+                            .quietText()
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -254,7 +230,7 @@ struct SeriesEditableName: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "pencil")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
                 .accessibilityHidden(true)
         }
         .contentShape(.rect)

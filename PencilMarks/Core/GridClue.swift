@@ -55,15 +55,6 @@ enum GridClue: Hashable, Sendable, Codable {
         }
     }
 
-    /// The ordered category of a comparison clue; nil for the other kinds.
-    var orderedCategory: Int? {
-        switch self {
-        case let .before(_, _, category), let .adjacent(_, _, category): return category
-        case let .exactly(_, _, _, category): return category
-        case .same, .different, .either, .allDifferent: return nil
-        }
-    }
-
     /// Every reference is in range and the clue is well formed: `same` and
     /// `different` name two categories; an `either` option is never in the
     /// subject's category and the options differ; `allDifferent` has 2 or

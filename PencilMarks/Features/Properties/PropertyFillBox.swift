@@ -91,7 +91,7 @@ struct PropertyFillBox: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($isHeadingFocused)
             if let text = walk.text { Text(text).font(.subheadline) }
-            if let note { Text(note).font(.subheadline).foregroundStyle(Color.primary.opacity(0.7)) }
+            if let note { Text(note).quietText() }
             if let problem { SeriesProblemLabel(problem: problem) }
         }
         .fixedSize(horizontal: false, vertical: true)

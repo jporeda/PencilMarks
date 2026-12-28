@@ -25,13 +25,12 @@ struct SetupCategoriesSection: View {
                 Text(name.isEmpty ? "Category \(category + 1)" : name)
                     .font(.headline).foregroundStyle(Color.primary)
                 if !items.isEmpty { Text(items.joined(separator: ", ")).foregroundStyle(Color.primary) }
-                Text(state(category)).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75))
+                Text(state(category)).quietText()
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Color.secondary)
-                .accessibilityHidden(true)
+            RowChevron()
         }
         .contentShape(.rect)
     }

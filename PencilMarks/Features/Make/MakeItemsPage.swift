@@ -24,7 +24,7 @@ struct MakeItemsPage: View {
                     .disabled(picked.isEmpty)
                     .foregroundStyle(picked.isEmpty ? Color.secondary : PageColor.link)
                 ForEach(list.items, id: \.self) { item in
-                    MakeItemRow(name: item, icon: list.icon(for: item), isPicked: form.isPicked(item, in: list)) {
+                    ItemTickRow(name: item, icon: list.icon(for: item), isTicked: form.isPicked(item, in: list)) {
                         form.pick(item, in: list)
                     }
                     .disabled(!form.canPick(item, in: list))
@@ -46,30 +46,5 @@ struct MakeItemsPage: View {
                 }
             }
         }
-    }
-}
-
-/// One item with its tick and icon. The whole row is the button and the name wraps.
-private struct MakeItemRow: View {
-    let name: String
-    let icon: ItemIcon
-    let isPicked: Bool
-    let toggle: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: 12) {
-                Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isPicked ? Color.accentColor : Color.secondary)
-                ItemIconImage(icon: icon, name: name)
-                Text(name)
-                    .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .contentShape(.rect)
-        }
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 }

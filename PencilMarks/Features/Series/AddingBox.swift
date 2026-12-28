@@ -127,7 +127,7 @@ struct AddingBox: View {
     private var hint: some View {
         Text("Add one name at a time, or paste a list.")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(PageColor.quietText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -205,7 +205,7 @@ struct AddingBox: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                 if let detail {
-                    Text(detail).font(.subheadline).foregroundStyle(Color.primary.opacity(0.7))
+                    Text(detail).quietText()
                 }
             }
             .multilineTextAlignment(.leading)

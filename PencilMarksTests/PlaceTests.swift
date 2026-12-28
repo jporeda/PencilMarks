@@ -140,7 +140,7 @@ struct PlaceTests {
         let session = try OpenPuzzle(drawing: Manor.stuck).open()
         #expect(session.matchCount(in: Manor.section(0, 1)) == 1)
         #expect(session.matchCount(in: Manor.section(3, 1)) == 0)
-        #expect(session.matchesFound == 3 && session.matchesNeeded == 30)
+        #expect(session.evaluation.matches.count == 3 && session.matchesNeeded == 30)
         let table = ResultsSummary(definition: session.definition, evaluation: session.evaluation)
         #expect(table.rows[3].cells.map(\.square) == [cell(0, 3, 1, 2), nil, nil])
     }

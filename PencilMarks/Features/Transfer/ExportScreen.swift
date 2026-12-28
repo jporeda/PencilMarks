@@ -21,7 +21,7 @@ struct ExportScreen: View {
             Form {
                 if let problem { Section { SeriesProblemLabel(problem: problem) } }
                 Section {
-                    row("Random Puzzles", detail: Self.count(looseCount, "puzzle"), .randomPuzzles)
+                    row("Random Puzzles", detail: OrganizeWording.count(looseCount, "puzzle"), .randomPuzzles)
                         .disabled(looseCount == 0)
                         .opacity(looseCount == 0 ? 0.45 : 1)
                 } footer: {
@@ -44,7 +44,7 @@ struct ExportScreen: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", action: onClose) }
             }
-            .sheet(item: $shared) { ShareSheet(files: $0) }
+            .sheet(item: $shared, onDismiss: SharedFiles.removeAll) { ShareSheet(files: $0) }
         }
         .waiting(isExporting ? "Making the files" : nil)
     }
@@ -54,7 +54,7 @@ struct ExportScreen: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).foregroundStyle(Color.primary)
-                    Text(detail).font(.subheadline).foregroundStyle(Color.primary.opacity(0.7))
+                    Text(detail).quietText()
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
@@ -73,11 +73,9 @@ struct ExportScreen: View {
     private func detail(of record: SeriesRecord) -> String {
         let lists = (try? record.series())?.lists.count ?? 0
         let own = puzzles.count { $0.seriesID == record.id }
-        return "\(lists) \(lists == 1 ? "category" : "categories"), \(Self.count(own, "puzzle"))"
+        return OrganizeWording.count(lists, "category", "categories") + ", " + OrganizeWording.count(own, "puzzle")
             + (record.archivedAt == nil ? "" : ". Archived")
     }
-
-    private static func count(_ number: Int, _ word: String) -> String { "\(number) \(word)\(number == 1 ? "" : "s")" }
 
     private func export(_ choice: ExportChoice) {
         guard !isExporting else { return }
@@ -95,14 +93,17 @@ struct ExportScreen: View {
     }
 }
 
-/// Files written where the share sheet can read them. Each export replaces the one before.
+/// Files written where the share sheet can read them. They go when it closes.
 struct SharedFiles: Identifiable, Sendable {
     let id = UUID()
     let urls: [URL]
+    private static let folder = URL.temporaryDirectory.appending(path: "Export", directoryHint: .isDirectory)
+
+    static func removeAll() { try? FileManager.default.removeItem(at: folder) }
 
     init(_ files: [TransferFile]) throws {
-        let folder = URL.temporaryDirectory.appending(path: "Export", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: folder)
+        Self.removeAll()
+        let folder = Self.folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         urls = try files.map { file in
             let url = folder.appending(path: file.name)

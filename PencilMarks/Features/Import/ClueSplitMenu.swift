@@ -59,7 +59,7 @@ struct FoundCluesList: View {
                 Text("The Clues").font(.headline).accessibilityAddTraits(.isHeader)
                 ForEach(Array(clues.enumerated()), id: \.offset) { index, clue in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(index + 1).").monospacedDigit().foregroundStyle(.secondary)
+                        Text("\(index + 1).").monospacedDigit().foregroundStyle(PageColor.quietText)
                         Text(clue).fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)

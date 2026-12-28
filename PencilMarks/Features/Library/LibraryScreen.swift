@@ -54,7 +54,7 @@ struct LibraryScreen: View {
             if let buildTime {
                 Text("Built \(buildTime.formatted(date: .abbreviated, time: .shortened))")
                     .font(.footnote)
-                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .foregroundStyle(PageColor.quietText)
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())

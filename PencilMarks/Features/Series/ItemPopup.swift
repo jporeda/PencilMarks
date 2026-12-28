@@ -219,9 +219,7 @@ struct ItemRow: View {
                     SeriesEditableName(name: name, font: .body)
                     if let detail {
                         Text(detail)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.primary.opacity(0.7))
-                            .fixedSize(horizontal: false, vertical: true)
+                            .quietText()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

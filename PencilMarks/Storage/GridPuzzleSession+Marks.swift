@@ -14,11 +14,6 @@ extension GridPuzzleSession {
         evaluation.mark(at: address)
     }
 
-    /// True when the square is flagged as a mistake.
-    func isConflict(at address: CellAddress) -> Bool {
-        evaluation.conflicts.contains(address)
-    }
-
     private var wording: PuzzleWording { PuzzleWording(definition: definition) }
 
     // MARK: Marking

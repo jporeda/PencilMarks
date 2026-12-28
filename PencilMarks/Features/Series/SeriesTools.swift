@@ -1,33 +1,6 @@
-// What stands over a series' puzzles: the search field, New Folder, Sort and Select.
+// What stands over a series' puzzles: New Folder, Sort and Select.
 
 import SwiftUI
-
-/// Looks like a search field and opens Search in this series.
-struct SeriesSearchButton: View {
-    let seriesName: String
-    let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                Text(typeSize.isAccessibilitySize ? "Search" : "Search in \(seriesName)")
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .foregroundStyle(PageColor.quietText)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 14))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Search in \(seriesName)")
-    }
-}
 
 /// Three equal buttons beside each other, or under each other at the largest text sizes.
 struct SeriesToolButtons: View {

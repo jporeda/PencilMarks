@@ -21,7 +21,7 @@ struct SeriesNameField: View {
 
     var body: some View {
         TextField(name, text: singleLineText,
-                  prompt: label.map { _ in Text(name).foregroundStyle(Color.primary.opacity(0.7)) }, axis: .vertical)
+                  prompt: label.map { _ in Text(name).foregroundStyle(PageColor.quietText) }, axis: .vertical)
             .submitLabel(submitLabel)
             .textInputAutocapitalization(.sentences)
             .autocorrectionDisabled()
@@ -119,7 +119,8 @@ struct RowChevron: View {
     var body: some View {
         Image(systemName: "chevron.forward")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(.tertiary)
+            // Not .tertiary: in a button that is a pale blue.
+            .foregroundStyle(Color(.tertiaryLabel))
             .accessibilityHidden(true)
     }
 }

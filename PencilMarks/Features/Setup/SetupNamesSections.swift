@@ -43,7 +43,7 @@ struct SetupNamesSections: View {
         Section {
             if picker.list.items.isEmpty {
                 Text("This category has no saved names yet. Add new ones below.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PageColor.quietText)
             } else {
                 // Always present, so the names below never move.
                 SeriesPickerShortcuts(picker: $picker)
@@ -111,31 +111,16 @@ private struct SeriesPickerShortcuts: View {
     }
 }
 
-/// One name with its tick and icon. The whole row is the button and the name wraps.
+/// One name of a series, ticked when the puzzle uses it.
 struct SeriesPickerRow: View {
     let name: String
     let icon: ItemIcon
     @Binding var picker: SeriesPicker
 
     var body: some View {
-        let isTicked = picker.isTicked(name)
         let canToggle = picker.canToggle(name)
-        Button {
-            picker.toggle(name)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isTicked ? Color.accentColor : Color.secondary)
-                ItemIconImage(icon: icon, name: name)
-                Text(name)
-                    .foregroundStyle(canToggle ? Color.primary : Color.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .contentShape(Rectangle())
-        }
-        .disabled(!canToggle)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isTicked ? .isSelected : [])
-        .accessibilityHint(canToggle ? "" : "Untick another name first")
+        ItemTickRow(name: name, icon: icon, isTicked: picker.isTicked(name)) { picker.toggle(name) }
+            .disabled(!canToggle)
+            .accessibilityHint(canToggle ? "" : "Untick another name first")
     }
 }

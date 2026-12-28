@@ -141,11 +141,6 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
         try lists[try listIndex(id)].addItem(name, icon: icon)
     }
 
-    /// Changes the name at a position in a list, and its icon when given one.
-    mutating func renameItem(at item: Int, in id: SeriesList.ID, to name: String, icon: ItemIcon? = nil) throws {
-        try lists[try listIndex(id)].changeItem(at: item, to: name, icon: icon)
-    }
-
     /// Removes the name at a position in a list.
     mutating func removeItem(at item: Int, in id: SeriesList.ID) throws {
         try lists[try listIndex(id)].removeItem(at: item)

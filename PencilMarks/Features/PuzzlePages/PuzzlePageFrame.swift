@@ -1,61 +1,6 @@
-// The look shared by the pages of an open puzzle: buttons, cards
-// and the frame with a page's name and "Back to Grid".
+// The frame of a page of an open puzzle: its name and "Back to Grid".
 
 import SwiftUI
-
-/// A rounded button with its words in full: solid blue, pale blue or white.
-struct PageButtonStyle: ButtonStyle {
-    enum Kind {
-        /// The one main button.
-        case solid
-        /// A second choice beside or under it, on a card.
-        case soft
-        /// A button on the grey page.
-        case white
-    }
-
-    var kind: Kind
-    /// Takes the whole width; otherwise as wide as its words.
-    var isWide = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .fontWeight(.semibold)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(kind == .solid ? Color.white : PageColor.link)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 48 : 44)
-            .background(background, in: RoundedRectangle(cornerRadius: 24))
-            .contentShape(RoundedRectangle(cornerRadius: 24))
-            .opacity(configuration.isPressed ? 0.6 : 1)
-    }
-
-    private var background: Color {
-        switch kind {
-        case .solid: PageColor.solid
-        case .soft: PageColor.soft
-        case .white: PageColor.card
-        }
-    }
-}
-
-extension View {
-    /// Puts the view on a white card as wide as the page.
-    func pageCard() -> some View {
-        padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PageColor.card, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    /// Small grey words under a heading or a button.
-    func quietText() -> some View {
-        font(.subheadline)
-            .foregroundStyle(PageColor.quietText)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
 
 /// A page over the grid: its name and "Back to Grid" stay in place, and
 /// `content` has the rest. At the largest text sizes "Back to Grid" is a
@@ -131,12 +76,5 @@ extension PuzzlePageFrame where Menu == EmptyView {
     init(title: String, isTyping: Bool = false, hasReturn: Bool = false, backTitle: String = "Back to Grid",
          onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.init(title: title, isTyping: isTyping, hasReturn: hasReturn, backTitle: backTitle, onClose: onClose, menu: { EmptyView() }, content: content)
-    }
-}
-
-/// Speaks a sentence to a person using VoiceOver.
-enum PageAnnouncement {
-    static func say(_ text: String) {
-        AccessibilityNotification.Announcement(text).post()
     }
 }

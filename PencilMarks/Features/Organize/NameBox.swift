@@ -194,7 +194,7 @@ struct NameBox: View {
                     text = ""
                     isTyping = true
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 32, height: 44)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(PageColor.quietText).frame(width: 32, height: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear the name")

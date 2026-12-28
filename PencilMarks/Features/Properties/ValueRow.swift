@@ -59,7 +59,7 @@ struct ValueRow: View {
                     // One size at every text size, so it stays inside its part of the box.
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 20))
-                        .foregroundStyle(Color.primary.opacity(0.6))
+                        .foregroundStyle(PageColor.quietText)
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }

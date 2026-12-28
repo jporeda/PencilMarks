@@ -40,20 +40,12 @@ struct ImportReviewView: View {
                 // Room for two lines, so the buttons stay put as the words change.
                 .frame(minHeight: noteHeight, alignment: .top)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
-            Button(action: onUse) {
-                Text(useTitle)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(PageColor.solid)
-            .disabled(model.text.trimmed.isEmpty || (!isNewPuzzle && count == 0))
-            Button(action: onChooseAnother) {
-                Text("Choose Another Page")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.bordered)
+                .foregroundStyle(PageColor.quietText)
+            Button(useTitle, action: onUse)
+                .buttonStyle(PageButtonStyle(kind: .solid, greysWhenOff: true))
+                .disabled(model.text.trimmed.isEmpty || (!isNewPuzzle && count == 0))
+            Button("Choose Another Page", action: onChooseAnother)
+                .buttonStyle(PageButtonStyle(kind: .soft))
             if !isItems { FoundCluesList(clues: model.draft.clueTexts) }
         }
         .toolbar {

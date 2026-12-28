@@ -72,12 +72,12 @@ struct SeriesSetupGuideTests {
     }
 
     @Test func finishedPuzzlesFoldOnlyWhenThereAreMoreThanThree() {
-        func sections(_ count: Int) -> PuzzleSections {
-            PuzzleSections((0..<count).map { _ in
-                PuzzleEntry(id: UUID(), title: "P", summary: "", updatedAt: .distantPast, isFinished: true)
+        func group(_ count: Int) -> PuzzleGroup {
+            PuzzleGroup((0..<count).map { _ in
+                PuzzleListItem(puzzle: LibraryPuzzle(id: UUID(), title: "P", isFinished: true), tagTitles: [])
             })
         }
-        #expect(!sections(3).foldsFinished)
-        #expect(sections(4).foldsFinished)
+        #expect(!group(3).foldsFinished)
+        #expect(group(4).foldsFinished)
     }
 }

@@ -1,6 +1,6 @@
-# Archive, folders, tags and search: build spec
+# Archive, folders, tags and search
 
-Final after 5 mockup rounds with Chris, Karen, Jason, Davey and Ash. Pictures: the PNGs in `docs/design/mockups/organize/`; picture numbers are in brackets. Why each thing is as it is: `docs/design/mockups/organize/rounds.md`. The testers judged drawings, not a running app. Sizes at the largest text are drawn, not measured.
+How these work, and the rules to keep when changing them. Drawings from before it was built are the PNGs in `docs/design/mockups/organize/`; picture numbers are in brackets. Where a drawing differs, this text and the code are right. Why each thing is as it is: `docs/design/mockups/organize/rounds.md`.
 
 ## 1. Rules for everything here
 
@@ -10,17 +10,17 @@ Final after 5 mockup rounds with Chris, Karen, Jason, Davey and Ash. Pictures: t
 4. **"..." always means more to do.** Every gesture (slide a row, long-press, drag) is also in "..." or a button.
 5. **Names** wrap and are never cut, at any text size.
 6. **Nothing over half a second is silent** (section 11).
-7. Words: Archive (the button and the page), Archived (the state), Bring Back, Delete Forever, Not in a Folder, Undo. The same on the Properties page. No better words came up; keep yours.
+7. Words: Archive (the button and the page), Archived (the state), Bring Back, Delete Forever, Not in a Folder, Undo. The same on the Properties page.
 
 ## 2. Data to store
 
-All new fields have defaults or are optional, so existing stores open without a migration step. Test that with a store made by the current version.
+All these fields have defaults or are optional, so older stores open without a migration step.
 
 - `PuzzleRecord`: `folderID: UUID?`, `tagIDs: [UUID] = []`, `archivedAt: Date?`
 - `SeriesRecord`: `archivedAt: Date?`
-- New `FolderRecord`: `id`, `seriesID`, `title`, `position: Int`, `createdAt`, `archivedAt: Date?`
-- New `TagRecord`: `id`, `title`, `createdAt`. Tags belong to the whole app, not to one series.
-- Per series, on the device (`@AppStorage`, like `showsFinished`): sort choice, Show Folders, which folders are open.
+- `FolderRecord`: `id`, `seriesID`, `title`, `position: Int`, `createdAt`, `archivedAt: Date?`
+- `TagRecord`: `id`, `title`, `createdAt`. Tags belong to the whole app, not to one series.
+- Per series, on the device (`SeriesPageSettings`): sort choice, Show Folders, which folders are open.
 
 Rules
 - One level of folders. A puzzle is in at most one folder, always of its own series. Changing or leaving the series clears `folderID`.
@@ -32,12 +32,13 @@ Rules
 
 ## 3. Home (1, 31)
 
-Order: title and Built line, search field, Random, Series, In Progress, Finished, Archive.
+Order: title and Built line, search field, Random, Series, In Progress, Finished, Archive, Privacy Policy.
 - Search field, 44 pt high, full width: "Search puzzles, clues, names". It is a button that opens Search; the field there has the same width, height and look.
 - Loose puzzles get "..." (section 6). Finished folds to one row above 3, as in a series.
 - Series rows: slide left or long-press: Archive, Delete.
-- Last row, always there: "Archive", detail "2 series, 1 folder, 2 puzzles" or "Nothing archived". Opens the Archive.
-- `Import and Export` and `Add Puzzle` stay.
+- Always there: "Archive", detail "2 series, 1 folder, 2 puzzles" or "Nothing archived". Opens the Archive.
+- Last row: "Privacy Policy" (`PrivacyPolicyLink`).
+- In the bar: Options at the left (`OptionsMenu`: a line about iCloud, and Clue Lines Before Scrolling), Import and Export, and Add Puzzle.
 
 ## 4. Search (2 to 7, 40c)
 
@@ -61,12 +62,12 @@ Order
 4. Tag row, only once a tag exists.
 5. Three equal buttons, 44 pt: "New Folder", "Sort", "Select".
 6. The folders, in one card, in their own order.
-7. "Not in a Folder", with In Progress rows, then "Finished, 8 puzzles" folded above 3. Without any folder: today's In Progress and Finished sections.
-No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: everything shows.
+7. "Not in a Folder", with In Progress rows, then "Finished, 8 puzzles" folded above 3. Without any folder: In Progress and Finished sections.
+No puzzles and no folders yet: items 2 to 5 give way to the categories themselves (`docs/design/series-setup.md`). One puzzle: everything shows.
 
 **Folder row:** chevron, folder symbol, name, "4 puzzles, 2 in progress" / "8 puzzles, all finished" / "No puzzles yet", "...". Tapping the row opens or closes it in place; the row itself doesn't move. Open: "New Puzzle in Chapter Two" (over 20 characters: "New Puzzle in this Folder"), in progress, then finished, folded above 3. Several can be open; kept per series.
 
-**Puzzle row:** name; "3 categories, 5 items each"; "Last worked on Dec 26 at 9:12 PM", now 15 pt like the line above, in the phone's format, the year only when it isn't this year; tag line with a tag symbol. In a list without folders the second line is the folder's name.
+**Puzzle row:** name; "3 categories, 5 items each"; "Last worked on Dec 26 at 9:12 PM", in the phone's format, the year only when it isn't this year; tag line with a tag symbol. In a list without folders the second line is the folder's name.
 
 **"..." button:** 34 pt grey circle, 44 pt to tap.
 
@@ -74,7 +75,7 @@ No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: eve
 
 **Tag chosen (8):** folders give way to one list, "1 puzzle tagged Hard and Cozy", from every folder, with "Show All" in its heading; the three buttons stay as they are. Several tags: puzzles that have all of them; three or more are counted, "2 puzzles with all 3 tags". None: "No puzzle tagged Hard and Cozy", with "Show All" in the same place. The heading always has room for two lines, and the page stays where it is however short the list gets.
 
-**"..." of the page:** Rename Series, Archive Series, Delete Series.
+**"..." of the page:** Rename Series, Archive Series (Bring Back when it is archived), Delete Series.
 
 ## 6. A puzzle's sheet (18, 19)
 
@@ -106,7 +107,7 @@ One box for New Folder, Rename Folder, New Tag, Rename Tag; look and place as th
 - **Change Order (26):** sheet "Folder Order", 700 pt. Arrows up and down, 44 pt each, and three lines to drag. New folders go last.
 - **Delete Folder:** no question. Puzzles stay, not in a folder. The page scrolls so "Not in a Folder" is in view and open. "Deleted the folder Chapter One. Its 8 puzzles are now in “Not in a Folder”." Undo puts back the folder, its place and its puzzles.
 - **Archive Folder:** "Chapter One and its 8 puzzles are in the Archive." Undo.
-- **New Puzzle sheet (17):** first a row "Put it in" with a button showing the folder, a menu of Not in a Folder, the folders, New Folder. The button has room for two lines of a name, so choosing one moves nothing. Set to the folder it was started from, otherwise Not in a Folder. The folder must be carried through all three ways of making a puzzle, and the sheet that makes one names it. Full height, as the sheets it leads to have, so it doesn't grow.
+- **New Puzzle sheet (17):** first a row "Put it in" with a button showing the folder, a menu of Not in a Folder, the folders, New Folder. The button has room for two lines of a name, so choosing one moves nothing. Set to the folder it was started from, otherwise Not in a Folder. The folder must be carried through all four ways of making a puzzle, and the sheet that makes one names it. Full height, as the sheets it leads to have, so it doesn't grow.
 
 ## 10. Several at once (21 to 24, 36c)
 
@@ -120,10 +121,9 @@ One box for New Folder, Rename Folder, New Tag, Rename Tag; look and place as th
 
 ## 11. Waiting
 
-- Work runs off the main thread, on a background model context, or as `Task.detached` on plain values as `PuzzleStore+Transfer` does. Nothing shows in the first half second.
+- Organizing saves on the main thread, which is quick for all but very large jobs. Reading and searching for Search runs off it.
 - **Search never blocks typing.** Build an index of plain text once in the background when Search opens; refresh it after saves. Search 150 ms after the last letter, cancel the search before, and drop results that aren't for the words now in the field. Results are swapped only while no finger is on the list. After half a second: the magnifying glass turns into a small spinner of the same size in the same place, and the old results fade to 45 %; they stay tappable (4). VoiceOver says "Searching" once, then "9 puzzles found".
-- **Blocking box (36), the shared overlay:** "Deleting Manor…", "Bringing back Garden Party…", "Archiving Manor…", "Moving 60 puzzles…", "Changing tags…", "Undoing…". Used for: deleting, moving or tagging many, and Undo of those. It says only the words, has no Cancel, keeps one size, and once shown stays at least 0.4 s so it doesn't flash. The Undo bar comes after it.
-- Archiving and bringing back set one date, so the box should almost never be seen there.
+- **Blocking box (36), the shared overlay:** "Deleting Manor…", "Bringing back Garden Party…", "Archiving Manor…", "Moving 60 puzzles…", "Changing tags…", "Undoing…". It shows only for jobs of about 200 puzzles or more (`OrganizeWork`), and then before the job starts. It says only the words, has no Cancel, keeps one size, and once shown stays at least 0.4 s so it doesn't flash. The Undo bar comes after it.
 - If it fails: nothing is changed, and the app's "Something went wrong" says what couldn't be done.
 
 ## 12. Undo bar
@@ -142,17 +142,19 @@ Dark bar, 12 pt from the sides, 24 pt above the bottom, at least 56 pt high, ove
 
 ## 14. Deleting
 
-**This changes what the app does today:** now a deleted series leaves its puzzles on the home screen. After this, they are deleted. Replace `SeriesWording.deleteMessage`.
+**Deleting a series deletes everything in it:** its categories, its folders and its puzzles with the work on them, also those in the Archive (`deleteForever(_:)`). There is no Undo, so it always asks. The words come from `DeleteQuestion`. Tags stay, as they belong to the whole app.
+
+A folder that isn't archived is never deleted forever: Delete Folder keeps its puzzles (`deleteFolder(_:)`, section 9).
 
 | What | Title | Text | Buttons |
 |---|---|---|---|
 | Series (30) | Delete “Manor”? | This deletes the series, its 20 puzzles and your work on them, its 4 folders and its 3 categories, including 1 folder and 7 puzzles in the Archive. Your tags stay. You can’t undo this. / Archive puts it away and keeps everything. | Delete Forever, Archive Instead, Cancel |
 | Puzzle | Delete “Manor 14”? | This deletes the puzzle and all your work on it. You can’t undo this. | the same three |
-| Several | Delete 3 puzzles? | This deletes them and all your work on them. You can’t undo this. | the same three |
+| Several | Delete 3 puzzles? | This deletes them and all your work on them. You can’t undo this. With series or folders among them: This deletes them, the 12 puzzles in them and all your work on them. | the same three |
 | In the Archive (36b) | the same | without the line about Archive | Delete Forever, Cancel |
 | Archived folder | Delete “Chapter Zero”? | This deletes the folder, its 6 puzzles and your work on them. Your tags stay. You can’t undo this. | Delete Forever, Cancel |
 
-Leave out parts that are 0; use "1 puzzle", "1 folder". A series that can't be read can still be deleted, and archived.
+"Your tags stay." is there only when a puzzle that goes with a series or folder has tags. The line about Archive comes last, on a line of its own. Parts that are 0 are left out, and one is "1 puzzle" or "1 folder". A series that can't be read can still be deleted, and archived.
 
 ## 15. Taps (typing not counted)
 
@@ -160,6 +162,8 @@ From Home: play the last puzzle of a series 2; archive a series 3 (slide its row
 On the series page: archive a puzzle 2; archive a folder 2; make a folder 2; rename one 3; move it one place 4; delete it 2; move one puzzle 3; move 5 puzzles 8; move everything with a tag 5; new puzzle in a folder 2 (then its own steps); tag a puzzle 3; tag 5 puzzles 9; make a tag 4; rename a tag 4; delete a tag 3; filter by a tag 1; one A to Z list 4, then kept.
 
 ## 16. Accessibility
+
+Only the standard text size is supported and tested now. The forms for the largest text are kept in the code.
 
 - **Largest text** (accessibility sizes; 37 to 40d): one tag button "More Tags"; New Folder, Sort, Select under each other; folder rows have two word buttons, Open or Close, and More; puzzle rows have More; Archive rows have Bring Back and More; one bubble per line. Puzzle rows show name, date without "Last worked on", and tags. The name box is 361 x 444 pt with a two-line field; its message may use three lines at a capped size. In Select, "3 selected" is a heading over the list, not in the bar, and the bottom bar is two rows of two words. Menus scroll. Toolbars don't pass on these sizes, so pass the size in.
 - **VoiceOver:** folder "Chapter Two, folder, 4 puzzles, 2 in progress", value Open or Closed; puzzle "Manor 14, 3 categories, 5 items each, last worked on …, tags Hard, With Ash". "..." says "More for Manor 14". Its choices are also custom actions on the row, as are Move Up and Move Down. Bubbles are toggles: selected, not selected, "on 1 of 3". The tick badge is hidden. The Undo bar is announced and is next after the control that caused it. Group titles are headings. After a result list changes, say the count.
@@ -182,10 +186,5 @@ On the series page: archive a puzzle 2; archive a folder 2; make a folder 2; ren
 
 - Folders inside folders: Jason and Ash both said no; tags cover it. One optional field could add it later.
 - Dragging a puzzle onto a folder (Ash), sliding down the circles to select a run (Jason): good next steps; Select already covers both.
-- Colors for tags, tags on series, folders on Home, joining two tags, saved searches, emptying the whole Archive at once, deleting by itself after some days, iPad layout, sync, sharing.
+- Colors for tags, tags on series, folders on Home, joining two tags, saved searches, emptying the whole Archive at once, deleting by itself after some days, iPad layout, sharing.
 - Select on Home itself: use Search, then Show All.
-
-## 19. Order for building
-
-1. Data and `PuzzleStore`, with migration and undo tests. 2. Archive and Delete Forever. 3. Folders and the series page. 4. Tags and the puzzle's sheet. 5. Select. 6. Search with its index. 7. Largest text on every page.
-Test on a real phone first: the "..." and bubbles with a thumb, sliding rows, whether the series page feels crowded.

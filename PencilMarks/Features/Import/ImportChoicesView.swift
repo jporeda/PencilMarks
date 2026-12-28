@@ -49,7 +49,7 @@ struct ImportChoicesView: View {
             if let cameraProblem {
                 Text(cameraProblem.explanation)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PageColor.quietText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if cameraProblem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
                     Button("Open Settings") { openURL(settings) }
@@ -89,7 +89,7 @@ private struct ImportChoiceLabel: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(detail).quietText()
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

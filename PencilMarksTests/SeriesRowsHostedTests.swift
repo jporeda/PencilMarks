@@ -69,16 +69,8 @@ struct SeriesRowsHostedTests {
     }
 
     @Test func aNextStepWithALongNameWraps() {
-        func button(_ name: String) -> some View { SeriesMainButton {} label: { Text("Add Items to \(name)") } }
+        func button(_ name: String) -> some View { Button("Add Items to \(name)") {}.buttonStyle(PageButtonStyle(kind: .solid)) }
         #expect(height(of: button(Self.longName)) > height(of: button("W")) * 1.4)
-    }
-
-    @Test func aPuzzleTitleWrapsInItsRow() {
-        func row(_ title: String) -> PuzzleRow {
-            PuzzleRow(entry: PuzzleEntry(id: UUID(), title: title, summary: "S",
-                                         updatedAt: Date(timeIntervalSince1970: 0), isFinished: false))
-        }
-        #expect(height(of: row(Self.longName)) - height(of: row("W")) >= extraHeight(in: .headline) - 1)
     }
 
     @Test func aSeriesNameWrapsOnItsPage() {

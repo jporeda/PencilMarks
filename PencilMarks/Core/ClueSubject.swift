@@ -95,6 +95,6 @@ struct ClueShortcut: Hashable, Sendable {
         let partly = clues.filter { $0.state == .partlyDone && $0.id != id }
         guard let first = partly.first else { return nil }
         return ClueShortcut(clueID: first.id,
-                            title: "Partly Done: \(partly.count) \(partly.count == 1 ? "Clue" : "Clues")")
+                            title: "Partly Done: \(OrganizeWording.count(partly.count, "Clue"))")
     }
 }

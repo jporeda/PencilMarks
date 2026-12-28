@@ -59,21 +59,6 @@ struct MoreRow<Content: View, Choices: View>: View {
     }
 }
 
-/// The circle at the end of a row that can be selected.
-struct SelectionCircle: View {
-    let mark: Bubble.Mark
-    @ScaledMetric(relativeTo: .body) private var size = 24.0
-
-    var body: some View {
-        Image(systemName: mark == .all ? "checkmark.circle.fill" : mark == .some ? "minus.circle.fill" : "circle")
-            .resizable()
-            .symbolRenderingMode(mark == .none ? .monochrome : .palette)
-            .foregroundStyle(mark == .none ? PageColor.quietText : Color.white, PageColor.solid)
-            .frame(width: min(size, 44), height: min(size, 44))
-            .accessibilityHidden(true)
-    }
-}
-
 extension View {
     /// The room around a row that ends in "...", whose circle has its own.
     func organizeRowInsets(leading: CGFloat = 20) -> some View {

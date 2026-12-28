@@ -50,7 +50,7 @@ struct ImportCSVScreen: View {
                         ForEach(plan.lines, id: \.self) { line in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(line.title).font(.headline)
-                                Text(line.detail).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75))
+                                Text(line.detail).quietText()
                             }
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityElement(children: .combine)

@@ -90,14 +90,7 @@ struct CategoryDialogs: ViewModifier {
     }
 
     private var alertHost: some View {
-        Color.clear.alert("Delete the category “\(asking?.name ?? "")”?",
-                          isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } },
-                          presenting: asking) { list in
-            Button("Delete", role: .destructive) { remove(list) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(SeriesWording.deleteCategoryMessage)
-        }
+        Color.clear.categoryDeletion(of: $asking, onDelete: remove)
     }
 
     private func remove(_ list: SeriesList) {
@@ -109,6 +102,20 @@ struct CategoryDialogs: ViewModifier {
             // SwiftUI drops an alert asked for while another is still closing.
             try? await Task.sleep(for: .milliseconds(500))
             errorMessage = problem
+        }
+    }
+}
+
+extension View {
+    /// Asks before the category is deleted. Nil asks nothing.
+    func categoryDeletion(of asking: Binding<SeriesList?>, onDelete: @escaping (SeriesList) -> Void) -> some View {
+        alert("Delete the category “\(asking.wrappedValue?.name ?? "")”?",
+              isPresented: Binding { asking.wrappedValue != nil } set: { if !$0 { asking.wrappedValue = nil } },
+              presenting: asking.wrappedValue) { list in
+            Button("Delete", role: .destructive) { onDelete(list) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(SeriesWording.deleteCategoryMessage)
         }
     }
 }

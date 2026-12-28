@@ -22,7 +22,7 @@ struct PuzzleWording {
         }
     }
 
-    static func crossedOut(_ count: Int) -> String { "Crossed out \(squares(count))." }
+    static func crossedOut(_ count: Int) -> String { "Crossed out \(OrganizeWording.count(count, "square"))." }
 
     static func removed(matches: Int, crosses: Int) -> String {
         "Removed \(counted(matches: matches, crosses: crosses))."
@@ -125,12 +125,10 @@ struct PuzzleWording {
 
     /// "6 matches and 6 crosses", without a kind there are none of.
     private static func counted(matches: Int, crosses: Int) -> String {
-        [matches > 0 ? "\(matches) \(matches == 1 ? "match" : "matches")" : nil,
-         crosses > 0 ? "\(crosses) \(crosses == 1 ? "cross" : "crosses")" : nil]
+        [matches > 0 ? OrganizeWording.count(matches, "match", "matches") : nil,
+         crosses > 0 ? OrganizeWording.count(crosses, "cross", "crosses") : nil]
             .compactMap { $0 }.joined(separator: " and ")
     }
-
-    private static func squares(_ count: Int) -> String { "\(count) \(count == 1 ? "square" : "squares")" }
 
     /// "a match", "a cross" or "blank".
     private static func named(_ mark: CellMark) -> String {

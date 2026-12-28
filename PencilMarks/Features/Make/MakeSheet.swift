@@ -57,15 +57,9 @@ struct MakeSheet<Choices: View>: View {
             if maker.phase == .making {
                 ProgressView("Making your puzzle…")
             }
-            Button(action: make) {
-                Text("Make Puzzle")
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(PageColor.solid)
-            .controlSize(.large)
-            .disabled(maker.phase != .choosing || !isReady)
+            Button("Make Puzzle", action: make)
+                .buttonStyle(PageButtonStyle(kind: .solid, greysWhenOff: true))
+                .disabled(maker.phase != .choosing || !isReady)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding()

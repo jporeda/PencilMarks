@@ -164,7 +164,7 @@ private struct NewPuzzleRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.headline)
                         .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
-                    Text(detail).font(.subheadline).foregroundStyle(Color.primary.opacity(0.75))
+                    Text(detail).quietText()
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

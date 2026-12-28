@@ -61,7 +61,7 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
     }
 
     /// How many items it has in words, such as "3 items".
-    var itemCountText: String { items.count == 1 ? "1 item" : "\(items.count) items" }
+    var itemCountText: String { OrganizeWording.count(items.count, "item") }
 
     /// Where a name is in the list, ignoring case and surrounding spaces.
     func index(ofItem name: String) -> Int? {

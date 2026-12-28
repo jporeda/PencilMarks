@@ -31,7 +31,7 @@ struct ClueEdit: Equatable {
     var valueToSave: String {
         switch part {
         case .note:
-            return draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            return draft.trimmed
         case .text:
             let line = draft.components(separatedBy: .newlines)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -47,7 +47,7 @@ enum ClueDrafts {
     /// The clues to add for what is in the "new clue" field. One line is one
     /// clue, kept as typed; several lines (a paste) are split into clues.
     static func newClues(from draft: String) -> [String] {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = draft.trimmed
         guard !text.isEmpty else { return [] }
         return text.contains(where: \.isNewline) ? ClueTextParser.clues(from: text) : [text]
     }

@@ -30,7 +30,7 @@ struct WholeGridRoom: Equatable {
     static let margin: CGFloat = 8
     static let between: CGFloat = 4
     /// The space between the buttons and the sections beside them.
-    private static let clear: CGFloat = 4
+    private static let clear = WholeGridCorner.clear
     /// The row at the largest text sizes, as high as its cross of arrows.
     static let largeRow: CGFloat = 124
 

@@ -51,12 +51,7 @@ struct CategorySheet: View {
                 }
             }
             .navigationDestination(isPresented: $showsProperties) { PropertiesPage(editor: category.list) }
-            .alert("Delete the category “\(category.saved?.name ?? "")”?", isPresented: $isAskingToDelete) {
-                Button("Delete", role: .destructive, action: delete)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(SeriesWording.deleteCategoryMessage)
-            }
+            .categoryDeletion(of: Binding { isAskingToDelete ? category.saved : nil } set: { if $0 == nil { isAskingToDelete = false } }) { _ in delete() }
         }
         .onAppear { if isNew { isNaming = true } }
         .onChange(of: isNaming) { _, typing in if !typing { category.commitName() } }
@@ -161,30 +156,11 @@ struct CategorySheet: View {
     /// The item just deleted, with Undo. A long name wraps.
     @ViewBuilder private var undoBar: some View {
         if let item = category.undoable, !isNaming {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) {
-                    Text("Deleted \(item.name)")
-                    Spacer(minLength: 0)
-                    undoButton
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Deleted \(item.name)").fixedSize(horizontal: false, vertical: true)
-                    undoButton
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(.regularMaterial)
+            UndoBar(message: "Deleted \(item.name)", onUndo: category.undoDelete)
+                .id(item.name)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
         }
-    }
-
-    private var undoButton: some View {
-        Button("Undo", action: category.undoDelete)
-            .fontWeight(.semibold)
-            .frame(minHeight: 44)
-            .accessibilityHint("Puts the item back")
     }
 
     @ViewBuilder private func content(of box: CategoryBox) -> some View {

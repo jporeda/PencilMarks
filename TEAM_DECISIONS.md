@@ -3,6 +3,14 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, Rosie, from the architecture review: One main button (`PageButtonStyle`), one grey for words (`PageColor.quietText`), one round tick (`SelectionCircle`) and one dark Undo bar (`UndoBar`), also for a deleted item and a removed property. Why: there were four buttons, three greys and two Undo bars for the same things.
+- 2026-12-28, Rosie, from the architecture review: The asset AccentColor is the blue of `PageColor.link`, and a test keeps them equal. Why: it was empty, so what the system tints had another blue than the pages.
+- 2026-12-28, lead, from the architecture review: What several screens look like is in `Features/Style`, which uses no other feature. Why: the shared button was among the puzzle's pages and the icons were in Series, so unrelated screens depended on both.
+- 2026-12-28, lead, from the architecture review: Code only tests used is gone, with the old puzzle list. Its rules are tested on what the app uses. Undo and the large-text layouts stay, as the owner may want them again.
+- 2026-12-28, Avery, from the architecture review: Exported files are deleted when the share sheet closes. Why: a copy of someone's puzzles stayed behind until the next export.
+- 2026-12-28, lead: Names whose icons look the same get two letters wherever icons stand alone, so also on one section with icons only. This widens the 2026-12-27 entry. Why: the names are not there to tell them apart.
+- 2026-12-28, lead, from the architecture review: The design documents say what the app is now; how it got there is in git and in this file. Why: they still described removed screens.
+- 2026-12-28, lead: The least square of the whole grid is 14 pt. This replaces the 15 pt of 2026-12-27. Why: the code has used 14 since the buttons moved into the corner, and no entry said so.
 - 2026-12-28, owner: The Privacy Policy page ends with View on the Web, which opens the published copy (`PolicyText.webAddress`). Why: App Review Guideline 5.1.1 asks for a link in the app. Lead: the built-in text stays, so it still opens without the internet; when `PrivacyPolicy.md` changes, the published copy must change too, and that file must not be renamed.
 - 2026-12-28, lead, from the architecture review: `Tools/test.sh` runs the tests, and fails when one that was asked for didn't run. Walk-throughs are split by subject, and the largest-text ones are skipped by name. Why: the runner was kept outside the project, and a test moved out of its class stops running without a word.
 - 2026-12-28, lead, from the architecture review: One action is one save, of only the parts it changed, and undo keeps the last 200 steps. Why: a mark saved twice and Restart five times, each time the whole puzzle, and an app killed during Restart could keep half of it.
@@ -128,7 +136,7 @@ Newest first. Each entry: date, who, decision, why.
 - 2026-12-27, lead: The menu's button says "Just One" until something is chosen, then shows the choice, which stays until another is made. Sliding crosses out with Everything and Cross. Why: the bar must show what a tap will do, and "only" means it doesn't change by itself.
 - 2026-12-26, Morgan: On the largest puzzles names shrink to 13 pt before squares go under 38 pt wide, and squares go to 36 only to avoid scrolling sideways. Why: it keeps every column in view on a 390 pt phone.
 - 2026-12-26, lead: On 6 x 8 the arrows for the next and previous clue may be about 31 pt high. Why: a taller pair would take room from the clue. Open for the owner after trying it.
-- 2026-12-26, owner: The puzzle screen and series setup are built from the reviewed mockups (`docs/design/`), and Rosie decides the questions left open. Her answers are in section 19 of `docs/design/puzzle-screen.md`.
+- 2026-12-26, owner: The puzzle screen and series setup are built from the reviewed mockups (`docs/design/`), and Rosie decides the questions left open. Her answers are part of `docs/design/puzzle-screen.md`; git has them as a list.
 - 2026-12-26, owner: The app may keep the clues of a puzzle it makes as data, so it can check marks when asked. It still stores no answer. Typed, scanned and earlier puzzles can't be checked.
 - 2026-12-26, owner: Series setup saves as you go. Replaces "saved together by Save".
 - 2026-12-26, lead: The new puzzle screen replaces four earlier decisions: the clues panel that is closed, half or full; the small overview; the 36 pt smallest square; and tapping through cross, dot and blank. Why: testers preferred one section with the clues below it, and choosing the mark first.

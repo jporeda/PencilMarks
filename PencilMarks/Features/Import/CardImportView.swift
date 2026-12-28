@@ -159,8 +159,7 @@ struct LabeledImportField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let label {
-                Text(label).font(.subheadline).foregroundStyle(Color.primary.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(label).quietText()
                     .accessibilityHidden(true)
             }
             SeriesNameField(name: name ?? "Not filled in", label: label ?? name, text: $text, onReturn: {})

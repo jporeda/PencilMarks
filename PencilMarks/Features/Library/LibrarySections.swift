@@ -14,7 +14,7 @@ struct LibrarySeriesSection: View {
     var body: some View {
         Section {
             if entries.isEmpty {
-                Text("No Series Yet").foregroundStyle(.secondary)
+                Text("No Series Yet").foregroundStyle(PageColor.quietText)
             }
             ForEach(entries) { entry in
                 Button { onOpen(entry.id) } label: { SeriesRow(title: entry.name, detail: entry.countText) }
@@ -59,7 +59,7 @@ struct LibraryPuzzleSections: View {
         }
         if group.foldsFinished {
             Section {
-                FinishedFoldRow(count: group.finished.count, isOpen: $isFinishedOpen)
+                FinishedPuzzlesRow(count: group.finished.count, isOpen: $isFinishedOpen)
                 if isFinishedOpen { rows(group.finished) }
             }
         } else if !group.finished.isEmpty {
@@ -74,33 +74,6 @@ struct LibraryPuzzleSections: View {
                 .puzzleRowActions(organizeTitle: "Tags", onOrganize: { onOrganize(item.id) },
                                   onArchive: { onArchive(item.id) }, onDelete: { onDelete(item.id) })
         }
-    }
-}
-
-/// The row that shows and hides the finished puzzles.
-private struct FinishedFoldRow: View {
-    let count: Int
-    @Binding var isOpen: Bool
-
-    var body: some View {
-        Button { isOpen.toggle() } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Finished").foregroundStyle(Color.primary)
-                    Text("\(count) puzzles").quietText()
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PageColor.quietText)
-            }
-            .contentShape(.rect)
-        }
-        .tint(.primary)
-        .accessibilityLabel("Finished, \(count) puzzles")
-        .accessibilityValue(isOpen ? "Shown" : "Hidden")
-        .accessibilityHint(isOpen ? "Hides them" : "Shows them")
     }
 }
 

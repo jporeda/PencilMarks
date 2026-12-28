@@ -7,16 +7,9 @@ import SwiftUI
 /// its corner. The badge's room is kept from the start, so it covers no
 /// letter and a bubble is as wide chosen as not. Its name wraps.
 struct Bubble: View {
-    enum Mark {
-        case none
-        /// Some of the chosen puzzles have it.
-        case some
-        case all
-    }
-
     let title: String
     var symbol: String?
-    var mark = Mark.none
+    var mark = SelectionMark.none
     /// True for a button among the bubbles, such as New Tag.
     var isButton = false
     var minHeight: CGFloat = 40

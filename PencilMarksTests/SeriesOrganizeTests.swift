@@ -136,7 +136,7 @@ struct SeriesOrganizeTests {
 
     @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility5])
     func aBubbleIsAsLargeChosenAsNot(_ size: DynamicTypeSize) {
-        func bubble(_ mark: Bubble.Mark) -> CGSize {
+        func bubble(_ mark: SelectionMark) -> CGSize {
             UIHostingController(rootView: Bubble(title: "With Ash", mark: mark) {}.fixedSize().dynamicTypeSize(size))
                 .sizeThatFits(in: CGSize(width: 1000, height: 1000))
         }
@@ -149,7 +149,7 @@ struct SeriesOrganizeTests {
     @Test
     func theBadgeCoversNoLetter() throws {
         let size = DynamicTypeSize.large
-        func letters(_ mark: Bubble.Mark) throws -> (dark: [Bool], width: Int) {
+        func letters(_ mark: SelectionMark) throws -> (dark: [Bool], width: Int) {
             let view = Bubble(title: "WWWW", mark: mark) {}.fixedSize().padding(10).background(.white)
                 .environment(\.dynamicTypeSize, size).environment(\.colorScheme, .light)
             let image = try #require(ImageRenderer(content: view).cgImage)
@@ -168,7 +168,7 @@ struct SeriesOrganizeTests {
     /// The button at the end of the tag row is as large marked as not.
     @Test
     func theLastButtonOfTheTagRowKeepsItsSize() {
-        func size(_ mark: Bubble.Mark) -> CGSize {
+        func size(_ mark: SelectionMark) -> CGSize {
             let bubble = Bubble(title: "More Tags", symbol: "tag", mark: mark, isButton: true, canButtonBeMarked: true) {}
             return UIHostingController(rootView: bubble.dynamicTypeSize(.large)).sizeThatFits(in: CGSize(width: 330, height: 1000))
         }
