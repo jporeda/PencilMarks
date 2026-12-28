@@ -590,6 +590,35 @@ an empty line. In one import all clues start the same way. `ClueSplit.found(in:)
 picks one, and `ClueSplitMenu` lets the person change it, which
 `ImportDraftBuilder` applies to the text again.
 
+## Putting a puzzle together from photos (guided import)
+
+The rules, the save and the file are there; the screens are not yet.
+
+- `GuidedImport` (`Core/GuidedImport.swift`, `Core/GuidedImportReady.swift`) is the unfinished puzzle
+  of one series, as a value: name, folder, categories, clues, the photos that wait and the page
+  that is open. `blocks(lists:)` says what stops saving and `nextStep(lists:)` what comes next.
+- `GuidedCategory` is one category: what was read (`CategoryImport`, which the category import in
+  the typing form uses too), ticks, items left out, and the choices made where the series says
+  something else. `GuidedDifference` has no choice until the person makes one, and
+  `GuidedCategory.plan(into:)` gives no `CategoryImportPlan` before that.
+- `GuidedClues`, `GuidedRead` (what kind of page a photo is) and `GuidedPlace` are in
+  `Core/GuidedClues.swift`; `LastPuzzleChoices` is "Same as the last puzzle".
+- `PuzzleStore.saveGuidedPuzzle(_:inSeriesWithID:)` saves the puzzle and what it adds to the series
+  in one save, or nothing. It finds the series by id and takes its lists as they are then
+  (`GuidedImport.applied(to:)`).
+- `GuidedImportFile` (Services) keeps the unfinished puzzle of each series in Application Support:
+  a JSON file with a `version`, and a `Waiting` folder, left out of backups, with the photos not
+  read yet and the pictures of unclear words. It is not in SwiftData or iCloud. A file that can't
+  be read, or has a higher version, is never written over. Changing a stored property of
+  `GuidedImport` or of what it holds (`CategoryImport` too) changes this file's shape:
+  `GuidedImportFileTests.aFileWrittenByVersionOneIsStillRead` fails when old files stop being read.
+- `GuidedImportModel` (`Features/GuidedImport/`) is what the screens use: `change` edits the puzzle
+  and writes the file away from the main thread, `add(_:for:)` takes photos, which are read one
+  after the other away from the main thread and deleted once read, and `save()` saves. A reading
+  that ends after its photo stopped waiting changes nothing. `GuidedImportModels` gives one model
+  for each series, so reading goes on when the screen closes, and removes the files of series
+  that are gone; `PencilMarksApp` asks it to at launch and when the app goes to the background.
+
 ## iCloud
 
 `PuzzleStore.open` opens the store with SwiftData's CloudKit support, or

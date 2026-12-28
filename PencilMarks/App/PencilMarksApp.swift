@@ -11,6 +11,7 @@ struct PencilMarksApp: App {
     private let store: Result<OpenedStore, Error>
     /// Whether the store is in iCloud, for the home screen's Options.
     private let cloud: CloudStatus
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         store = Result {
@@ -20,6 +21,13 @@ struct PencilMarksApp: App {
             return try PuzzleStore.open()
         }
         cloud = CloudStatus(store: (try? store.get())?.cloud ?? .none)
+        removeGuidedWorkOfDeletedSeries()
+    }
+
+    /// A series deleted here or on another device takes its unfinished photo puzzle with it.
+    private func removeGuidedWorkOfDeletedSeries() {
+        guard case .success(let store) = store else { return }
+        GuidedImportModels.removeWorkOfDeletedSeries(context: store.container.mainContext)
     }
 
     var body: some Scene {
@@ -31,6 +39,9 @@ struct PencilMarksApp: App {
                     .environment(cloud)
                     // Asks iCloud away from the main thread, and again when the person signs in or out.
                     .task { await cloud.follow() }
+                    .onChange(of: scenePhase) { _, phase in
+                        if phase == .background { removeGuidedWorkOfDeletedSeries() }
+                    }
             case .failure(let error):
                 ContentUnavailableView("Pencil Marks couldn't open its saved puzzles",
                                        systemImage: "exclamationmark.triangle",

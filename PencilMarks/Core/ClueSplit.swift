@@ -5,7 +5,7 @@ import Foundation
 
 /// How the clues of one import are told apart. One rule holds for the whole
 /// import: when clues have numbers, a line without one is never a clue.
-enum ClueSplit: String, CaseIterable, Identifiable, Sendable {
+enum ClueSplit: String, CaseIterable, Codable, Identifiable, Sendable {
     case numbers, bullets, lines, sentences, emptyLines
 
     var id: Self { self }

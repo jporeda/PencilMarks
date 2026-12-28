@@ -3,15 +3,16 @@
 
 import Foundation
 
-/// The items of one category as read from a page and corrected since.
-struct CategoryImport: Hashable, Sendable {
+/// The items of one category as read from a page and corrected since. It can be
+/// written to a file, for a puzzle that is put together over several visits (`GuidedImport`).
+struct CategoryImport: Codable, Hashable, Sendable {
     /// Something the cards tell about their items, such as "Vibes".
-    struct Column: Hashable, Identifiable, Sendable {
+    struct Column: Codable, Hashable, Identifiable, Sendable {
         var id = UUID()
         var name: String
     }
 
-    struct Item: Hashable, Identifiable, Sendable {
+    struct Item: Codable, Hashable, Identifiable, Sendable {
         var id = UUID()
         var name: String
         var notes = ""
@@ -20,8 +21,8 @@ struct CategoryImport: Hashable, Sendable {
     }
 
     /// Something that couldn't be told from the page. The best guess is filled in already.
-    struct Question: Hashable, Identifiable, Sendable {
-        enum Subject: Hashable, Sendable {
+    struct Question: Codable, Hashable, Identifiable, Sendable {
+        enum Subject: Codable, Hashable, Sendable {
             case category
             case item(Item.ID)
             case value(Item.ID, Column.ID)

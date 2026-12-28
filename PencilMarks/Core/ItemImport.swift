@@ -5,7 +5,7 @@ import Foundation
 
 /// A name on the page that may be one the category has.
 struct ItemConflict: Hashable, Identifiable, Sendable {
-    enum Choice: Hashable, Sendable {
+    enum Choice: String, Codable, Hashable, Sendable {
         case keep, change, addBoth
     }
 
