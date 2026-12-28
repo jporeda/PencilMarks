@@ -25,18 +25,21 @@ struct ImportPlan: Sendable {
     }
 
     fileprivate(set) var lines: [Line] = []
-    fileprivate var series: [PuzzleSeries] = []
+    /// Each series the files change, with their rows for it.
+    fileprivate var series: [(name: String, id: UUID?, rows: [SeriesCSVRow])] = []
     fileprivate var puzzles: [PuzzleCSVEntry] = []
     /// False when everything in the files is here already.
     fileprivate(set) var changesAnything = false
     /// Whether saving may take long enough for the person to notice.
-    var isLarge: Bool { puzzles.count > 20 || series.contains { $0.lists.map(\.items.count).reduce(0, +) > 500 } }
+    var isLarge: Bool { puzzles.count > 20 || series.contains { $0.rows.count > 500 } }
 }
 
 /// A copy of what a transfer needs from the store, to work on away from the main thread.
 private struct LibraryCopy: Sendable {
     var series: [PuzzleSeries] = []
     var archivedSeries: Set<UUID> = []
+    /// The names of series whose saved lists can't be read.
+    var damagedSeries: [String] = []
     var puzzles: [SavedPuzzle] = []
 
     /// One puzzle as stored, not decoded yet.
@@ -131,8 +134,9 @@ extension PuzzleStore {
         let records = try allSeries()
         let titles = Dictionary(records.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let library = LibraryCopy(
-            series: try records.map { try $0.series() },
+            series: records.compactMap { try? $0.series() },
             archivedSeries: Set(records.filter { $0.archivedAt != nil }.map(\.id)),
+            damagedSeries: records.filter { (try? $0.series()) == nil }.map(\.title),
             puzzles: try context.fetch(FetchDescriptor<PuzzleRecord>()).map { record in
                 LibraryCopy.SavedPuzzle(record, in: record.seriesID.flatMap { titles[$0] } ?? "")
             })
@@ -176,11 +180,15 @@ extension PuzzleStore {
         where !name.isEmpty && !names.contains(where: { $0.nameKey == name.nameKey }) { names.append(name) }
         for name in names {
             let found = library.series.first { $0.name.nameKey == name.nameKey }
+            if found == nil, let damaged = library.damagedSeries.first(where: { $0.nameKey == name.nameKey }) {
+                throw CSVProblem("The app can't read what is saved in \(damaged), so nothing can be added to it.")
+            }
             var series = found ?? PuzzleSeries(name: name)
-            let changes = try series.take(rows.filter { $0.series.nameKey == name.nameKey })
+            let own = rows.filter { $0.series.nameKey == name.nameKey }
+            let changes = try series.take(own)
             if let problem = series.problem { throw problem }
             if found == nil || changes != SeriesCSVChanges() { plan.changesAnything = true }
-            plan.series.append(series)
+            plan.series.append((name, found?.id, own))
             let text = changes == SeriesCSVChanges() && found == nil ? "New series" : (found == nil ? "New series: " : "") + changes.text
             // An archived series is updated and stays archived.
             let isArchived = found.map { library.archivedSeries.contains($0.id) } ?? false
@@ -206,24 +214,30 @@ extension PuzzleStore {
         plan.lines.append(.init(title: "Puzzles", detail: parts.compactMap { $0 }.joined(separator: ", ")))
     }
 
-    /// Saves everything in a plan in one step, or nothing when it fails.
+    /// Saves everything in a plan in one step, or nothing when it fails. The
+    /// files' rows go into each series as it is now, so what was added to one
+    /// since the plan was made stays.
     func save(_ plan: ImportPlan) throws {
         do {
             let encoder = JSONEncoder()
             var records = try allSeries()
-            for series in plan.series {
-                let found = records.first { $0.title.nameKey == series.name.nameKey }
-                let record = found ?? SeriesRecord(title: series.name)
+            var changed: [String: SeriesRecord] = [:]
+            for change in plan.series {
+                let found = records.first { $0.id == change.id } ?? records.first { $0.title.nameKey == change.name.nameKey }
+                let record = found ?? SeriesRecord(title: change.name)
                 if found == nil {
                     context.insert(record)
                     records.append(record)
                 }
+                var series = try record.series()
+                _ = try series.take(change.rows)
+                changed[change.name.nameKey] = record
                 record.listsData = try encoder.encode(series.lists)
                 record.updatedAt = Date()
                 if SeriesSetupGuide.isReady(series) { record.isSetUp = true }
             }
             for puzzle in plan.puzzles {
-                let series = puzzle.series.isEmpty ? nil : records.first { $0.title.nameKey == puzzle.series.nameKey }
+                let series = puzzle.series.isEmpty ? nil : changed[puzzle.series.nameKey]
                 let draft = PuzzleDraft(title: puzzle.title, categories: puzzle.categories, clueTexts: [])
                 let record = try insertGridPuzzle(from: draft, in: series, made: [])
                 record.cluesData = try encoder.encode(puzzle.clues)

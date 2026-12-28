@@ -77,6 +77,37 @@ struct TransferTests {
         #expect(try record.series().list(named: "People")?.filledCount(for: "Ada") == 2, "named by its file, with an empty cell")
     }
 
+    /// Something added to a series while the import sheet is open, such as by another device.
+    @Test func whatWasAddedSinceTheFileWasReadStays() async throws {
+        let record = try manor()
+        let plan = try await store.plan(for: [file("Category,Item,Age\nPeople,Cy,50\n")])
+        var series = try record.series()
+        try series.editList(series.lists[0].id) { try $0.addItem("Dot") }
+        try series.addList(named: "Pets")
+        try series.rename(to: "Old Manor")
+        try store.updateSeries(record, to: series)
+
+        try store.save(plan)
+        let after = try record.series()
+        #expect(after.lists[0].items == ["Ada", "Ben", "Dot", "Cy"])
+        #expect(after.lists.map(\.name) == ["People", "Rooms", "Empty", "Pets"])
+        #expect(try store.allSeries().map(\.title) == ["Old Manor"], "found by what it is, not its name")
+    }
+
+    @Test func aSeriesThatCantBeReadStopsOnlyItsOwnImport() async throws {
+        let damaged = try store.createSeries(named: "Attic")
+        damaged.listsData = Data("not lists".utf8)
+        try container.mainContext.save()
+        let record = try manor()
+        try store.save(try await store.plan(for: [file("Category,Item\nPeople,Cy\n")]))
+        #expect(try record.series().lists[0].items == ["Ada", "Ben", "Cy"])
+        #expect(damaged.listsData == Data("not lists".utf8), "it is left as it is")
+
+        await #expect { try await store.plan(for: [file("Category,Item\nPeople,Cy\n", "Attic.csv")]) } throws: {
+            $0.localizedDescription == "The app can't read what is saved in Attic, so nothing can be added to it."
+        }
+    }
+
     @Test func puzzlesComeBackWithTheirCluesMarksAndNotes() async throws {
         let series = try store.createSeries(named: "Manor")
         let draft = PuzzleDraft(title: "Dinner, late", categories: Manor.definition.categories, clueTexts: Manor.clues.map(\.text))

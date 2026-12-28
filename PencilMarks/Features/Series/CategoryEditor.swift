@@ -103,17 +103,23 @@ final class CategoryEditor {
 
     /// Changes an item, and the values given for its properties, in one
     /// save. Returns what is wrong with it, or nil.
-    func changeItem(at index: Int, to item: String, _ icon: ItemIcon,
+    ///
+    /// Items are found by name: another device may have changed their places since the sheet was drawn.
+    func changeItem(_ name: String, to item: String, _ icon: ItemIcon,
                     values: [ItemProperty.ID: String] = [:]) -> String? {
-        problem(with: item, replacing: index) ?? list.changeList {
+        problem(with: item, replacing: name) ?? list.changeList {
+            guard let index = $0.index(ofItem: name) else { throw SeriesProblem.notFound }
             try $0.changeItem(at: index, to: item, icon: icon)
             for (property, value) in values { try $0.setValue(value, of: property, for: item) }
         }
     }
 
-    func deleteItem(at index: Int) {
+    func deleteItem(_ name: String) {
         var item: RemovedItem?
-        failure = list.changeList { item = try $0.removeItem(at: index) }
+        failure = list.changeList {
+            guard let index = $0.index(ofItem: name) else { throw SeriesProblem.notFound }
+            item = try $0.removeItem(at: index)
+        }
         if failure == nil, let item { removed.append(item) }
     }
 
@@ -135,8 +141,8 @@ final class CategoryEditor {
     }
 
     /// A repeat is named, with the category, since the box covers both.
-    private func problem(with item: String, replacing index: Int?) -> String? {
-        guard let saved, let found = saved.index(ofItem: item), found != index else { return nil }
+    private func problem(with item: String, replacing old: String?) -> String? {
+        guard let saved, let found = saved.index(ofItem: item), found != old.flatMap(saved.index(ofItem:)) else { return nil }
         return "\(saved.name) already has \(saved.items[found])."
     }
 }

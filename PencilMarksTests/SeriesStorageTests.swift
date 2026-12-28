@@ -114,6 +114,23 @@ struct SeriesStorageTests {
         #expect(puzzle.seriesID == record.id)
     }
 
+    /// Two devices can each make a series called the same before they have synced.
+    @Test func seriesWithTheSameNameCanBothBeEdited() throws {
+        let first = try store.createSeries(named: "Manor")
+        let second = SeriesRecord(title: "manor")
+        second.listsData = try JSONEncoder().encode([SeriesList(name: "People", items: ["Ada"])])
+        store.context.insert(second)
+        try store.context.save()
+        for record in [first, second] {
+            var series = try record.series()
+            try series.addList(named: "Rooms")
+            try store.updateSeries(record, to: series)
+            #expect(try record.series().lists.last?.name == "Rooms")
+        }
+        try store.renameSeries(second, to: "Village")
+        #expect(throws: SeriesProblem.duplicateSeriesName) { try store.renameSeries(second, to: "Manor") }
+    }
+
     @Test func badSeriesNamesAndListsAreRefused() throws {
         let manor = try store.createSeries(named: "Manor")
         let village = try store.createSeries(named: "Village")

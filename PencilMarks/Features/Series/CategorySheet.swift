@@ -128,7 +128,7 @@ struct CategorySheet: View {
                 ItemRows(list: list, onOpen: { request in
                     isNaming = false
                     box = .changing(request)
-                }, onDelete: delete(itemAt:))
+                }, onDelete: { index in if let name = category.saved?.items[index] { delete(name) } })
             }
         } header: {
             Text("Items")
@@ -192,12 +192,12 @@ struct CategorySheet: View {
         case .adding:
             AddingBox(category: category, onClose: { self.box = nil })
         case .changing(let request):
-            ItemPopup(request: request, onSave: { category.changeItem(at: $0, to: $1, $2, values: $3) },
+            ItemPopup(request: request, onSave: { category.changeItem($0, to: $1, $2, values: $3) },
                       onNext: { index in
                           guard let list = category.list.list, list.items.indices.contains(index + 1) else { return nil }
                           return ItemPopupRequest(index + 1, in: list)
                       },
-                      onDelete: { delete(itemAt: $0) }, onClose: { self.box = nil })
+                      onDelete: delete(_:), onClose: { self.box = nil })
         }
     }
 
@@ -220,8 +220,8 @@ struct CategorySheet: View {
         Task { field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument) }
     }
 
-    private func delete(itemAt index: Int) {
-        category.deleteItem(at: index)
+    private func delete(_ name: String) {
+        category.deleteItem(name)
         if let item = category.undoable, category.failure == nil {
             AccessibilityNotification.Announcement("Deleted \(item.name)").post()
         }

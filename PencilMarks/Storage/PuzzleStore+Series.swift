@@ -148,9 +148,12 @@ extension PuzzleStore {
     }
 
     /// Throws the first thing that stops a series being saved, including
-    /// another series (not `own`) with the same name.
+    /// another series (not `own`) with the same name. Two devices can each
+    /// make one, so only a new name counts: with its own name a series can
+    /// always be edited.
     private func check(_ series: PuzzleSeries, replacing own: SeriesRecord?) throws {
         if let problem = series.problem { throw problem }
+        guard own?.title.nameKey != series.name.nameKey else { return }
         let taken = try allSeries().first { $0.id != own?.id && $0.title.nameKey == series.name.nameKey }
         if let taken { throw taken.archivedAt == nil ? SeriesProblem.duplicateSeriesName : .duplicateArchivedSeriesName }
     }

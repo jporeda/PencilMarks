@@ -231,9 +231,9 @@ struct PropertyEditorTests {
         let category = CategoryEditor(editor: SeriesEditor(context: container.mainContext), series: series,
                                       category: series.lists[0].id)
         let age = series.lists[0].properties[0]
-        #expect(category.changeItem(at: 0, to: "Ben", .suggested(for: "Ben"), values: [age.id: "9"]) != nil)
+        #expect(category.changeItem("Ada", to: "Ben", .suggested(for: "Ben"), values: [age.id: "9"]) != nil)
         #expect(try stored().filledCount(for: "Ada") == 0, "a refused name saves nothing")
-        #expect(category.changeItem(at: 0, to: "Adah", .suggested(for: "Adah"), values: [age.id: "34"]) == nil)
+        #expect(category.changeItem("Ada", to: "Adah", .suggested(for: "Adah"), values: [age.id: "34"]) == nil)
         #expect(try stored().value(of: age.id, for: "Adah") == "34")
     }
 }

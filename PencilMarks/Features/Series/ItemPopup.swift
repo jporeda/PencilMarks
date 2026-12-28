@@ -9,11 +9,11 @@ import SwiftUI
 /// the properties, then saves and goes on to the next item.
 struct ItemPopup: View {
     @State private var request: ItemPopupRequest
-    /// Saves the item at a place. Returns what is wrong with it, or nil when it was saved.
-    let onSave: (Int, String, ItemIcon, [ItemProperty.ID: String]) -> String?
+    /// Saves the item with a name. Returns what is wrong with it, or nil when it was saved.
+    let onSave: (String, String, ItemIcon, [ItemProperty.ID: String]) -> String?
     /// The item after the one at a place, as saved now; nil after the last.
     let onNext: (Int) -> ItemPopupRequest?
-    let onDelete: (Int) -> Void
+    let onDelete: (String) -> Void
     let onClose: () -> Void
 
     @State private var entry: ItemEntry
@@ -23,8 +23,8 @@ struct ItemPopup: View {
     @FocusState private var value: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(request: ItemPopupRequest, onSave: @escaping (Int, String, ItemIcon, [ItemProperty.ID: String]) -> String?,
-         onNext: @escaping (Int) -> ItemPopupRequest?, onDelete: @escaping (Int) -> Void, onClose: @escaping () -> Void) {
+    init(request: ItemPopupRequest, onSave: @escaping (String, String, ItemIcon, [ItemProperty.ID: String]) -> String?,
+         onNext: @escaping (Int) -> ItemPopupRequest?, onDelete: @escaping (String) -> Void, onClose: @escaping () -> Void) {
         _request = State(initialValue: request)
         self.onSave = onSave
         self.onNext = onNext
@@ -113,7 +113,7 @@ struct ItemPopup: View {
     private var deleteButton: some View {
         SeriesDestructiveButton(title: "Delete Item", systemImage: "trash") {
             onClose()
-            onDelete(request.index)
+            onDelete(request.name)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
@@ -158,7 +158,7 @@ struct ItemPopup: View {
             return
         }
         let index = request.index
-        entry.submit { onSave(index, $0, $1, $2) }
+        entry.submit { onSave(request.name, $0, $1, $2) }
         if let problem = entry.problem {
             AccessibilityNotification.Announcement(problem).post()
         } else if let next = onNext(index) {
@@ -172,7 +172,7 @@ struct ItemPopup: View {
     }
 
     private func save() {
-        entry.submit { onSave(request.index, $0, $1, $2) }
+        entry.submit { onSave(request.name, $0, $1, $2) }
         if let problem = entry.problem {
             AccessibilityNotification.Announcement(problem).post()
         } else {

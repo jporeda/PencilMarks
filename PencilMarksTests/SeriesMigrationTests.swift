@@ -116,7 +116,7 @@ struct SeriesMigrationTests {
         category.name = "Guests"
         #expect(category.commitName())
         #expect(category.addItem("Cy", category.suggestedIcon(for: "Cy")) == nil)
-        category.deleteItem(at: 0)
+        category.deleteItem("Ada")
         #expect(try record.series().lists[0].items == ["Abe", "Cy"])
         let puzzle = try #require(try store.puzzles(in: record).first)
         #expect(puzzle.definitionData == definition, "a saved puzzle keeps its names")
