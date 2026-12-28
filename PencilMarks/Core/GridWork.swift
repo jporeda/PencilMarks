@@ -25,6 +25,10 @@ enum CellMark: String, Codable, Sendable {
 
 /// A person's marks on a logic grid, and the history of changes to them.
 struct GridWork: Codable, Hashable, Sendable {
+    /// How many changes can be undone. Every one is saved with the marks, so
+    /// without an end each mark would cost more than the last.
+    static let mostUndoSteps = 200
+
     /// The person's marks. A square that is not in the dictionary is blank.
     private(set) var marks: [CellAddress: CellMark] = [:]
     private(set) var undoStack: [GridChange] = []
@@ -66,7 +70,7 @@ struct GridWork: Codable, Hashable, Sendable {
         if joiningLast, !undoStack.isEmpty {
             undoStack[undoStack.count - 1].squares += changes
         } else {
-            undoStack.append(GridChange(action: action, squares: changes))
+            remember(GridChange(action: action, squares: changes))
         }
         redoStack.removeAll()
     }
@@ -74,7 +78,7 @@ struct GridWork: Codable, Hashable, Sendable {
     /// Clears every mark as one change, keeping the history under it.
     /// `state` is what else the restart takes away, for Undo to bring back.
     mutating func restart(from state: RestartedState) {
-        undoStack.append(GridChange(action: .restart, squares: clearAll(), restarted: state))
+        remember(GridChange(action: .restart, squares: clearAll(), restarted: state))
         redoStack.removeAll()
     }
 
@@ -101,6 +105,12 @@ struct GridWork: Codable, Hashable, Sendable {
     /// Clears every mark and all history.
     mutating func reset() {
         self = GridWork()
+    }
+
+    /// Adds a change to undo, and lets the oldest go when there are too many.
+    private mutating func remember(_ change: GridChange) {
+        undoStack.append(change)
+        undoStack.removeFirst(max(0, undoStack.count - Self.mostUndoSteps))
     }
 
     private mutating func clearAll() -> [MarkChange] {

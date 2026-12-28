@@ -118,12 +118,13 @@ struct StorageSessionTests {
                           "_place", "_itemEdits"]
         let notSaved: Set = ["_lock", "_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now", "saver",
                              "made", "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
-                             "answerKey", "checkRun", "deletedClue", "savedAt",
+                             "answerKey", "checkRun", "deletedClue", "seen",
+                             "written", "isSaveDue", "isPlaceDue", "saveDepth", "hasUnsavedChanges",
                              "_$observationRegistrar"]
         #expect(labels == saved.union(notSaved))
     }
 
-    /// The same for stored fields: each is set on creation, by `save()`, or
+    /// The same for stored fields: each is set on creation, by `PuzzleParts.write(to:over:)` or the session's save, or
     /// by `PuzzleStore` when the puzzle joins or leaves a series or is organized.
     @Test func everyRecordFieldIsAccountedFor() throws {
         let entity = try #require(PuzzleStore.schema.entities.first { $0.name == "PuzzleRecord" })

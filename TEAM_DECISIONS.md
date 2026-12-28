@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, lead, from the architecture review: One action is one save, of only the parts it changed, and undo keeps the last 200 steps. Why: a mark saved twice and Restart five times, each time the whole puzzle, and an app killed during Restart could keep half of it.
 - 2026-12-28, Rosie: A category's picks read "Ada, Alexandra Montgomery and 2 at random", never split before "at random". Why: a bare "and 2" was read as two more people.
 - 2026-12-28, lead, from the dream team's third round: The tags over a list keep their order between visits, on this device, with new tags last. Why: a new tag took the place of one people used. A tag that becomes popular later stays under More Tags.
 - 2026-12-28, lead, from Karen, Chris and Davey: The button after the tags always says More Tags. Why: it became "Easy" with a tick, and a tap on it opened the list instead of unticking.

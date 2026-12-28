@@ -55,7 +55,7 @@ enum CluePaste {
     /// Adds each clue in `text` to the puzzle.
     static func add(_ text: String, to session: GridPuzzleSession) -> Bool {
         let clues = ClueTextParser.clues(from: text)
-        for clue in clues { session.addClue(text: clue) }
+        session.addClues(clues)
         return !clues.isEmpty
     }
 }

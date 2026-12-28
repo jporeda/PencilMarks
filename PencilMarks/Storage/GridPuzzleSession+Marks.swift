@@ -33,30 +33,34 @@ extension GridPuzzleSession {
     /// Does what the chosen tool says to one square, or what `single` says
     /// for this tap alone.
     func tap(_ square: CellAddress, with single: MarkTool? = nil) {
-        guard canChange(), definition.section(of: square) != nil else { return }
-        changePlace { $0.square = square }
-        switch (single ?? tool).step(from: mark(at: square).mark) {
-        // `step` never answers with `everything`.
-        case .everything: break
-        case .cross: cross(square)
-        case .match: match(square)
-        case .clear: clear(square)
+        asOneSave {
+            guard canChange(), definition.section(of: square) != nil else { return }
+            changePlace { $0.square = square }
+            switch (single ?? tool).step(from: mark(at: square).mark) {
+            // `step` never answers with `everything`.
+            case .everything: break
+            case .cross: cross(square)
+            case .match: match(square)
+            case .clear: clear(square)
+            }
         }
     }
 
     /// Crosses out the blank squares of a slide as one change. Match and
     /// Clear are for one square: with those chosen, it is the last one.
     func slide(over squares: [CellAddress]) {
-        guard canChange(), let end = squares.last else { return }
-        guard squares.count > 1, tool.canSlide else {
-            tap(end)
-            return
+        asOneSave {
+            guard canChange(), let end = squares.last else { return }
+            guard squares.count > 1, tool.canSlide else {
+                tap(end)
+                return
+            }
+            let blank = squares.filter { definition.section(of: $0) != nil && mark(at: $0).mark == .blank }
+            guard let last = blank.last else { return }
+            changeWork { $0.setMarks(.no, at: blank, as: .crossOut) }
+            changePlace { $0.square = last }
+            report(PuzzleStatus(PuzzleWording.crossedOut(blank.count)))
         }
-        let blank = squares.filter { definition.section(of: $0) != nil && mark(at: $0).mark == .blank }
-        guard let last = blank.last else { return }
-        changeWork { $0.setMarks(.no, at: blank, as: .crossOut) }
-        changePlace { $0.square = last }
-        report(PuzzleStatus(PuzzleWording.crossedOut(blank.count)))
     }
 
     /// Fills a blank square only, so no mark is lost by accident.
@@ -152,23 +156,25 @@ extension GridPuzzleSession {
 
     /// Does what the status row offered. `checkMarks` only starts the check.
     func accept(_ offer: PuzzleOffer) {
-        guard canChange() else { return }
-        switch offer {
-        case let .crossOutOthers(match, _): crossOutOthers(of: match)
-        case let .clearCrosses(match, _): clearCrosses(of: match)
-        case let .keepOnly(match, _): keepOnly(match)
-        case .doThisEveryTime:
-            var newHelp = help
-            newHelp.fillCrosses = true
-            setHelp(newHelp)
-            report(PuzzleStatus(PuzzleWording.fillsCrosses))
-        case .clearWrongMatches: clearWrongMatches()
-        case let .markNotDone(id): setClueState(.notDone, id: id)
-        case .bringBackClue: bringBackClue()
-        case .checkMarks: Task { await checkMarks() }
-        case .markAsFinished:
-            setFinished(true)
-            say(nil)
+        asOneSave {
+            guard canChange() else { return }
+            switch offer {
+            case let .crossOutOthers(match, _): crossOutOthers(of: match)
+            case let .clearCrosses(match, _): clearCrosses(of: match)
+            case let .keepOnly(match, _): keepOnly(match)
+            case .doThisEveryTime:
+                var newHelp = help
+                newHelp.fillCrosses = true
+                setHelp(newHelp)
+                report(PuzzleStatus(PuzzleWording.fillsCrosses))
+            case .clearWrongMatches: clearWrongMatches()
+            case let .markNotDone(id): setClueState(.notDone, id: id)
+            case .bringBackClue: bringBackClue()
+            case .checkMarks: Task { await checkMarks() }
+            case .markAsFinished:
+                setFinished(true)
+                say(nil)
+            }
         }
     }
 
@@ -203,46 +209,52 @@ extension GridPuzzleSession {
     /// Clears the matches a check showed to be wrong, and the crosses only
     /// they explain, as one change.
     func clearWrongMatches() {
-        guard canChange(), case let .done(result) = check, !result.wrongMatches.isEmpty else { return }
-        let before = evaluation
-        let own = result.wrongMatches.filter { work.mark(at: $0) == .yes }
-        changeWork { $0.setMarks(.blank, at: own, as: .clearWrongMatches) }
-        let crosses = crossesLeft(by: result.wrongMatches)
-        changeWork { $0.setMarks(.blank, at: crosses, as: .clearWrongMatches, joiningLast: !own.isEmpty) }
-        let gone = before.cells.filter { mark(at: $0.key).mark == .blank }
-        say(PuzzleStatus(PuzzleWording.removed(matches: gone.values.filter { $0.mark == .yes }.count,
-                                               crosses: gone.values.filter { $0.mark == .no }.count)))
+        asOneSave {
+            guard canChange(), case let .done(result) = check, !result.wrongMatches.isEmpty else { return }
+            let before = evaluation
+            let own = result.wrongMatches.filter { work.mark(at: $0) == .yes }
+            changeWork { $0.setMarks(.blank, at: own, as: .clearWrongMatches) }
+            let crosses = crossesLeft(by: result.wrongMatches)
+            changeWork { $0.setMarks(.blank, at: crosses, as: .clearWrongMatches, joiningLast: !own.isEmpty) }
+            let gone = before.cells.filter { mark(at: $0.key).mark == .blank }
+            say(PuzzleStatus(PuzzleWording.removed(matches: gone.values.filter { $0.mark == .yes }.count,
+                                                   crosses: gone.values.filter { $0.mark == .no }.count)))
+        }
     }
 
     // MARK: Undo
 
     /// Takes back the last whole change, opens its section and says what it was.
     func undo() {
-        guard canChange(), work.canUndo else { return }
-        var undone: GridChange?
-        changeWork { undone = $0.undo() }
-        guard let undone else { return }
-        if let before = undone.restarted {
-            changeClues { clues in
-                for index in clues.indices {
-                    if let old = before.clues.first(where: { $0.id == clues[index].id }) { clues[index].state = old.state }
+        asOneSave {
+            guard canChange(), work.canUndo else { return }
+            var undone: GridChange?
+            changeWork { undone = $0.undo() }
+            guard let undone else { return }
+            if let before = undone.restarted {
+                changeClues { clues in
+                    for index in clues.indices {
+                        if let old = before.clues.first(where: { $0.id == clues[index].id }) { clues[index].state = old.state }
+                    }
                 }
+                setFinished(before.wasFinished)
             }
-            setFinished(before.wasFinished)
+            follow(undone)
+            say(PuzzleStatus(wording.undone(undone)))
         }
-        follow(undone)
-        say(PuzzleStatus(wording.undone(undone)))
     }
 
     func redo() {
-        guard canChange(), work.canRedo else { return }
-        let state = restartedState
-        var redone: GridChange?
-        changeWork { redone = $0.redo(restartingFrom: state) }
-        guard let redone else { return }
-        if redone.action == .restart { clearClueStates() }
-        follow(redone)
-        say(PuzzleStatus(wording.redone(redone)))
+        asOneSave {
+            guard canChange(), work.canRedo else { return }
+            let state = restartedState
+            var redone: GridChange?
+            changeWork { redone = $0.redo(restartingFrom: state) }
+            guard let redone else { return }
+            if redone.action == .restart { clearClueStates() }
+            follow(redone)
+            say(PuzzleStatus(wording.redone(redone)))
+        }
     }
 
     /// Opens the section a change was in. A restart was everywhere.
@@ -254,14 +266,16 @@ extension GridPuzzleSession {
     /// Clears every mark and sets every clue back to not done, as one
     /// change. Notes are kept.
     func restart() {
-        guard canChange(), !work.marks.isEmpty || isFinished || clues.contains(where: { $0.state != .notDone }) else { return }
-        let state = restartedState
-        changeWork { $0.restart(from: state) }
-        clearClueStates()
-        use(.everything)
-        changePlace { $0.square = nil }
-        if let first = clues.first { read(first.id) }
-        say(PuzzleStatus(PuzzleWording.restarted))
+        asOneSave {
+            guard canChange(), !work.marks.isEmpty || isFinished || clues.contains(where: { $0.state != .notDone }) else { return }
+            let state = restartedState
+            changeWork { $0.restart(from: state) }
+            clearClueStates()
+            use(.everything)
+            changePlace { $0.square = nil }
+            if let first = clues.first { read(first.id) }
+            say(PuzzleStatus(PuzzleWording.restarted))
+        }
     }
 
     private var restartedState: RestartedState {

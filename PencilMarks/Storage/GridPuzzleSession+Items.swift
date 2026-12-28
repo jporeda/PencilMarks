@@ -39,22 +39,24 @@ extension GridPuzzleSession {
     /// Changes one item in this puzzle only. Returns what is wrong, or nil when it was done.
     func changeItem(_ ref: ItemRef, to name: String, icon: ItemIcon, values: [ItemProperty.ID: String],
                     in series: PuzzleSeries?) -> String? {
-        guard canChange() else { return lock?.message }
-        let list = list(ofCategory: ref.category, in: series)
-        // The list knows what is wrong with a name.
-        do {
-            var renamed = list
-            try renamed.changeItem(at: ref.item, to: name)
-        } catch {
-            return error.localizedDescription
+        asOneSave {
+            guard canChange() else { return lock?.message }
+            let list = list(ofCategory: ref.category, in: series)
+            // The list knows what is wrong with a name.
+            do {
+                var renamed = list
+                try renamed.changeItem(at: ref.item, to: name)
+            } catch {
+                return error.localizedDescription
+            }
+            var draft = PuzzleDraft(title: title, definition: definition)
+            draft.categories[ref.category].items[ref.item] = name
+            guard definition.renamed(from: draft) != nil else { return "This name can't be used here." }
+            var edits = itemEdits
+            edits.change(ref, named: definition.name(of: ref), icon: icon, values: values, in: list)
+            setItemEdits(edits)
+            if name.trimmed != definition.name(of: ref) { setNames(from: draft) }
+            return nil
         }
-        var draft = PuzzleDraft(title: title, definition: definition)
-        draft.categories[ref.category].items[ref.item] = name
-        guard definition.renamed(from: draft) != nil else { return "This name can't be used here." }
-        var edits = itemEdits
-        edits.change(ref, named: definition.name(of: ref), icon: icon, values: values, in: list)
-        setItemEdits(edits)
-        if name.trimmed != definition.name(of: ref) { setNames(from: draft) }
-        return nil
     }
 }

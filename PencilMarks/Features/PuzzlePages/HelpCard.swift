@@ -93,8 +93,10 @@ struct HelpCard: View {
         case let .show(squares): session.show(squares)
         case .useHint: session.useHint()
         case let .openHint(hint):
-            if let id = hint.clueID { session.read(id) }
-            session.open(hint.section)
+            session.asOneSave {
+                if let id = hint.clueID { session.read(id) }
+                session.open(hint.section)
+            }
         case .backToGrid: break
         }
         onLeave()

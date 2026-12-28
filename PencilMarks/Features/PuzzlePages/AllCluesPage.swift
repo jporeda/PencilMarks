@@ -96,7 +96,7 @@ struct AllCluesPage: View {
     /// Adds the clues read from a page, or opens the field when the person would rather type.
     private func take(_ draft: PuzzleDraft) {
         isImporting = false
-        for clue in draft.clueTexts { session.addClue(text: clue) }
+        session.addClues(draft.clueTexts)
         if draft.clueTexts.isEmpty { isTypingClues = true }
     }
 

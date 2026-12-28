@@ -370,6 +370,15 @@ and `+Check`. The rules and all wording are in `Core/`.
   The items share the page's height, in the largest size whose words stay on one line. Tapping one opens `PuzzleItemBox`.
 - **Messages.** Marks show none. `FloatingStatus` is a card over the clue box for what ends a
   puzzle, a check that is running or failed, and on the whole grid the square under the finger.
+- **Saving.** One thing the person does is one save: a method of
+  `GridPuzzleSession` that changes several things does so inside `asOneSave`.
+  Only the `PuzzleParts` that differ from the record are encoded, and a change
+  that changes nothing isn't saved. `StoredPuzzleParts` tells what another device
+  changed, part by part, as iCloud may bring a part without its date. Typed text is saved with every letter, so
+  none is lost. `GridWork` keeps the last 200 steps for undo.
+- **Icons of an open puzzle.** `PuzzleIconCache` works them out again only when
+  the series' lists, the names or the puzzle's own item changes differ, since
+  every mark draws the screen again.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
 - **Checking.** A made puzzle's clues are kept as `MadeClue`s in

@@ -64,6 +64,29 @@ struct CloudTests {
         #expect(kept.clues.map(\.text) == there.clues.map(\.text) && kept.clues.last?.note == "noted here")
     }
 
+    /// iCloud merges a record field by field, so the marks made there can come
+    /// with the date of a note typed here. They are noticed all the same.
+    @Test func marksThatArriveWithoutANewDateAreNotWrittenOver() async throws {
+        let container = try PuzzleStore.makeContainer(inMemory: true)
+        let record = try PuzzleStore(context: container.mainContext).addSamplePuzzle()
+        let here = try GridPuzzleSession(record: record, context: container.mainContext)
+        here.setNotes("typed here")
+        let date = record.updatedAt
+
+        let other = OtherDevice(container), there = try other.session(record.id)
+        there.setMark(.yes, at: TestGrid.cell(0, 0, 1, 0))
+        there.record.updatedAt = date
+        try other.context.save()
+        let work = there.record.workData
+        try await other.arrive(at: record) { $0.workData == work }
+        #expect(record.updatedAt == date)
+
+        here.setMark(.no, at: TestGrid.cell(0, 1, 1, 1))
+        let kept = try OtherDevice(container).session(record.id)
+        #expect(kept.work.mark(at: TestGrid.cell(0, 0, 1, 0)) == .yes, "the other device's mark is still there")
+        #expect(kept.work.mark(at: TestGrid.cell(0, 1, 1, 1)) == .no && kept.notes == "typed here")
+    }
+
     /// A tap can come before the screen has heard of the other device's change:
     /// the change is taken in first, and an edit of a clue that is gone does nothing.
     @Test func aChangeFromAnotherDeviceIsTakenInBeforeAnEditHere() async throws {

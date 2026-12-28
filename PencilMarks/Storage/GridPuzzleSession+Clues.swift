@@ -60,12 +60,14 @@ extension GridPuzzleSession {
 
     /// Sets how far the person is with a clue. Not part of Undo.
     func setClueState(_ state: ClueState, id: Clue.ID) {
-        guard canChange(), let number = number(of: id) else { return }
-        updateClue(id) { $0.state = state }
-        if state == .done, id == place.clueID { leaveDoneClue() }
-        if state != .done, place.clueID == nil { read(id) }
-        say(PuzzleStatus("Clue \(number) is \(state.word.lowercased()).",
-                         offer: state == .done ? .markNotDone(id) : nil))
+        asOneSave {
+            guard canChange(), let number = number(of: id) else { return }
+            updateClue(id) { $0.state = state }
+            if state == .done, id == place.clueID { leaveDoneClue() }
+            if state != .done, place.clueID == nil { read(id) }
+            say(PuzzleStatus("Clue \(number) is \(state.word.lowercased()).",
+                             offer: state == .done ? .markNotDone(id) : nil))
+        }
     }
 
     func setClueNote(_ note: String, id: Clue.ID) {
@@ -78,33 +80,44 @@ extension GridPuzzleSession {
 
     /// Adds a clue at the end. Does nothing when the text is empty.
     func addClue(text: String) {
-        guard canChange(), !text.trimmed.isEmpty else { return }
-        let clue = Clue(text: text.trimmed)
-        changeClues { $0.append(clue) }
-        if place.clueID == nil { changePlace { $0.clueID = clue.id } }
+        asOneSave {
+            guard canChange(), !text.trimmed.isEmpty else { return }
+            let clue = Clue(text: text.trimmed)
+            changeClues { $0.append(clue) }
+            if place.clueID == nil { changePlace { $0.clueID = clue.id } }
+        }
+    }
+
+    /// Adds several clues at the end, all of them or, if the app is closed meanwhile, none.
+    func addClues(_ texts: [String]) {
+        asOneSave { texts.forEach { addClue(text: $0) } }
     }
 
     /// Deletes a clue and offers to bring it back. Not part of Undo. When
     /// it was being read, the one after it is read instead.
     func deleteClue(id: Clue.ID) {
-        guard canChange(), let index = clues.firstIndex(where: { $0.id == id }) else { return }
-        let wasBeingRead = place.clueID == id
-        deletedClue = (clues[index], index, wasBeingRead)
-        changeClues { $0.remove(at: index) }
-        if wasBeingRead {
-            let next = (clues[index...].first { $0.state != .done } ?? clues[..<index].last { $0.state != .done })?.id
-            changePlace { $0.clueID = next }
+        asOneSave {
+            guard canChange(), let index = clues.firstIndex(where: { $0.id == id }) else { return }
+            let wasBeingRead = place.clueID == id
+            deletedClue = (clues[index], index, wasBeingRead)
+            changeClues { $0.remove(at: index) }
+            if wasBeingRead {
+                let next = (clues[index...].first { $0.state != .done } ?? clues[..<index].last { $0.state != .done })?.id
+                changePlace { $0.clueID = next }
+            }
+            say(PuzzleStatus("Clue \(index + 1) deleted.", offer: .bringBackClue))
         }
-        say(PuzzleStatus("Clue \(index + 1) deleted.", offer: .bringBackClue))
     }
 
     /// Puts the clue deleted last back where it was.
     func bringBackClue() {
-        guard canChange(), let (clue, index, wasBeingRead) = deletedClue else { return }
-        deletedClue = nil
-        changeClues { $0.insert(clue, at: min(index, $0.count)) }
-        if wasBeingRead { changePlace { $0.clueID = clue.id } }
-        say(PuzzleStatus("Clue \(min(index + 1, clues.count)) is back."))
+        asOneSave {
+            guard canChange(), let (clue, index, wasBeingRead) = deletedClue else { return }
+            deletedClue = nil
+            changeClues { $0.insert(clue, at: min(index, $0.count)) }
+            if wasBeingRead { changePlace { $0.clueID = clue.id } }
+            say(PuzzleStatus("Clue \(min(index + 1, clues.count)) is back."))
+        }
     }
 
     /// Moves clues within the list; the arguments are those of a SwiftUI list move.

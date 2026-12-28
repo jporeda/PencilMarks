@@ -126,7 +126,7 @@ struct ClueList: View {
                     // What can't be added stays in the field.
                     guard rest != value, session.canChange() else { return }
                     newClue = rest
-                    for text in added { session.addClue(text: text) }
+                    session.addClues(added)
                 }
                 .onSubmit {
                     commitNewClue()
@@ -151,7 +151,7 @@ struct ClueList: View {
         guard session.canChange() else { return }
         let added = ClueDrafts.newClues(from: newClue)
         newClue = ""
-        for text in added { session.addClue(text: text) }
+        session.addClues(added)
     }
 
     private func focusMoved(from old: ClueListField?, to new: ClueListField?) {

@@ -66,7 +66,7 @@ struct PuzzleHost: View {
             }
         }
         .task(id: puzzleID) { open() }
-        .onChange(of: saved.first?.updatedAt) { session?.takeChangesFromOtherDevices() }
+        .onChange(of: saved.first.map(StoredPuzzleParts.init)) { session?.takeChangesFromOtherDevices() }
         // A newer version of the app may mark the puzzle as its own without other news.
         .onChange(of: saved.first?.formatVersion) { session?.takeChangesFromOtherDevices() }
     }

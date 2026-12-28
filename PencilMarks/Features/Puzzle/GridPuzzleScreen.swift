@@ -17,6 +17,7 @@ struct GridPuzzleScreen: View {
     @Query private var allSeries: [SeriesRecord]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var icons = PuzzleIconCache()
     @State private var page: PuzzlePage?
     @State private var width: CGFloat = 390
     @State private var isEditingNames = false
@@ -29,7 +30,7 @@ struct GridPuzzleScreen: View {
         VStack(spacing: 0) {
             // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
             if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
-            PuzzleWorkspace(session: session, icons: session.icons(in: try? series?.series()), page: $page, opensNotes: opensNotes)
+            PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, opensNotes: opensNotes)
         }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

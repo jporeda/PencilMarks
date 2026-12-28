@@ -48,7 +48,7 @@ final class PuzzleRoomCache {
 /// Everything a person plays with, in one column.
 struct PuzzleWorkspace: View {
     let session: GridPuzzleSession
-    let icons: [ItemRef: ItemIcon]
+    let icons: PuzzleIcons
     @Binding var page: PuzzlePage?
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -64,20 +64,14 @@ struct PuzzleWorkspace: View {
     @AppStorage(WholeGridLabels.titlesKey) private var sectionShowsTitles = true
     @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
     private let opensNotes: Bool
-    /// The series' icons, and for other names the ones the app suggests. The whole grid's only.
-    private let allIcons: [ItemRef: ItemIcon]
-    private let iconLetters: [ItemRef: String]
     @State private var hasOpenedNotes = false
     @State private var keyboardHeight: CGFloat = 0
     /// The result to show on the "Not quite yet" card.
     @State private var card: CheckResult?
 
-    init(session: GridPuzzleSession, icons: [ItemRef: ItemIcon], page: Binding<PuzzlePage?>, opensNotes: Bool = false) {
+    init(session: GridPuzzleSession, icons: PuzzleIcons, page: Binding<PuzzlePage?>, opensNotes: Bool = false) {
         self.session = session
         self.icons = icons
-        let allIcons = LetterColors.icons(for: session.definition, known: icons)
-        self.allIcons = allIcons
-        iconLetters = IconLetters.pairs(for: session.definition, icons: allIcons)
         _page = page
         // With no clues in the app, the matches are what there is to see.
         _tab = State(initialValue: opensNotes ? .notes : session.clues.isEmpty ? .matches : .clues)
@@ -115,7 +109,7 @@ struct PuzzleWorkspace: View {
     }
 
     private func request(size: CGSize) -> PuzzleRoomRequest {
-        PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: !icons.isEmpty,
+        PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: !icons.own.isEmpty,
                           textScale: PuzzleText.scale(typeSize), isLargestText: typeSize.isAccessibilitySize,
                           clue: clueHeight(width: size.width), showsOnlyIcons: sectionShowsIcons, showsTitles: sectionShowsTitles)
     }
@@ -166,7 +160,7 @@ struct PuzzleWorkspace: View {
                 .frame(height: room.sectionBar)
                 .padding(.bottom, PuzzleRoom.gap)
         }
-        GridBoard(session: session, layout: board(room), icons: room.board.showsOnlyIcons ? allIcons : icons, letters: iconLetters, touch: touch,
+        GridBoard(session: session, layout: board(room), icons: room.board.showsOnlyIcons ? icons.all : icons.own, letters: icons.letters, touch: touch,
                   onName: { page = .clues(about: $0) })
             .overlay(alignment: .topLeading) {
                 if room.form == .usual {
@@ -184,7 +178,7 @@ struct PuzzleWorkspace: View {
             if whole.place == .row {
                 WholeGridRow(session: session, labels: $labels, onZoom: { showsWholeGrid = false })
             }
-            LabeledGrid(session: session, labels: labels, icons: allIcons, letters: iconLetters, layout: whole.grid, room: whole.most,
+            LabeledGrid(session: session, labels: labels, icons: icons.all, letters: icons.letters, layout: whole.grid, room: whole.most,
                         touch: touch, onName: { page = .clues(about: $0) })
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottomTrailing) {
