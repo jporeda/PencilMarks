@@ -15,6 +15,8 @@ struct BoardRequest {
     var height: CGFloat
     /// Whether the names have icons that could be shown.
     var hasIcons: Bool
+    /// One section shows its two categories' names at its edges, where that leaves its squares in view.
+    var showsTitles = false
     /// How much larger than usual the person's text is; 1 is usual.
     var textScale: CGFloat
     /// Measures words in the names' font at a size.
@@ -27,6 +29,8 @@ struct BoardLayout: Equatable {
     var geometry: BoardGeometry
     var fonts: BoardFonts
     var showsIcons: Bool
+    /// Larger icons stand in for the names.
+    var showsOnlyIcons = false
     /// The width of the names down the side, and of the turned category names before them.
     var sideWidth: CGFloat
     var sideTitleWidth: CGFloat
@@ -64,6 +68,45 @@ extension BoardLayout {
 }
 
 extension BoardLayout {
+    /// The room around an icon that stands in for its name.
+    private static let aroundIcon: CGFloat = 8
+    private static let iconBands: ClosedRange<CGFloat> = 26...38
+    /// The size of such an icon.
+    var largeIcon: CGFloat { min(sideWidth, headHeight) - Self.aroundIcon }
+
+    /// The same place with icons for the names: what the names took goes to the
+    /// squares, and nothing around the grid moves.
+    func withOnlyIcons(definition: GridDefinition, width: CGFloat) -> BoardLayout {
+        var layout = self
+        layout.showsIcons = true
+        layout.showsOnlyIcons = true
+        layout.turned = []
+        let columns = CGFloat(geometry.itemCount * geometry.columns.count), rows = CGFloat(geometry.itemCount * geometry.rows.count)
+        // Low names leave less for the icons than their usual size, rather than cutting off a row.
+        let lowest = Self.smallestSquare.height
+        let band = min(Self.iconBands.upperBound, max(Self.iconBands.lowerBound, (size.height - headTitleHeight - lowest * rows).rounded(.down)))
+        layout.headHeight = band
+        layout.sideWidth = Self.iconBands.upperBound
+        let room = CGSize(width: max(0, width - layout.left - Self.rightMargin), height: max(0, size.height - layout.top))
+        let square = CGSize(width: max(Self.narrowSquare, (room.width / columns).rounded(.down)), height: max(lowest, (room.height / rows).rounded(.down)))
+        layout.geometry = BoardGeometry(definition: definition, rows: geometry.rows, columns: geometry.columns, square: square)
+        layout.viewport = CGSize(width: min(layout.geometry.size.width, room.width), height: min(layout.geometry.size.height, room.height))
+        return layout
+    }
+
+    /// The same with higher rows, which share the height nothing else needs.
+    func taller(by spare: CGFloat, definition: GridDefinition) -> BoardLayout {
+        let more = (spare / CGFloat(geometry.itemCount * max(1, geometry.rows.count))).rounded(.down)
+        guard more >= 1, !scrollsDown else { return self }
+        var layout = self
+        layout.geometry = BoardGeometry(definition: definition, rows: geometry.rows, columns: geometry.columns,
+                                        square: CGSize(width: geometry.square.width, height: geometry.square.height + more))
+        layout.viewport.height = layout.geometry.size.height
+        return layout
+    }
+}
+
+extension BoardLayout {
     /// The narrowest square, and the lowest.
     static let smallestSquare = CGSize(width: 38, height: 44)
     /// Squares may be this narrow when that brings every column into view.
@@ -95,8 +138,20 @@ extension BoardLayout {
     /// names at the side; names shrink further only if too few squares
     /// would be left.
     static func section(_ request: BoardRequest) -> BoardLayout {
+        if request.showsTitles {
+            var plain = request
+            plain.showsTitles = false
+            let titled = bestSection(request)
+            // The squares come first: no titles where they would make the grid slide.
+            if !titled.scrolling.isEmpty { return bestSection(plain) }
+            return titled
+        }
+        return bestSection(request)
+    }
+
+    private static func bestSection(_ request: BoardRequest) -> BoardLayout {
         let tries = attempts(for: request)
-        let layouts = tries.map { layout(request, fonts: $0.fonts, icons: $0.icons) }
+        let layouts = tries.map { layout(request, fonts: $0.fonts, icons: $0.icons, showsTitles: request.showsTitles) }
         // Someone who asked for larger text gets scrolling before small names.
         let least = request.textScale > 1.2 ? smallestLargeName : 0
         let readable = layouts.filter { $0.fonts.side >= least }
@@ -160,7 +215,7 @@ extension BoardLayout {
 
         let sideLines = sideNames.map { BoardTextFitting.lineCount(of: $0, width: words, text: sideText) }.max() ?? 1
         let nameHeight = CGFloat(sideLines) * sideText.lineHeight + 2
-        let isRoomy = !showsTitles && (definition.itemCount < 5 || request.textScale > 1.5)
+        let isRoomy = request.rows.count == 1 && (definition.itemCount < 5 || request.textScale > 1.5)
 
         let heads = headings(definition, square: width, icons: icons, text: headText)
         let top = heads.height + titleBand

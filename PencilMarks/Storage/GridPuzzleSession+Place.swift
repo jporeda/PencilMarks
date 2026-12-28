@@ -43,11 +43,22 @@ extension GridPuzzleSession {
         }
     }
 
-    /// Reads the next or previous clue. Stops at the ends.
+    /// The nearest clue after the one being read, or before it, that isn't done. Nil at the ends.
+    func openClue(by step: Int) -> Clue.ID? {
+        guard let index = clues.firstIndex(where: { $0.id == place.clueID }) else { return nil }
+        return step > 0 ? clues[(index + 1)...].first { $0.state != .done }?.id
+            : clues[..<index].last { $0.state != .done }?.id
+    }
+
+    /// Reads the next or previous clue, passing over the done ones. Stops at the ends.
     func stepClue(by step: Int) {
-        let index = clues.firstIndex { $0.id == place.clueID } ?? 0
-        guard clues.indices.contains(index + step) else { return }
-        read(clues[index + step].id)
+        if let id = openClue(by: step) { read(id) }
+    }
+
+    /// Goes on from a clue that was done while being read: to the next one that
+    /// isn't, or else the one before. With all of them done, none is being read.
+    func leaveDoneClue() {
+        if let id = openClue(by: 1) ?? openClue(by: -1) { read(id) } else { changePlace { $0.clueID = nil } }
     }
 
     /// How many matches a section shows, for "2 of 8".

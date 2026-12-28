@@ -58,6 +58,10 @@ struct PuzzleWorkspace: View {
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
     @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.none
+    /// What one section shows beside its squares: names, or icons in their place.
+    @AppStorage(WholeGridLabels.sectionKey) private var sectionShowsIcons = false
+    /// Whether one section has its two categories' names at its edges.
+    @AppStorage(WholeGridLabels.titlesKey) private var sectionShowsTitles = true
     @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
     private let opensNotes: Bool
     /// The series' icons, and for other names the ones the app suggests. The whole grid's only.
@@ -113,7 +117,7 @@ struct PuzzleWorkspace: View {
     private func request(size: CGSize) -> PuzzleRoomRequest {
         PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: !icons.isEmpty,
                           textScale: PuzzleText.scale(typeSize), isLargestText: typeSize.isAccessibilitySize,
-                          clue: clueHeight(width: size.width))
+                          clue: clueHeight(width: size.width), showsOnlyIcons: sectionShowsIcons, showsTitles: sectionShowsTitles)
     }
 
     // MARK: The column
@@ -125,8 +129,8 @@ struct PuzzleWorkspace: View {
             clues(room)
                 .frame(maxHeight: clueHeight)
                 .overlay(alignment: .bottom) {
-                    if whole != nil, room.form == .usual, !isTyping {
-                        FloatingStatus(session: session, touch: touch, height: room.statusRow).padding(.horizontal, 8)
+                    if room.form == .usual, !isTyping {
+                        FloatingStatus(session: session, touch: whole == nil ? nil : touch).padding(.horizontal, 8)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -162,8 +166,14 @@ struct PuzzleWorkspace: View {
                 .frame(height: room.sectionBar)
                 .padding(.bottom, PuzzleRoom.gap)
         }
-        GridBoard(session: session, layout: board(room), icons: icons, touch: touch,
+        GridBoard(session: session, layout: board(room), icons: room.board.showsOnlyIcons ? allIcons : icons, letters: iconLetters, touch: touch,
                   onName: { page = .clues(about: $0) })
+            .overlay(alignment: .topLeading) {
+                if room.form == .usual {
+                    BoardCornerButtons(session: session, corner: room.board.corner, labels: sectionLabels)
+                        .accessibilitySortPriority(1)
+                }
+            }
             .frame(maxWidth: .infinity)
             .padding(.bottom, PuzzleRoom.gap)
     }
@@ -177,11 +187,8 @@ struct PuzzleWorkspace: View {
             LabeledGrid(session: session, labels: labels, icons: allIcons, letters: iconLetters, layout: whole.grid, room: whole.most,
                         touch: touch, onName: { page = .clues(about: $0) })
                 .frame(maxWidth: .infinity)
-                .overlay(alignment: .topLeading) {
-                    if case let .all(layout) = whole.place, layout.firstSize != .zero { controls(layout, isFirst: true) }
-                }
                 .overlay(alignment: .bottomTrailing) {
-                    if case let .all(layout) = whole.place { controls(layout, isFirst: false) }
+                    if case let .all(layout) = whole.place { controls(layout) }
                     if whole.place == .corner || whole.place == .stackedCorner {
                         WholeGridButtons(size: whole.button, isStacked: whole.place == .stackedCorner, labels: $labels)
                             .padding(.trailing, WholeGridRoom.margin)
@@ -196,8 +203,8 @@ struct PuzzleWorkspace: View {
         .padding(.bottom, PuzzleRoom.gap)
     }
 
-    private func controls(_ layout: WholeGridCorner, isFirst: Bool) -> some View {
-        WholeGridControls(session: session, layout: layout, isFirst: isFirst, labels: $labels, tab: $tab,
+    private func controls(_ layout: WholeGridCorner) -> some View {
+        WholeGridControls(session: session, layout: layout, labels: $labels, tab: $tab, onCategory: { page = .category },
                           onZoom: { showsWholeGrid = false })
             .padding(.horizontal, WholeGridRoom.margin)
             .accessibilitySortPriority(1)
@@ -207,20 +214,32 @@ struct PuzzleWorkspace: View {
     private func controls(_ room: PuzzleRoom, whole: WholeGridRoom?) -> some View {
         switch room.form {
         case .usual:
-            if whole == nil { StatusRow(session: session, touch: touch).frame(minHeight: room.statusRow) }
             if case .all = whole?.place {
                 EmptyView()
-            } else if case let .panel(button) = whole?.place {
-                WholeGridPanel(session: session, button: button, height: room.controls, labels: $labels, tab: $tab,
+            } else if whole?.place == .panel {
+                WholeGridPanel(session: session, labels: $labels, tab: $tab, onCategory: { page = .category },
                                onZoom: { showsWholeGrid = false })
             } else {
                 ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid,
-                             isZoomShown: showsWholeGrid && !room.isWholeGrid, tab: $tab,
+                             isZoomShown: whole != nil,
+                             hasHighlight: whole != nil || !room.board.corner.holdsHighlight, tab: $tab,
+                             titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onCategory: { page = .category },
                              onWholeGrid: { showsWholeGrid.toggle() })
             }
         case .card:
             MarkBar(session: session).frame(height: room.controls)
         }
+    }
+
+    /// Names or icons for one section. One of them is always on, as the squares mean nothing without.
+    private var sectionLabels: Binding<WholeGridLabels> {
+        Binding { sectionShowsIcons ? .icons : .names } set: { if $0 != .none { sectionShowsIcons = $0 == .icons } }
+    }
+
+    /// Whether the section's categories show, and a way to change it where there is room for them.
+    private func sectionTitles(_ room: PuzzleRoom) -> TitlesButton.Titles {
+        let areShown = room.board.headTitleHeight > 0
+        return .init(areShown: areShown, haveRoom: areShown || !sectionShowsTitles) { sectionShowsTitles.toggle() }
     }
 
     /// The grid's sizes with the squares of the section that is open.
@@ -273,7 +292,7 @@ private struct SpokenChanges: ViewModifier {
             var parts: [String] = []
             if old.section != new.section { parts.append(session.definition.sectionName(new.section) + ".") }
             if old.status != new.status, let status = new.status {
-                parts += [status.title, status.text, status.offer.map { "Button: \($0.title)." }].compactMap { $0 }
+                parts += [status.title, status.text, status.isShown ? status.offer.map { "Button: \($0.title)." } : nil].compactMap { $0 }
             }
             guard !isQuiet, !parts.isEmpty else { return }
             var words = AttributedString(parts.joined(separator: " "))

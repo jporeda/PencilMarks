@@ -12,6 +12,8 @@ enum PuzzlePage: Hashable {
     case clue(Clue.ID)
     /// A name's properties and the clues that mention it.
     case clues(about: ItemRef)
+    /// The items of one category and their values, starting at the people.
+    case category
     case solved(CheckResult)
 }
 
@@ -46,6 +48,7 @@ struct PuzzlePageView: View {
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
         case let .clues(item): NamePage(session: session, item: item, onClose: close, onRead: close)
+        case .category: CategoryPage(session: session, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,
                        onLeave: onLeave, onClose: close)

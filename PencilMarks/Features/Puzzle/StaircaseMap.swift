@@ -35,12 +35,14 @@ struct StaircaseBoxes {
     }
 }
 
-/// The grid's sections as small boxes: the open one filled in, and those
-/// with a name of the clue being read outlined in orange.
+/// The grid's sections as small boxes: the open one filled in, those with a
+/// name of the clue being read outlined in orange, and those where its names
+/// cross in pink, which are also tinted so that it doesn't depend on the color.
 struct StaircasePicture: View {
     let definition: GridDefinition
     let open: GridBlock
     let highlighted: Set<GridBlock>
+    let crossing: Set<GridBlock>
     /// Boxes as wide and high as there is room for, rather than square ones.
     var fills = false
 
@@ -53,6 +55,10 @@ struct StaircasePicture: View {
                 let box = Path(roundedRect: frame.insetBy(dx: 2, dy: 2), cornerRadius: min(frame.width, frame.height) / 6)
                 if section == open {
                     context.fill(box, with: .color(PageColor.link))
+                    if crossing.contains(section) { context.stroke(box, with: .color(PageColor.crossing), lineWidth: 3) }
+                } else if crossing.contains(section) {
+                    context.fill(box, with: .color(PageColor.crossing.opacity(0.35)))
+                    context.stroke(box, with: .color(PageColor.crossing), lineWidth: 3)
                 } else if highlighted.contains(section) {
                     context.stroke(box, with: .color(PageColor.readingEdge), lineWidth: 3)
                 } else {
@@ -78,14 +84,17 @@ struct StaircaseMaps: View {
 
     var body: some View {
         let count = layout.columns, part = layout.part
-        let mapRow = layout.mapRow(at: scroll.offset, view: view)
+        let map = layout.mapFrame(at: scroll.offset, view: view)
         ZStack(alignment: .topLeading) {
             ForEach(0..<count, id: \.self) { row in
                 ForEach(0..<count, id: \.self) { column in
                     if row + column >= count {
-                        place(isMap: row + column == count && row == mapRow)
-                            .frame(width: max(0, part.width - Self.clear), height: max(0, part.height - Self.clear))
-                            .offset(x: part.width * CGFloat(column) + Self.clear, y: part.height * CGFloat(row) + Self.clear)
+                        let whole = CGRect(x: part.width * CGFloat(column), y: part.height * CGFloat(row), width: part.width, height: part.height)
+                        let isMap = row + column == count && map.map { $0.intersects(whole.insetBy(dx: 1, dy: 1)) } == true
+                        let frame = isMap ? map ?? whole : whole
+                        place(isMap: isMap)
+                            .frame(width: max(0, frame.width - Self.clear), height: max(0, frame.height - Self.clear))
+                            .offset(x: frame.minX + Self.clear, y: frame.minY + Self.clear)
                     }
                 }
             }
@@ -97,7 +106,8 @@ struct StaircaseMaps: View {
         if isMap {
             GeometryReader { proxy in
                 let definition = session.definition
-                StaircasePicture(definition: definition, open: session.place.section, highlighted: session.highlightedSections, fills: true)
+                StaircasePicture(definition: definition, open: session.place.section, highlighted: session.highlightedSections,
+                                 crossing: session.crossingSections, fills: true)
                     .contentShape(.rect)
                     .onTapGesture { point in
                         let boxes = StaircaseBoxes(definition: definition, filling: proxy.size)

@@ -19,7 +19,7 @@ struct SectionBar: View {
         HStack(spacing: SectionBarMetrics.padding) {
             let side = SectionBarMetrics.picture(bar: room.sectionBar)
             StaircasePicture(definition: session.definition, open: session.place.section,
-                             highlighted: session.highlightedSections)
+                             highlighted: session.highlightedSections, crossing: session.crossingSections)
                 .frame(width: side, height: side)
             Text(name)
                 .font(.system(size: room.sectionFont, weight: .bold))

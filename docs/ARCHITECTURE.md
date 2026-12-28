@@ -299,9 +299,9 @@ and `+Check`. The rules and all wording are in `Core/`.
 
 - **Marks.** `tap` does what the chosen `MarkTool` says: `everything` goes
   round cross, match and blank, the others do one thing until another is
-  chosen. `slide` crosses out several squares. Every action sets `status` (`PuzzleStatus`), the one
-  line above the bottom bar, with at most one button (`PuzzleOffer`, done by
-  `accept`). What a match crosses out joins the match's own `GridChange`.
+  chosen. `slide` crosses out several squares. Every action sets `status` (`PuzzleStatus`), which
+  is read to a person using VoiceOver; `isShown` says which few show. `crossOutRuledOut` crosses out what all
+  the matches rule out, for `CrossOutButton`. What a match crosses out joins the match's own `GridChange`.
   Crosses that "came with" a match are not recorded: they are the crosses
   in its row and column that no other match explains (`MarkRules`).
 - **Restart** is a `GridChange` too, with the clue states and whether the
@@ -319,19 +319,28 @@ and `+Check`. The rules and all wording are in `Core/`.
   words.
 - **Highlight.** `isHighlighting` can clear the marks of the clue being read:
   its names at the grid's edges and the sections they are in, in the small
-  picture. Reading a clue switches it on again.
-- **Moving between sections.** `SectionPad` has four arrows at the bottom
-  right of the puzzle screen, for one section and for the whole grid.
+  picture (`highlightedSections`), where sections in which two of them cross have another
+  color (`crossingSections`). Reading a clue switches it on again.
+- **Moving between sections.** Four `SectionArrow` buttons at the bottom right,
+  placed like the arrows of a keyboard. The largest text sizes have `SectionPad`, a cross.
   `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
+- **Buttons.** The grid's size comes first; buttons are as large as what is left
+  allows. For one section, `ControlPanel` has two rows of six places, and
+  `BoardCorner` puts what is used least, `LabelsSwitch` and Highlight, in the empty corner over the
+  side names. The switch chooses names or icons for the squares' edges
+  (`BoardLayout.withOnlyIcons` gives the names' room to the squares), and Highlight goes
+  to `ControlPanel` where the corner is too small for both.
+  `TitlesButton` shows or hides the two categories' names at the section's edges;
+  `BoardLayout.section` leaves them out where they would make the squares slide.
 - **Whole grid.** `PuzzleWorkspace` shows `LabeledGrid` in place of
   `GridBoard`, with the same clue box. `WholeGridRoom` shares
-  out the height, and `WholeGridCorner` stretches every button and the arrows
-  to fill the corner the staircase leaves empty. It uses the same arrangement
-  for every kind of labels where it can, so Names and Icons stay under the
-  finger. In a grid that slides, `StaircaseMaps` fills the
-  places without a section with a map to tap. A grid that slides, and the largest text sizes, keep
-  the usual controls below. Both grids use `BoardSquares`, so marking
+  out the height: the grid takes all of it under the clue box, so its squares can be
+  higher than wide. `WholeGridCorner` cuts the corner the staircase leaves empty into
+  one cell for each button and arrow, in the way whose smallest cell is largest.
+  A grid that slides has `WholeGridPanel` below, two rows of the least height, and
+  `StaircaseMaps` fills the places without a section with a map to tap.
+  The largest text sizes keep the usual controls below. Both grids use `BoardSquares`, so marking
   is the same. The open section follows the last marked square, and Zoom
   goes back to it.
 - **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
@@ -343,8 +352,14 @@ and `+Check`. The rules and all wording are in `Core/`.
   look the same, and `SmallWords` one size of words to all the small buttons.
 - **Clue box.** `ClueBoxHeight` measures the largest clue, and the box is that
   high for every clue. With one section, matches and notes take all the free room.
-- **Messages.** With one section they are in `StatusRow`. The whole grid has no
-  row for them: `FloatingStatus` shows them over the clue box for a while.
+- **Done clues** are passed over above both grids (`openClue(by:)`), and
+  `place.clueID` is nil once all are done. All Clues lists every clue, and one
+  tapped there shows above the grid even if it is done.
+- **Category page.** `CategoryPage` shows one category's items with the values the
+  series has for them (`CategoryFacts`), starting at the people, with Return
+  between the arrows to the other categories.
+- **Messages.** Marks show none. `FloatingStatus` is a card over the clue box for what ends a
+  puzzle, a check that is running or failed, and on the whole grid the square under the finger.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
 - **Checking.** A made puzzle's clues are kept as `MadeClue`s in
@@ -409,8 +424,7 @@ changes in place, without animation). `PuzzleWorkspace` is everything
 under the bar, in one column at most 600 points wide.
 
 - From the top: the box with one clue, the matches or the notes (`ClueBox`),
-  `SectionBar`, the grid, `StatusRow` and `ControlPanel` (two rows of three
-  buttons beside `SectionPad`). What a thumb needs is at the bottom.
+  `SectionBar`, the grid and `ControlPanel`. What a thumb needs is at the bottom.
 - `PuzzleRoom.fit` shares out the height. Its form is `.usual`, or `.card` at
   the accessibility text sizes (`ClueCard` and `MarkBar`). When the squares
   would scroll, the bars and the clue box get lower first. Room that is left
@@ -427,12 +441,12 @@ under the bar, in one column at most 600 points wide.
 - `GridBoard` draws it. `BoardSquares` is one drawing plus an
   accessibility element for each square. `BoardTouch` holds the finger in
   an object of its own, so a slide redraws the names, the pressed squares
-  and the status row only.
+  and the card over the clue box only.
 - `BoardTouchTracker` decides what a finger means, as pure maths.
   `SquareTouchRecognizer` takes a touch as soon as it lands, so sliding
   right never swipes back, and gives a drag along a scrolling axis to the
   scroll view.
-- `StatusRow` says one thing at a time: the square under the finger, a
+- `StatusRow`, the words on that card, says one thing at a time: the square under the finger, a
   check that is running, or `session.status` with at most one button. A
   full grid that is wrong shows a `HelpCard`; a solved one opens
   `SolvedPage`.

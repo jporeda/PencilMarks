@@ -26,6 +26,11 @@ enum PropertySuggestions {
         kind(of: first).map { $0.title == kind(of: second)?.title } ?? false
     }
 
+    /// Whether a category's name says that its items are people.
+    static func isPeople(_ category: String) -> Bool {
+        kind(of: category)?.title == "people" || ["who", "name", "names"].contains(category.nameKey)
+    }
+
     /// A kind of category, by any of the names people give it.
     fileprivate struct Kind {
         /// What removed suggestions are kept under.

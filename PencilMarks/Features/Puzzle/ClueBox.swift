@@ -18,10 +18,12 @@ struct ClueBox: View {
                 CluesEmptyView(onType: { page = .typeClues },
                                onPaste: { isPasteEmpty = !CluePaste.add(to: session) })
             case .clues:
-                // The clue being read is only missing in a puzzle that never had one open.
-                let index = session.clues.firstIndex { $0.id == session.place.clueID } ?? 0
-                OneClue(session: session, clue: session.clues[index], number: index + 1,
-                        onAllClues: { page = .allClues(.clues) })
+                if let index = session.clues.firstIndex(where: { $0.id == session.place.clueID }) {
+                    OneClue(session: session, clue: session.clues[index], number: index + 1,
+                            onAllClues: { page = .allClues(.clues) })
+                } else {
+                    AllCluesDone(onAllClues: { page = .allClues(.clues) })
+                }
             case .matches: MatchesTable(session: session, onOpen: {})
             case .notes:
                 // The editor's own margins are for a page; here it fills the box.
@@ -74,6 +76,46 @@ enum ClueBoxMetrics {
         if free >= pairs.height { return .below }
         // One line of a name in a button of the least height.
         return free >= max(48, 18 * textScale) ? .sliding : .withWords
+    }
+}
+
+/// What stands in the place of the clue when every one is done.
+private struct AllCluesDone: View {
+    let onAllClues: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Label("Every clue is done.", systemImage: "checkmark.circle.fill")
+                .padding(.horizontal, ClueBoxMetrics.trailing)
+                .frame(maxHeight: .infinity)
+            HStack {
+                Spacer(minLength: 0)
+                AllCluesButton(action: onAllClues)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(PageColor.card)
+    }
+}
+
+/// Goes to the page with every clue, done or not.
+private struct AllCluesButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("All Clues")
+                .font(.subheadline.weight(.semibold))
+                .fixedSize()
+                .foregroundStyle(PageColor.link)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(PageColor.soft, in: .rect(cornerRadius: 12))
+                .frame(height: ClueBoxMetrics.button)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 6)
     }
 }
 
@@ -188,21 +230,9 @@ private struct OneClue: View {
     /// The ways to other clues, at the right for the thumb.
     @ViewBuilder
     private var ways: some View {
-        Button(action: onAllClues) {
-            Text("All Clues")
-                .font(.subheadline.weight(.semibold))
-                .fixedSize()
-                .foregroundStyle(PageColor.link)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background(PageColor.soft, in: .rect(cornerRadius: 12))
-                .frame(height: ClueBoxMetrics.button)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.trailing, 6)
-        arrow("Previous Clue", symbol: "chevron.left", step: -1, isPossible: number > 1)
-        arrow("Next Clue", symbol: "chevron.right", step: 1, isPossible: number < session.clues.count)
+        AllCluesButton(action: onAllClues)
+        arrow("Previous Clue", symbol: "chevron.left", step: -1, isPossible: session.openClue(by: -1) != nil)
+        arrow("Next Clue", symbol: "chevron.right", step: 1, isPossible: session.openClue(by: 1) != nil)
     }
 
     private func arrow(_ label: String, symbol: String, step: Int, isPossible: Bool) -> some View {

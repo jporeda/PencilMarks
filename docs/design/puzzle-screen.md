@@ -12,6 +12,8 @@
 
 **Last on 2026-12-27:** Select is called Zoom. The whole grid fills all the room under the clue box, with squares higher than wide, and its buttons are arranged for each puzzle; what happens is said over the clue box for a while. The clue box is as high as the puzzle's largest clue needs, up to three lines; Options on the home screen changes that.
 
+**On 2026-12-28:** the grid's size comes first, and the buttons are as large as the room it leaves allows. There is no row for messages: marks say nothing, and only what ends a puzzle or a running check is on a card over the clue box. With one section the bottom rows are Clues, Matches, Notes, Category, up, Whole Grid; and what taps do, Cross Out, Titles, left, down, right. The names or icons switch and Highlight are in the empty corner over the side names; with icons on, that corner is smaller and Highlight is beside Cross Out. The whole grid has all of them in its staircase corner, with what taps do by the thumb and Zoom beside it. Cross Out crosses out all that the matches rule out and shows how many squares that is. Category opens a page with one category's items and values. Done clues don't show above the grid, only on All Clues. One section shows its two categories at its edges, with a Titles button beside Cross Out to hide them. In the small picture, sections where names from the clue cross are pink and tinted; those with only one of the names stay orange.
+
 Section 17 is the settled design and section 18 corrects section 16. Where sections differ, the later one wins. Earlier sections give the reasons and the measurements.
 
 ## 11. Round 3 decided

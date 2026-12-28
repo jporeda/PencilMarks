@@ -109,6 +109,28 @@ struct SessionClueTests {
         #expect(session.status?.text == "Clue 7 is not done.")
     }
 
+    /// Above the grid; All Clues shows every clue.
+    @Test func doneCluesArePassedOver() throws {
+        let puzzle = try OpenPuzzle()
+        let session = try puzzle.open(), ids = session.clues.map(\.id)
+        session.setClueState(.done, id: ids[1])
+        #expect(session.place.clueID == ids[0], "another clue stays open")
+        session.stepClue(by: 1)
+        #expect(session.place.clueID == ids[2])
+        session.setClueState(.done, id: ids[2])
+        #expect(session.place.clueID == ids[3])
+        session.stepClue(by: -1)
+        #expect(session.place.clueID == ids[0])
+        session.read(ids[1])
+        #expect(session.place.clueID == ids[1], "one asked for on All Clues shows")
+        #expect(try puzzle.open().place.clueID == ids[3], "but not when the puzzle opens again")
+        for id in ids { session.setClueState(.done, id: id) }
+        #expect(session.place.clueID == nil)
+        #expect(try puzzle.open().place.clueID == nil)
+        session.setClueState(.notDone, id: ids[5])
+        #expect(session.place.clueID == ids[5])
+    }
+
     @Test func aDeletedClueCanBeBroughtBack() throws {
         let puzzle = try OpenPuzzle()
         let session = try puzzle.open()

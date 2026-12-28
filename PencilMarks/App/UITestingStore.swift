@@ -24,7 +24,7 @@ enum UITestingStore {
         guard file != nil || process.arguments.contains(inMemoryArgument) else { return nil }
         guard !process.arguments.contains(keepArgument) else { return try PuzzleStore.makeContainer(at: file) }
         // A test starts as a new person would.
-        for key in [WholeGridLabels.key, ClueLines.key, RemovedSuggestions.storageKey, AppCloseWatcher.openPuzzleKey] {
+        for key in [WholeGridLabels.key, WholeGridLabels.sectionKey, WholeGridLabels.titlesKey, ClueLines.key, RemovedSuggestions.storageKey, AppCloseWatcher.openPuzzleKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         for ending in file == nil ? [] : ["", "-wal", "-shm"] {

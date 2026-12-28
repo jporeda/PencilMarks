@@ -39,6 +39,14 @@ extension GridPuzzleSession {
         })
     }
 
+    /// The sections with a highlighted name at both edges, where the clue's names cross.
+    var crossingSections: Set<GridBlock> {
+        let categories = Set(highlightedItems.map(\.category))
+        return Set(definition.blocks.filter {
+            categories.contains($0.rowCategory) && categories.contains($0.columnCategory)
+        })
+    }
+
     /// The places in the grid a clue is about.
     func places(in clue: Clue) -> [CluePlace] { subjects[clue.id]?.places ?? [] }
 
@@ -54,6 +62,8 @@ extension GridPuzzleSession {
     func setClueState(_ state: ClueState, id: Clue.ID) {
         guard let number = number(of: id) else { return }
         updateClue(id) { $0.state = state }
+        if state == .done, id == place.clueID { leaveDoneClue() }
+        if state != .done, place.clueID == nil { read(id) }
         say(PuzzleStatus("Clue \(number) is \(state.word.lowercased()).",
                          offer: state == .done ? .markNotDone(id) : nil))
     }
@@ -82,7 +92,7 @@ extension GridPuzzleSession {
         deletedClue = (clues[index], index, wasBeingRead)
         changeClues { $0.remove(at: index) }
         if wasBeingRead {
-            let next = clues.isEmpty ? nil : clues[min(index, clues.count - 1)].id
+            let next = (clues[index...].first { $0.state != .done } ?? clues[..<index].last { $0.state != .done })?.id
             changePlace { $0.clueID = next }
         }
         say(PuzzleStatus("Clue \(index + 1) deleted.", offer: .bringBackClue))

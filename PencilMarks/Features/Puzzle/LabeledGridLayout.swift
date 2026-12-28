@@ -9,6 +9,10 @@ enum WholeGridLabels: String, CaseIterable {
 
     /// Where the choice is remembered, for every puzzle.
     static let key = "wholeGridLabels"
+    /// The same for one section: whether it shows icons in place of names.
+    static let sectionKey = "sectionShowsIcons"
+    /// Where it is remembered whether one section shows its categories' names.
+    static let titlesKey = "sectionShowsTitles"
 
     /// What tapping a button leaves on: the other one goes off, and the one that is on goes off.
     func tapping(_ button: WholeGridLabels) -> WholeGridLabels { self == button ? .none : button }
@@ -24,7 +28,7 @@ struct Bands: Equatable {
 struct LabeledGridLayout: Equatable {
     /// The width of one square.
     var square: CGFloat
-    /// The height of one square: more than its width where that fills the page.
+    /// The height of one square: as much as fills the page, however wide it is.
     private(set) var row: CGFloat = 0
     /// The size of the names; 0 without names.
     var fontSize: CGFloat
@@ -42,8 +46,6 @@ struct LabeledGridLayout: Equatable {
     static let usualFont: CGFloat = 13
     static let leastFont: CGFloat = 11
     private static let largestSquare: CGFloat = 80
-    /// How many times as high as wide a square can be.
-    private static let mostStretch: CGFloat = 2.5
     /// The smallest square a finger is asked to hit when the whole grid is in view.
     static let leastSquare: CGFloat = 14
     /// A square of a grid that slides anyway.
@@ -72,7 +74,7 @@ struct LabeledGridLayout: Equatable {
         func filling(_ length: CGFloat) -> CGFloat {
             Self.down(length / CGFloat(min(count, max(1, Int(length / square + 0.001)))))
         }
-        row = min(max(1, filling(page.height - head)), square * Self.mostStretch)
+        row = max(1, filling(page.height - head))
         if left + squares.width > page.width + 0.5 { square = max(square, filling(page.width - left)) }
     }
 
@@ -138,6 +140,15 @@ struct LabeledGridLayout: Equatable {
         }
         guard columns > 1, let row = (1..<columns).max(by: { shown($0) < shown($1) }), shown(row) > 0 else { return nil }
         return row
+    }
+
+    /// The part of the map's place that is in view, so the map is never cut off at the edge.
+    /// Nil where that is too small for a finger.
+    func mapFrame(at offset: CGPoint, view: CGSize) -> CGRect? {
+        guard let row = mapRow(at: offset, view: view) else { return nil }
+        let place = CGRect(x: part.width * CGFloat(columns - row), y: part.height * CGFloat(row), width: part.width, height: part.height)
+        let seen = place.intersection(CGRect(origin: offset, size: view))
+        return min(seen.width, seen.height) >= 44 ? seen : nil
     }
 
     /// The nearest place to slide to with no square cut in half at the names.

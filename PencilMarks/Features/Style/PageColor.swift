@@ -25,6 +25,9 @@ enum PageColor {
     /// The edge of the clue being read, and the half circle of a partly done one.
     static let readingEdge = adaptive(light: 0xC05A00, dark: 0xFFB04D)
 
+    /// A section where names of the clue being read cross.
+    static let crossing = adaptive(light: 0xB3126B, dark: 0xFF7ABF)
+
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(UIColor { traits in
             let value = traits.userInterfaceStyle == .dark ? dark : light

@@ -88,19 +88,19 @@ struct ClueCard: View {
                 .accessibilityLabel("Clue \(index + 1): \(clue.text)")
                 .accessibilityValue(clue.state.shown.word)
             HStack(spacing: 8) {
-                step("Previous Clue", symbol: "chevron.left", by: -1, isPossible: index > 0)
+                step("Previous Clue", symbol: "chevron.left", by: -1, isPossible: session.openClue(by: -1) != nil)
                 Text("\(index + 1)/\(session.clues.count)")
                     .accessibilityLabel("\(index + 1) of \(session.clues.count)")
                     .font(.system(size: 24, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
-                step("Next Clue", symbol: "chevron.right", by: 1, isPossible: index + 1 < session.clues.count)
+                step("Next Clue", symbol: "chevron.right", by: 1, isPossible: session.openClue(by: 1) != nil)
                 more { page = .clue(clue.id) }
                     .accessibilityLabel("More for Clue \(index + 1)")
             }
         } else {
-            words("No clues in the app.")
+            words(session.clues.isEmpty ? "No clues in the app." : "Every clue is done.")
             HStack {
                 Spacer()
                 more { page = .allClues(.clues) }.accessibilityLabel("More, All Clues")

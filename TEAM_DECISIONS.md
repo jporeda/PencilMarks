@@ -3,6 +3,14 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, owner: In the small picture, sections where highlighted names cross have a color of their own. Lead: pink with a tint, so it can be told from orange without seeing the color.
+- 2026-12-28, owner: One section shows its categories, with a switch for them. Lead: on at first; called Titles, as there is a Category button; left out where they would make the squares slide, since the grid's size comes first.
+- 2026-12-28, owner: Done clues are hidden above both grids and stay on All Clues. Lead: ticking the open clue goes on to the next; a done one tapped on All Clues still shows, as it was asked for.
+- 2026-12-28, owner: The blank corner of one section's grid holds the buttons used least. Rosie: those are Names/Icons and Highlight; with icons on only the switch fits there, and Highlight goes beside Cross Out. This is a judgment, not measured use.
+- 2026-12-28, owner: No room for messages about marks. Crossing out the others is a button. Lead: it covers every match, not only the last, and shows how many squares; only what ends a puzzle still shows a card, over the clue box.
+- 2026-12-28, owner: A Category button opens one category at a time, starting at the people, with Return between the arrows at the bottom.
+- 2026-12-28, owner: The grid's size is always first, and the buttons are as large as the rest allows. This takes back the pads shaped like a keyboard's numbers and the square sections. On the whole grid, what taps do is by the thumb and Zoom beside it.
+- 2026-12-28, owner: One section has a switch between Names and Icons. Lead: one of them is always on there, as the squares mean nothing without; the whole grid keeps two buttons, since both can be off there.
 - 2026-12-27, owner: A guided photo import is offered only on a series' New Puzzle screen.
 - 2026-12-27, Dana: The guided photo import saves to the series only with the puzzle; the category import in the typing form still saves at once. Why: starting over leaves nothing behind.
 - 2026-12-27, Dana: One unfinished photo puzzle per series, in a versioned JSON file in Application Support, never in SwiftData or iCloud. Photos not read yet stay out of backups and are deleted once read. Why: no stored shape changes, and a CloudKit type can never be removed.

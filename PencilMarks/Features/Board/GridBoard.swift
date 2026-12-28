@@ -17,6 +17,7 @@ struct GridBoard: View {
     let session: GridPuzzleSession
     let layout: BoardLayout
     let icons: [ItemRef: ItemIcon]
+    var letters: [ItemRef: String] = [:]
     let touch: BoardTouch
     /// Called with a name the person tapped.
     let onName: (ItemRef) -> Void
@@ -26,7 +27,7 @@ struct GridBoard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let content = BoardNamesContent(definition: session.definition, layout: layout, icons: icons,
+        let content = BoardNamesContent(definition: session.definition, layout: layout, icons: icons, letters: letters,
                                         mentioned: session.highlightedItems)
         VStack(alignment: .leading, spacing: 0) {
             if layout.headTitleHeight > 0 {

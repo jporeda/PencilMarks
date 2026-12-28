@@ -8,6 +8,8 @@ struct BoardNamesContent: Equatable {
     var definition: GridDefinition
     var layout: BoardLayout
     var icons: [ItemRef: ItemIcon]
+    /// Two letters in place of an icon that another name has too.
+    var letters: [ItemRef: String] = [:]
     /// The names in the clue being read, which are yellow.
     var mentioned: Set<ItemRef>
 }
@@ -32,6 +34,7 @@ struct BoardNames: View {
                     let ref = ItemRef(category: category, item: item)
                     BoardName(text: content.definition.name(of: ref),
                               icon: layout.showsIcons ? content.icons[ref] : nil,
+                              letters: layout.showsOnlyIcons ? content.letters[ref] : nil,
                               style: style(of: category), isMentioned: content.mentioned.contains(ref),
                               isPressed: pressed?.a == ref || pressed?.b == ref,
                               onChoose: { onChoose(ref) })
@@ -43,6 +46,12 @@ struct BoardNames: View {
 
     private func style(of category: Int) -> BoardName.Style {
         let layout = content.layout
+        if layout.showsOnlyIcons {
+            let square = layout.geometry.square
+            return .init(shape: edge == .side ? .sideIcon : .topIcon,
+                         size: edge == .side ? CGSize(width: layout.sideWidth, height: square.height)
+                             : CGSize(width: square.width, height: layout.headHeight), fontSize: layout.fonts.side, iconSize: layout.largeIcon)
+        }
         switch edge {
         case .side:
             return .init(shape: .side, size: CGSize(width: layout.sideWidth, height: layout.geometry.square.height),
@@ -58,21 +67,24 @@ struct BoardNames: View {
 /// One name beside the squares, in the room the layout gives it and never cut short.
 struct BoardName: View, Equatable {
     struct Style: Equatable {
-        enum Shape { case side, level, turned }
+        enum Shape { case side, level, turned, sideIcon, topIcon }
         var shape: Shape
         var size: CGSize
         var fontSize: CGFloat
+        /// The size of an icon that stands in for the name.
+        var iconSize: CGFloat = 0
     }
 
     let text: String
     let icon: ItemIcon?
+    let letters: String?
     let style: Style
     let isMentioned: Bool
     let isPressed: Bool
     let onChoose: () -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.text == rhs.text && lhs.icon == rhs.icon && lhs.style == rhs.style
+        lhs.text == rhs.text && lhs.icon == rhs.icon && lhs.letters == rhs.letters && lhs.style == rhs.style
             && lhs.isMentioned == rhs.isMentioned && lhs.isPressed == rhs.isPressed
     }
 
@@ -100,6 +112,10 @@ struct BoardName: View, Equatable {
     @ViewBuilder
     private var words: some View {
         switch style.shape {
+        case .sideIcon, .topIcon:
+            ItemIconTile(icon: icon ?? .suggested(for: text), name: text, letters: letters, fontSize: style.iconSize * 0.63,
+                         side: style.iconSize, corner: 8)
+                .overlay { if isMentioned || isPressed { RoundedRectangle(cornerRadius: 8).stroke(isPressed ? BoardColor.blue : PageColor.readingEdge, lineWidth: 2) } }
         case .side:
             HStack(spacing: BoardLayout.sidePadding.afterIcon) {
                 if let icon { BoardIcon(icon: icon, name: text) }
@@ -125,12 +141,12 @@ struct BoardName: View, Equatable {
         switch style.shape {
         case .side: .leading
         case .level: .bottom
-        case .turned: .center
+        case .turned, .sideIcon, .topIcon: .center
         }
     }
 
     private var background: UnevenRoundedRectangle {
-        style.shape == .side
+        style.shape == .side || style.shape == .sideIcon
             ? UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8)
             : UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
     }

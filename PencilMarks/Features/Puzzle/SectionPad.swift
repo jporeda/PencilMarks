@@ -1,7 +1,30 @@
-// The four arrows at the bottom right of the puzzle screen and of the whole
-// grid. They move through the sections the way the staircase is laid out.
+// The four arrows to the other sections: one by one among the buttons of the
+// puzzle screen, and as a cross at the largest text sizes. They move through the
+// sections the way the staircase is laid out.
 
 import SwiftUI
+
+/// One arrow, a button of the same size as those beside it.
+struct SectionArrow: View {
+    let direction: SectionDirection
+    let definition: GridDefinition
+    /// The section the arrow goes on from.
+    let from: GridBlock
+    let onMove: (GridBlock) -> Void
+
+    var body: some View {
+        let next = definition.section(direction, of: from)
+        Button { if let next { onMove(next) } } label: {
+            Image(systemName: direction.symbol)
+                .font(.system(size: 20, weight: .bold))
+                // An arrow that is off is still a button, so its place doesn't look empty.
+                .foregroundStyle(next == nil ? PageColor.quietText : PageColor.link)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .controlBackground(PageColor.card, isLarge: false)
+        }
+        .leads(direction, to: next, in: definition)
+    }
+}
 
 /// Four arrows in a cross. Each answers touches in a quarter of the whole
 /// box, which is larger than the arrow looks.
@@ -39,11 +62,18 @@ struct SectionPad: View {
                 .frame(width: isUpright ? size.width : size.width / 2, height: isUpright ? size.height / 2 : size.height)
                 .contentShape(Quarter(direction: direction))
         }
-        .buttonStyle(.plain)
-        .disabled(next == nil)
-        .accessibilityLabel(direction.title)
-        .accessibilityValue(next.map(definition.sectionName) ?? "")
+        .leads(direction, to: next, in: definition)
         .frame(width: size.width, height: size.height, alignment: direction.edge)
+    }
+}
+
+private extension View {
+    /// What every arrow's button says, and that it is off where there is no section.
+    func leads(_ direction: SectionDirection, to next: GridBlock?, in definition: GridDefinition) -> some View {
+        buttonStyle(.plain)
+            .disabled(next == nil)
+            .accessibilityLabel(direction.title)
+            .accessibilityValue(next.map(definition.sectionName) ?? "")
     }
 }
 

@@ -12,9 +12,8 @@ struct WholeGridRoom: Equatable {
         case all(WholeGridCorner)
         /// In that corner by themselves, side by side or one over the other.
         case corner, stackedCorner
-        /// With all the other buttons in two rows under a grid that slides, or whose
-        /// empty corner is too small. The value is the width of a button.
-        case panel(CGFloat)
+        /// With all the other buttons under a grid that slides, or whose empty corner is too small.
+        case panel
         /// In a row of their own, for larger text than two rows of four have room for.
         case strip
         /// Over the grid with Zoom and the arrows, at the largest text sizes.
@@ -89,11 +88,11 @@ struct WholeGridRoom: Equatable {
             }
         }
         let whole = sizes(buttons: 0)
-        if let corner = Self.corner(of: whole.grid, in: whole.most, button: button) {
+        if scale <= 1.2, WholeGridPanel.button(width: min(request.size.width, PuzzleRoom.widest)) >= 44 {
+            place = .panel
+            (most, grid) = sizes(buttons: 0, controls: WholeGridPanel.height)
+        } else if let corner = Self.corner(of: whole.grid, in: whole.most, button: button) {
             place = corner
-            (most, grid) = whole
-        } else if let side = Self.panelButton(width: request.size.width, controls: room.controls, scale: scale) {
-            place = .panel(side)
             (most, grid) = whole
         } else {
             place = .strip
@@ -101,19 +100,9 @@ struct WholeGridRoom: Equatable {
         }
     }
 
-    /// The width of a button when eight of them are beside the arrows, or nil when the longest word doesn't fit.
-    private static func panelButton(width: CGFloat, controls: CGFloat, scale: CGFloat) -> CGFloat? {
-        let around = ControlPanelMetrics.margin * 2 + ControlPanelMetrics.beforePad + ControlPanelMetrics.gap * 3
-        let side = ((min(width, PuzzleRoom.widest) - controls - around) / 4).rounded(.down)
-        let word = BoardFonts.measurer(size: 15 * PuzzleRoom.buttonScale(textScale: scale)).wordWidth("Everything")
-        // Words shrink to 0.7 at the least.
-        return side >= 44 && word * 0.7 <= side - 2 ? side : nil
-    }
-
     /// The room that a grid wholly in view leaves for buttons.
     private static func room(beside grid: LabeledGridLayout, in most: CGSize) -> WholeGridCorner.Room {
-        .init(part: grid.part, columns: grid.columns, beside: max(0, (most.width - grid.left - grid.squares.width) / 2),
-              topLeft: CGSize(width: grid.left, height: grid.head))
+        .init(part: grid.part, columns: grid.columns, beside: max(0, (most.width - grid.left - grid.squares.width) / 2))
     }
 
     /// Whether all of the grid is in view, so its empty corner stays put.

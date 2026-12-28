@@ -1,18 +1,18 @@
-// The line above the bottom bar: the square under the finger, what just
-// happened with at most one button, or a check that is running.
+// The words on the card over the clue box: the square under the finger, what
+// ends a puzzle with one button, or a check that is running.
 
 import SwiftUI
 
 /// Says what is going on in the puzzle.
 struct StatusRow: View {
     let session: GridPuzzleSession
-    let touch: BoardTouch
+    let touch: BoardTouch?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
-            if let press = touch.press {
+            if let press = touch?.press {
                 words(nil, session.definition.pairName(press.square), size: 17)
             } else if session.check == .checking {
                 CheckProgress(cancel: session.cancelCheck)

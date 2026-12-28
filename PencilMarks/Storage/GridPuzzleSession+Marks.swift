@@ -128,6 +128,24 @@ extension GridPuzzleSession {
         say(PuzzleStatus(PuzzleWording.full, offer: checkBlocker == nil ? .checkMarks : .markAsFinished))
     }
 
+    // MARK: Crossing out
+
+    /// The blank squares in the rows and columns of the person's matches.
+    var squaresRuledOut: [CellAddress] {
+        let ruled = Set(work.marks.filter { $0.value == .yes }.flatMap {
+            MarkRules.blankOthers(around: $0.key, in: evaluation, definition: definition)
+        })
+        return Array(ruled)
+    }
+
+    /// Crosses out every square the matches rule out, as one change.
+    func crossOutRuledOut() {
+        let squares = squaresRuledOut
+        guard !squares.isEmpty else { return }
+        changeWork { $0.setMarks(.no, at: squares, as: .crossOut) }
+        report(PuzzleStatus(PuzzleWording.crossedOut(squares.count)))
+    }
+
     // MARK: The status row's button
 
     /// Does what the status row offered. `checkMarks` only starts the check.

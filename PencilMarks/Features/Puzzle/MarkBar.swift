@@ -78,6 +78,8 @@ struct HighlightButton: View {
 struct ControlLabel: View {
     let title: String
     let symbol: String?
+    /// A number beside the symbol; 0 shows none.
+    var count = 0
     let isLarge: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -85,20 +87,45 @@ struct ControlLabel: View {
 
     var body: some View {
         let scale = PuzzleRoom.buttonScale(textScale: PuzzleText.scale(typeSize))
-        VStack(spacing: isLarge ? 3 : 1) {
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: isLarge ? 26 : 17, weight: .semibold))
-                    .frame(height: isLarge ? 32 : 20)
+        let isAlone = small?.isSymbolsOnly == true
+        Group {
+            if small != nil, !isAlone {
+                // A low button has only its word.
+                ViewThatFits(in: .vertical) {
+                    content(scale: scale, isAlone: false).padding(.vertical, 3)
+                    word(scale: scale)
+                }
+            } else {
+                content(scale: scale, isAlone: isAlone)
             }
-            Text(title)
-                .font(.system(size: isLarge ? 26 : small?.size ?? 15 * scale, weight: .semibold))
-                .fontWidth(small?.isNarrow == true ? .condensed : .standard)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
         }
         .padding(.horizontal, small == nil ? 3 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func content(scale: CGFloat, isAlone: Bool) -> some View {
+        VStack(spacing: isLarge ? 3 : 1) {
+            // Names has a symbol only where there is no room for its word.
+            if let symbol = symbol ?? (isAlone ? "tag" : nil) {
+                HStack(spacing: 3) {
+                    Image(systemName: symbol)
+                    if count > 0, !isAlone { Text("\(count)").monospacedDigit() }
+                }
+                .font(.system(size: isLarge ? 26 : isAlone ? 16 : 17, weight: .semibold))
+                .frame(height: isLarge ? 32 : 20)
+                .accessibilityLabel(isAlone ? title : "")
+                .accessibilityHidden(!isAlone)
+            }
+            if !isAlone { word(scale: scale) }
+        }
+    }
+
+    private func word(scale: CGFloat) -> some View {
+        Text(title)
+            .font(.system(size: isLarge ? 26 : small?.size ?? 15 * scale, weight: .semibold))
+            .fontWidth(small?.isNarrow == true ? .condensed : .standard)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 }
 
@@ -115,7 +142,8 @@ private struct ControlBackground: ViewModifier {
     @Environment(\.smallWords) private var small
 
     func body(content: Content) -> some View {
-        content.background(color, in: .rect(cornerRadius: isLarge ? 20 : small == nil ? 14 : 10))
+        let round: CGFloat = isLarge ? 20 : small == nil ? 14 : 10
+        return content.background(color, in: .rect(cornerRadius: round))
             .contentShape(Rectangle())
     }
 }

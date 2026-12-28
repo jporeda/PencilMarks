@@ -6,28 +6,33 @@ import SwiftUI
 struct WholeGridControls: View {
     let session: GridPuzzleSession
     let layout: WholeGridCorner
-    /// The buttons at the top left, and not the ones in the corner.
-    let isFirst: Bool
     @Binding var labels: WholeGridLabels
     @Binding var tab: PuzzleTab
+    let onCategory: () -> Void
     let onZoom: () -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
-            ForEach(layout.slots.filter { $0.isFirst == isFirst }) { slot in
-                WholeGridControlButton(control: slot.control, session: session, labels: $labels, tab: $tab, onZoom: onZoom)
-                    .frame(width: slot.frame.width, height: slot.frame.height)
-                    .offset(x: slot.frame.minX, y: slot.frame.minY)
+            ForEach(layout.slots) { slot in
+                WholeGridControlButton(control: slot.control, session: session, labels: $labels, tab: $tab, onCategory: onCategory, onZoom: onZoom)
+                    .placed(slot.frame)
             }
-            if !isFirst {
-                SectionPad(definition: session.definition, from: session.place.section, size: layout.arrows.size,
-                           onMove: session.open)
-                    .offset(x: layout.arrows.minX, y: layout.arrows.minY)
+            ForEach(SectionDirection.allCases, id: \.self) { direction in
+                if let frame = layout.arrows[direction] {
+                    SectionArrow(direction: direction, definition: session.definition, from: session.place.section, onMove: session.open)
+                        .placed(frame)
+                }
             }
         }
-        .frame(width: isFirst ? layout.firstSize.width : layout.size.width, height: isFirst ? layout.firstSize.height : layout.size.height)
         .environment(\.smallWords, SmallWords(buttons: layout.slots.map { ($0.control, $0.frame.width) }))
+        .frame(width: layout.size.width, height: layout.size.height)
         .accessibilityElement(children: .contain)
+    }
+}
+
+private extension View {
+    func placed(_ frame: CGRect) -> some View {
+        self.frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
     }
 }

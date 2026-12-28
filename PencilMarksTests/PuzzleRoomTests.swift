@@ -30,6 +30,45 @@ struct PuzzleRoomTests {
         #expect(room.board.geometry.square.width >= 44)
     }
 
+    /// Icons in place of names give their room to the squares, and nothing else moves.
+    @Test func onlyIconsMakeTheSquaresLargerAndMoveNothing() {
+        let names = ["Alexandra Montgomery", "Bartholomew Winthrop", "Conservatory", "Dot", "Eve", "Fay", "Gus", "Hal"]
+        for size in BoardTest.phones { for names in [names, nil] {
+            for (categories, items) in [(3, 3), (3, 4), (4, 5), (5, 6), (6, 8)] {
+                let definition = BoardTest.definition(categories: categories, items: items, names: names)
+                func room(_ onlyIcons: Bool) -> PuzzleRoom {
+                    PuzzleRoom.fit(PuzzleRoomRequest(definition: definition, size: size, hasIcons: false, textScale: 1, isLargestText: false,
+                                                     showsOnlyIcons: onlyIcons), measurer: BoardFonts.measurer(size:))
+                }
+                let words = room(false), icons = room(true), comment: Comment = "\(categories)x\(items) on \(size)"
+                #expect(icons.board.showsOnlyIcons && !words.board.showsOnlyIcons, comment)
+                #expect(icons.isWholeGrid == words.isWholeGrid && icons.controls == words.controls && icons.sectionBar == words.sectionBar, comment)
+                let (old, new) = (words.board.geometry.square, icons.board.geometry.square)
+                // Very short names are a little narrower than an icon.
+                #expect(new.width >= old.width - (names == nil ? 2 : 0) && new.height >= min(old.height, 44), "\(old) \(new) \(comment)")
+                #expect(words.board.scrollsDown || !icons.board.scrollsDown, "no row is cut off: \(comment)")
+                #expect(!icons.board.scrollsAcross, comment)
+                #expect(icons.board.size.height <= words.board.size.height + 0.5, comment)
+                #expect(words.board.size.height - icons.board.size.height < CGFloat(items * icons.board.geometry.rows.count), "takes all the height: \(comment)")
+                #expect(icons.board.size.width <= size.width, comment)
+            }
+        } }
+    }
+
+    /// No band stays empty over the section: its rows share what the largest clue doesn't need.
+    @Test func theSectionTakesTheHeightTheClueLeaves() {
+        for size in BoardTest.phones {
+            for (categories, items) in [(3, 3), (3, 4), (4, 5), (5, 5)] {
+                let definition = BoardTest.definition(categories: categories, items: items), clue: CGFloat = 120
+                let room = PuzzleRoom.fit(PuzzleRoomRequest(definition: definition, size: size, hasIcons: false, textScale: 1, isLargestText: false,
+                                                            clue: clue), measurer: BoardFonts.measurer(size:))
+                let gaps = PuzzleRoom.gap * (room.isWholeGrid ? 3 : 4)
+                let free = size.height - gaps - room.sectionBar - room.board.size.height - room.controls - clue
+                #expect(free < CGFloat(items * room.board.geometry.rows.count), "\(free) empty, \(categories)x\(items) on \(size)")
+            }
+        }
+    }
+
     @Test func theSectionsNameIsWhole() {
         let titles = ["Hobbies", "Birdwatching", "Alexandra Montgomery", "Rooms", "Things", "Bartholomew Winthrop"]
         for size in BoardTest.phones {
@@ -52,19 +91,16 @@ struct PuzzleRoomTests {
         }
     }
 
-    /// Two rows of buttons, each high enough to tap, and "Everything" whole beside the arrows.
+    /// Two rows of buttons, each high enough to tap, and their words whole beside the arrows.
     @Test func theControlsAreLargeEnoughToTapAndRead() {
         for size in BoardTest.phones {
             for text in BoardTest.scales where !text.isLargest {
                 let room = BoardTest.room(BoardTest.definition(categories: 6, items: 8), size, scale: text.scale)
                 let comment = "\(text.scale) on \(size)"
-                #expect((room.controls - ControlPanelMetrics.gap) / 2 >= 44, "\(comment)")
-                let around = ControlPanelMetrics.margin * 2 + ControlPanelMetrics.beforePad + ControlPanelMetrics.gap * 2
-                let button = (size.width - room.controls - around) / 3 - 6
-                let size = 15 * PuzzleRoom.buttonScale(textScale: text.scale)
-                let word = BoardFonts.measurer(size: size).wordWidth("Everything")
-                // A word too wide for its button shrinks, but stays easy to read.
-                #expect(size * min(1, button / word) >= 13, "\(comment)")
+                let place = ControlPanelMetrics.place(width: size.width - ControlPanelMetrics.margin * 2, columns: 6)
+                #expect(place >= 44 && (room.controls - ControlPanelMetrics.gap) / 2 >= 44, "\(comment)")
+                let words = SmallWords(buttons: WholeGridCorner.Control.allCases.map { ($0, place) })
+                #expect(words.size >= 10, "\(words.size): \(comment)")
             }
         }
     }
@@ -83,7 +119,7 @@ struct PuzzleRoomTests {
         forEveryRoom { size, scale, room, comment in
             guard room.form == .usual else { return }
             let bar = room.isWholeGrid ? 0 : room.sectionBar + PuzzleRoom.gap
-            let clue = size.height - bar - room.board.size.height - room.statusRow - room.controls - PuzzleRoom.gap * 3
+            let clue = size.height - bar - room.board.size.height - room.controls - PuzzleRoom.gap * 3
             let line = BoardFonts.measurer(size: 17 * scale).lineHeight
             #expect(clue >= ClueBoxMetrics.least(line: line) - 0.5, "\(clue): \(comment)")
         }
@@ -96,7 +132,7 @@ struct PuzzleRoomTests {
                                             hasIcons: true, textScale: 1, isLargestText: false, clue: 195)
             let room = PuzzleRoom.fit(request, measurer: BoardFonts.measurer(size:))
             let bar = room.isWholeGrid ? 0 : room.sectionBar + PuzzleRoom.gap
-            let clue = size.height - bar - room.board.size.height - room.statusRow - room.controls - PuzzleRoom.gap * 3
+            let clue = size.height - bar - room.board.size.height - room.controls - PuzzleRoom.gap * 3
             #expect(clue >= 195 && !room.board.scrollsDown, "\(categories)x\(items) on \(size): \(clue)")
         }
     }
@@ -112,7 +148,7 @@ struct PuzzleRoomTests {
         forEveryRoom { size, _, room, comment in
             #expect(room.board.size.width <= size.width, "\(comment)")
             let used = room.sectionBar + room.board.size.height + room.controls
-                + (room.form == .card ? PuzzleRoom.cardButtons : room.statusRow)
+                + (room.form == .card ? PuzzleRoom.cardButtons : 0)
             #expect(used < size.height, "\(comment)")
             #expect(room.board.viewport.height >= room.board.geometry.square.height * 2, "\(comment)")
         }

@@ -8,9 +8,12 @@ struct SmallWords: Equatable {
     var size: CGFloat
     /// Narrower letters, so that they can be larger.
     var isNarrow: Bool
+    /// The words would be too small to read, so the buttons have only their symbols.
+    var isSymbolsOnly = false
 
     static let usual: CGFloat = 15
     private static let least: CGFloat = 8
+    private static let leastRead: CGFloat = 9
     /// Below this the letters become narrow.
     private static let leastWide: CGFloat = 12
 
@@ -28,6 +31,7 @@ struct SmallWords: Equatable {
         let wide = largest(.standard)
         isNarrow = wide < Self.leastWide
         size = isNarrow ? min(Self.leastWide, largest(.condensed)) : wide
+        isSymbolsOnly = size < Self.leastRead
     }
 }
 
@@ -41,7 +45,9 @@ extension WholeGridCorner.Control {
         case .clues: PuzzleTab.clues.rawValue
         case .matches: PuzzleTab.matches.rawValue
         case .notes: PuzzleTab.notes.rawValue
+        case .category: "Category"
         case .highlight: "Highlight"
+        case .crossOut: "Cross Out"
         case .tool: "Everything"
         }
     }
