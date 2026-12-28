@@ -33,18 +33,26 @@ struct PageParts: Equatable {
     private(set) var statements = ""
     private(set) var hasStatementsHeading = false
 
+    /// Taken as clues, only what is under no "Statements" heading counts, and
+    /// the other way round; without headings, or with nothing there, all of the text does.
     init(_ text: String, as contents: PageContents) {
-        var isStatements = contents == .statements
+        var isStatements = false
         var parts: (clues: [String], statements: [String]) = ([], [])
         for line in text.components(separatedBy: .newlines).map(\.trimmed) {
             if let kind = Self.heading(line) {
                 if kind == .statement { hasStatementsHeading = true }
-                if contents == .both { isStatements = kind == .statement }
+                isStatements = kind == .statement
             } else if isStatements {
                 parts.statements.append(line)
             } else {
                 parts.clues.append(line)
             }
+        }
+        let all = parts.clues + parts.statements
+        switch contents {
+        case .both: break
+        case .clues: parts = (parts.clues.contains { !$0.isEmpty } ? parts.clues : all, [])
+        case .statements: parts = ([], parts.statements.contains { !$0.isEmpty } ? parts.statements : all)
         }
         clues = parts.clues.joined(separator: "\n")
         statements = parts.statements.joined(separator: "\n")

@@ -107,8 +107,10 @@ struct ClueList: View {
             .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
         if !isWide { Spacer(minLength: 0) }
         if session.doneClueCount > 0 {
-            Button("\(hidesDone ? "Show" : "Hide") Done Clues (\(session.doneClueCount))") { hidesDone.toggle() }
+            // Short, so that it stays on one line beside the other.
+            Button("\(hidesDone ? "Show" : "Hide") Done (\(session.doneClueCount))") { hidesDone.toggle() }
                 .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
+                .accessibilityLabel("\(hidesDone ? "Show" : "Hide") Done Clues (\(session.doneClueCount))")
         }
     }
 

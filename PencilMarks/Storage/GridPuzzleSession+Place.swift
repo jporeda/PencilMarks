@@ -20,8 +20,13 @@ extension GridPuzzleSession {
         }
     }
 
-    /// Opens one place of a clue. Never marks anything.
-    func open(_ place: CluePlace) { open(place.section) }
+    /// Opens the clue's section after the open one, round and round, or its
+    /// first when none of them is open. Never marks anything.
+    func openNextSection(of clue: Clue) {
+        let sections = sections(of: clue)
+        guard !sections.isEmpty else { return }
+        open(sections[((sections.firstIndex(of: place.section) ?? -1) + 1) % sections.count])
+    }
 
     /// The next or previous section, round and round. VoiceOver's swipes up
     /// and down use this at the largest text sizes, which have no arrows.

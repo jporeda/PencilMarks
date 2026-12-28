@@ -105,6 +105,18 @@ struct PuzzleRoomTests {
         }
     }
 
+    /// Free height makes the squares as high as wide before the section bar grows.
+    @Test(arguments: [(3, 5), (4, 5), (4, 6), (5, 8)]) func theSquaresGrowBeforeTheSectionBar(categories: Int, items: Int) {
+        for clue in [91, 117, 160] as [CGFloat] {
+            let room = PuzzleRoom.fit(PuzzleRoomRequest(definition: BoardTest.definition(categories: categories, items: items),
+                                                        size: CGSize(width: 402, height: 724), hasIcons: true, textScale: 1,
+                                                        isLargestText: false, clue: clue), measurer: BoardFonts.measurer(size:))
+            let square = room.board.geometry.square
+            guard !room.isWholeGrid, room.sectionBar > 45 else { continue }
+            #expect(square.height >= square.width - 1, "\(square), bar \(room.sectionBar), clue \(clue)")
+        }
+    }
+
     /// Twice the 44 points it needs, wherever the grid and two lines of the clue leave that much.
     @Test func theSectionBarIsDoubledWhereThereIsRoom() {
         let real = CGSize(width: 402, height: 874 - 62 - 54 - 34)

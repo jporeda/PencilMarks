@@ -50,8 +50,8 @@ extension GridPuzzleSession {
     /// The places in the grid a clue is about.
     func places(in clue: Clue) -> [CluePlace] { subjects[clue.id]?.places ?? [] }
 
-    /// Whether the clue needs a button for each of its places.
-    func hasSeveralSections(_ clue: Clue) -> Bool { subjects[clue.id]?.hasSeveralSections ?? false }
+    /// The sections of those places, each once.
+    func sections(of clue: Clue) -> [GridBlock] { subjects[clue.id]?.sections ?? [] }
 
     /// The clues that mention a name, in list order.
     func clues(about item: ItemRef) -> [Clue] {

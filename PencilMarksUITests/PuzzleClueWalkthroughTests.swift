@@ -54,17 +54,19 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
     /// They come after the clues, are true or false, and stay when done clues are hidden.
     func testStatementsFollowTheCluesAndAreTrueOrFalse() throws {
         var seed = PuzzleSeed.garden()
-        seed.clues += ["Statement: Cy: Ada was in the Library.", "Statement: Ada: Cy is wrong about that."]
+        seed.clues += ["Statement: Cy: Ada took a Lemon to the Library.", "Statement: Ada: Cy is wrong about that."]
         seed.done = [1, 2, 3, 4]
         let driver = try AppDriver.open(seed)
-        driver.checkSays("Statement 5 of 6: Cy: Ada was in the Library.")
+        driver.checkSays("Statement 5 of 6: Cy: Ada took a Lemon to the Library.")
         let isTrue = driver.app.buttons["Statement 5 is true"], isFalse = driver.app.buttons["Statement 5 is false"]
         XCTAssertFalse(driver.app.buttons["Clue 5 done"].exists)
-        for button in [isTrue, isFalse, driver.app.buttons["All Clues"], driver.app.buttons["Next Clue"]] {
+        // About three sections, so all that can be in the row is.
+        for button in [isTrue, isFalse, driver.app.buttons["Next Section of This Statement"], driver.app.buttons["All Clues"], driver.app.buttons["Next Clue"]] {
             XCTAssertTrue(button.isHittable)
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
         }
-        XCTAssertLessThanOrEqual(isFalse.frame.maxX, driver.app.buttons["All Clues"].frame.minX)
+        XCTAssertLessThanOrEqual(isFalse.frame.maxX, driver.app.buttons["Next Section of This Statement"].frame.minX)
+        XCTAssertLessThanOrEqual(driver.app.buttons["Next Section of This Statement"].frame.maxX, driver.app.buttons["All Clues"].frame.minX + 0.5)
         isTrue.tap()
         XCTAssertTrue(isTrue.isSelected && !isFalse.isSelected)
         isFalse.tap()
@@ -95,7 +97,10 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         XCTAssertFalse(driver.app.buttons["Previous Clue"].isEnabled, "a done clue isn't shown above the grid")
         driver.tap("Next Clue")
         driver.checkSays("Clue 3 of 4")
-        driver.tap("Cy and Lemon")
+        let sections = driver.app.buttons["Next Section of This Clue"]
+        XCTAssertEqual(sections.value as? String, "People and Rooms, 1 of 3")
+        sections.tap()
+        XCTAssertEqual(sections.value as? String, "People and Cakes, 2 of 3")
         // The squares are the new section's, not only the name above them.
         driver.tap("Cy, Lemon")
         driver.check("Cy, Lemon", is: "cross")
@@ -146,9 +151,7 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
             XCTAssertTrue(words.waitForExistence(timeout: 10))
             XCTAssertEqual(app.buttons["All Clues"].frame, last, "the box keeps its height at clue \(number)")
             XCTAssertFalse(app.buttons["Rest of the Clue"].exists, "clue \(number) shows whole")
-            let pairs = app.buttons.matching(NSPredicate(format: "label CONTAINS ' and ' AND label != 'Zoom in on People and Rooms'"))
-            let bottom = ([words.frame.maxY] + pairs.allElementsBoundByIndex.map(\.frame).filter { $0.maxY <= last.minY + 1 }.map(\.maxY)).max()!
-            least = min(least, last.minY - bottom)
+            least = min(least, last.minY - words.frame.maxY)
             if number < 5 { driver.tap("Next Clue") }
         }
         XCTAssertLessThan(least, 5, "no more room than the largest clue takes")
@@ -172,24 +175,32 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         XCTAssertEqual(app.buttons["All Clues"].frame.minY - words.frame.minY, usual + 41, accuracy: 5, "two lines more")
     }
 
-    func testAClueAboutSeveralSectionsIsWhollyInView() throws {
-        let driver = try AppDriver.open(.manor())
-        let bottom = driver.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'People and Rooms'"))
-            .firstMatch.frame.minY
-        for label in ["Clue 3 done", "All Clues", "Dot and Library", "Dot and Cherry", "Library and Cherry"] {
-            let button = driver.app.buttons[label]
-            XCTAssertTrue(button.waitForExistence(timeout: 10), label)
-            XCTAssertGreaterThanOrEqual(button.frame.minY, driver.app.navigationBars.firstMatch.frame.maxY - 0.5, label)
-            XCTAssertLessThanOrEqual(button.frame.maxY, bottom + 0.5, label)
-            XCTAssertGreaterThanOrEqual(button.frame.height, 43.9, label)
+    /// The words and one row of buttons, however many sections the clue is about, and the same when all are done.
+    func testTheClueBoxIsWordsOverOneRow() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        let row = ["Clue 3 done", "Next Section of This Clue", "All Clues", "Previous Clue", "Next Clue"].map { app.buttons[$0] }
+        for button in row {
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(min(button.frame.height, button.frame.width), 43.9, button.label)
+            XCTAssertEqual(button.frame.midY, row[0].frame.midY, accuracy: 1, button.label)
         }
-        XCTAssertFalse(driver.app.buttons["Rest of the Clue"].exists)
-        XCTAssertEqual(driver.app.buttons["Dot and Library"].frame.midY, driver.app.buttons["Library and Cherry"].frame.midY,
-                       accuracy: 1, "side by side")
+        for (left, right) in zip(row, row.dropFirst()) { XCTAssertLessThanOrEqual(left.frame.maxX, right.frame.minX + 0.5, right.label) }
+        XCTAssertFalse(app.buttons["Rest of the Clue"].exists)
+        let bar = app.navigationBars.firstMatch.frame.maxY
+        XCTAssertLessThan(row[0].frame.maxY - bar, 115, "two lines of words, and the row")
+        let before = app.buttons["All Clues"].frame
+        for number in 2...5 {
+            let words = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Clue \(number) of 5")).firstMatch
+            while !words.exists, app.buttons["Previous Clue"].isEnabled { driver.tap("Previous Clue") }
+            while !words.exists, app.buttons["Next Clue"].isEnabled { driver.tap("Next Clue") }
+            driver.tap("Clue \(number) done")
+        }
+        driver.checkSays("Every clue is done.")
+        XCTAssertEqual(app.buttons["All Clues"].frame, before)
     }
 
-    /// The largest puzzles leave the clue little room; its buttons are in view, or one tap away on a small phone.
-    func testCluesButtonsAreAtMostOneTapAwayInALargePuzzle() throws {
+    /// The largest puzzles leave the clue little room; the way to its sections is always in view.
+    func testTheWayToAClueSectionsIsInViewInALargePuzzle() throws {
         var seed = PuzzleSeed.garden()
         let more = (1...4).map { ["\($0)E", "\($0)F", "\($0)G", "\($0)H"] }
         for index in seed.categories.indices { seed.categories[index].items += more[index] }
@@ -198,14 +209,9 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         }
         seed.reading = 3
         let driver = try AppDriver.open(seed)
-        let button = driver.app.buttons["Library and Lemon"], rest = driver.app.buttons["Rest of the Clue"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        if rest.exists {
-            rest.tap()
-            XCTAssertTrue(driver.app.buttons["Start of the Clue"].waitForExistence(timeout: 10))
-        }
-        XCTAssertLessThanOrEqual(button.frame.maxY, driver.app.buttons["All Clues"].frame.minY + 0.5)
-        driver.tap("Library and Lemon")
+        let button = driver.app.buttons["Next Section of This Clue"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10) && button.isHittable)
+        while !(button.value as? String ?? "3 of 3").hasSuffix("3 of 3") { button.tap() }
         XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 10))
     }
 }

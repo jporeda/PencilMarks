@@ -63,7 +63,8 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(frame("All Clues").midY, frame("Next Clue").midY, accuracy: 1)
         XCTAssertLessThanOrEqual(frame("All Clues").maxX, frame("Previous Clue").minX + 0.5)
         XCTAssertGreaterThan(frame("Next Clue").maxX, driver.app.frame.width - 20, "at the right, for the thumb")
-        XCTAssertGreaterThan(frame("Next Clue").minY, frame("Clue 3 done").maxY - 0.5)
+        XCTAssertEqual(frame("Next Clue").midY, frame("Clue 3 done").midY, accuracy: 1, "one row under the clue")
+        XCTAssertLessThan(frame("Clue 3 done").minX, 20, "at the left of it")
         let up = "Section Above", others = ["Section to the Left", "Section Below", "Section to the Right"]
         let rows = [["Clues", "Matches", "Notes", "View Category", up, "Whole Grid"], ["What Taps Do", "Cross Out", "Category Titles"] + others].map { $0.map(frame) }
         for row in rows {

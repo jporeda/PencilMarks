@@ -52,36 +52,52 @@ struct ClueSplitMenu: View {
     }
 }
 
-/// The clues as they will be added, numbered.
+/// The clues and then the statements as they will be added, numbered on.
 struct FoundCluesList: View {
     let clues: [String]
 
     var body: some View {
         if !clues.isEmpty {
+            let numbered = Array(clues.enumerated())
             VStack(alignment: .leading, spacing: 10) {
-                Text(Clue.statementWords(of: clues[0]) == nil ? "The Clues" : "The Statements").font(.headline).accessibilityAddTraits(.isHeader)
-                ForEach(Array(clues.enumerated()), id: \.offset) { index, clue in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(index + 1).").monospacedDigit().foregroundStyle(PageColor.quietText)
-                        Text(clue).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                part("The Clues", numbered.filter { Clue.statementWords(of: $0.element) == nil })
+                part("The Statements", numbered.filter { Clue.statementWords(of: $0.element) != nil })
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
+        }
+    }
+
+    @ViewBuilder
+    private func part(_ heading: String, _ lines: [EnumeratedSequence<[String]>.Element]) -> some View {
+        if !lines.isEmpty {
+            Text(heading).font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(lines, id: \.offset) { index, clue in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(index + 1).").monospacedDigit().foregroundStyle(PageColor.quietText)
+                    Text(clue).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 }
 
 /// The words about what was found.
 enum ClueSplitWording {
+    /// The lines before the first clue and before the first statement, which are in neither.
+    struct LeftOut: Equatable {
+        var clues: [String] = []
+        var statements: [String] = []
+    }
+
     /// `statements` is nil on a page that has none to look for, and `clues` on one of statements.
-    static func found(_ clues: Int?, statements: Int? = nil, leftOut: [String]) -> String {
+    static func found(_ clues: Int?, statements: Int? = nil, leftOut: LeftOut = LeftOut()) -> String {
         let found = [clues.map { "Clues found: \($0)." }, statements.map { "Statements found: \($0)." }].compactMap(\.self).joined(separator: " ")
-        let kind = clues == nil ? "statement" : "clue"
-        guard let first = leftOut.first else { return found + " They are listed below." }
-        let what = leftOut.count == 1 ? "“\(first)” is" : "The first \(leftOut.count) lines are"
-        return found + " \(what) before the first \(kind) and not used."
+        let all = leftOut.clues + leftOut.statements
+        guard let first = all.first else { return found + " They are listed below." }
+        // One kind says where the lines are; with both, their number has to do.
+        let kind = leftOut.clues.isEmpty ? " before the first statement" : leftOut.statements.isEmpty ? " before the first clue" : ""
+        return found + (all.count == 1 ? " “\(first)”\(kind) is not used." : " \(all.count) lines\(kind) are not used.")
     }
 }

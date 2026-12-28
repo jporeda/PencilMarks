@@ -64,10 +64,11 @@ final class ImportModel {
     var draft: PuzzleDraft { ImportDraftBuilder.draft(from: text, as: contents, split: split, statementSplit: statementSplit) }
 
     /// Lines above the first number, bullet or name, which are used for nothing but the title.
-    var linesLeftOut: [String] {
+    var linesLeftOut: ClueSplitWording.LeftOut {
         let title = draft.title
         let parts = PageParts(text, as: contents)
-        return (split.linesLeftOut(of: parts.clues) + statementSplit.linesLeftOut(of: parts.statements)).filter { $0 != title }
+        return .init(clues: split.linesLeftOut(of: parts.clues).filter { $0 != title },
+                     statements: statementSplit.linesLeftOut(of: parts.statements).filter { $0 != title })
     }
 
     /// Reads what `load` produces; a nil result means nothing was chosen.

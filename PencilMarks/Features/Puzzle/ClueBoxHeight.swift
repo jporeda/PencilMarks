@@ -11,8 +11,16 @@ struct ClueBoxHeight: Equatable {
         let place: String
         let text: String
         let note: String
-        /// The words of its pair buttons; empty when it is about one section.
-        let pairs: [String]
+
+        init(place: String, text: String, note: String) {
+            self.place = place
+            self.text = text
+            self.note = note
+        }
+
+        init(_ clue: Clue, number: Int, count: Int) {
+            self.init(place: "\(number)/\(count)", text: clue.shownText, note: clue.note)
+        }
     }
 
     let contents: [Content]
@@ -24,36 +32,28 @@ struct ClueBoxHeight: Equatable {
 
     /// The height of the largest clue.
     var largest: CGFloat {
+        let words = contents.map { Self.wordsHeight(of: $0, width: width, category: category, lines: lines) }.max()
+        // SwiftUI can set lines a little higher than they measure.
+        return words.map { ($0 + 2 + ClueBoxMetrics.button).rounded(.up) } ?? 0
+    }
+
+    /// The height of the part over the buttons that shows a clue's words and note, up to `lines` of them.
+    static func wordsHeight(of content: Content, width: CGFloat, category: UIContentSizeCategory, lines: Int? = nil) -> CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: category)
         let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
         let bold = UIFont(descriptor: body.fontDescriptor.withSymbolicTraits(.traitBold) ?? body.fontDescriptor, size: body.pointSize)
-        let small = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
-        let scale = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traits) / 17
-        return contents.map { height(of: $0, body: body, bold: bold, small: small, scale: scale) }.max() ?? 0
-    }
-
-    private func height(of content: Content, body: UIFont, bold: UIFont, small: UIFont, scale: CGFloat) -> CGFloat {
-        let room = width - ClueBoxMetrics.circle - ClueBoxMetrics.trailing
+        let room = width - ClueBoxMetrics.beside * 2
         let words = NSMutableAttributedString(string: content.place, attributes: [.font: bold])
         words.append(NSAttributedString(string: "  " + content.text, attributes: [.font: body]))
-        var height = Self.height(of: words, width: room)
+        var height = height(of: words, width: room)
         if !content.note.isEmpty {
+            let small = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
             // Its symbol is as wide as two letters, with a space after it.
-            let note = NSAttributedString(string: content.note, attributes: [.font: small])
-            height += 4 + Self.height(of: note, width: room - small.pointSize * 2)
+            height += 4 + Self.height(of: NSAttributedString(string: content.note, attributes: [.font: small]), width: room - small.pointSize * 2)
         }
-        // The words end with a point to scroll to.
         if let lines { height = min(height, (CGFloat(lines) * body.lineHeight).rounded(.up)) }
-        height = max(ClueBoxMetrics.button, height + ClueBoxMetrics.aroundWords + ClueBoxMetrics.underWords) + 1
-        // SwiftUI can set lines a little higher than they measure.
-        height += 2
-        if !content.pairs.isEmpty {
-            let pairs = CluePairButtons.Arrangement(titles: content.pairs, width: width - ClueBoxMetrics.aroundPairs * 2, textScale: scale)
-            // Two lines of words at the least, which is when the buttons stay under them.
-            height = max(height, ClueBoxMetrics.least(line: BoardFonts.measurer(size: 17 * scale).lineHeight) - ClueBoxMetrics.button)
-                + pairs.height + ClueBoxMetrics.underPairs
-        }
-        return (height + ClueBoxMetrics.button).rounded(.up)
+        // The words end with a point to scroll to.
+        return max(ClueBoxMetrics.button, height + ClueBoxMetrics.aroundWords + ClueBoxMetrics.underWords) + 1
     }
 
     private static func height(of text: NSAttributedString, width: CGFloat) -> CGFloat {

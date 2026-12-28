@@ -20,8 +20,10 @@ struct ClueSubject: Hashable, Sendable {
     let items: [ItemRef]
     let places: [CluePlace]
 
-    /// More than one section, so the person needs a way to each.
-    var hasSeveralSections: Bool { Set(places.map(\.section)).count > 1 }
+    /// The sections of the places, each once, in the order the clue gives them.
+    var sections: [GridBlock] {
+        places.map(\.section).reduce(into: []) { found, section in if !found.contains(section) { found.append(section) } }
+    }
 
     /// From the clue as the app made it, or else from the names in its words.
     init(text: String, made: GridClue?, definition: GridDefinition) {

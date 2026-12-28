@@ -28,6 +28,8 @@ enum ImportTextCleaner {
             .joined(separator: " ")
             // "1 ." is read back as "1."
             .replacing(/^(\d{1,3}) ([.):])(?= |$)/) { "\($0.1)\($0.2)" }
+            // The word "I" between two others is often read as an upright line.
+            .replacing(/(\p{L}[,;:]?) \| (?=\p{Ll})/) { "\($0.1) I " }
     }
 
     /// Drops "Page 12" and "- 12 -" lines. A bare number is dropped at the top

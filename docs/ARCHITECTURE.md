@@ -455,8 +455,8 @@ under the bar, in one column at most 600 points wide.
 - `PuzzleRoom.fit` shares out the height. Its form is `.usual`, or `.card` at
   the accessibility text sizes (`ClueCard` and `MarkBar`). When the squares
   would scroll, the bars and the clue box get lower first. Room that is left
-  goes to the section bar, up to twice its least height, once the clue has
-  two lines. 3 categories of 3
+  makes the rows up to as high as wide, then the section
+  bar up to twice its least height, and then the rows again. 3 categories of 3
   are played as a whole grid.
 - `BoardLayout` (`Features/Board/`) sizes the squares and the names around
   them from measured words. It measures every name of the puzzle, so each

@@ -1,5 +1,5 @@
 // Tests for the smaller sums of the puzzle screen: the title,
-// the pair buttons, the answer's table and the clue card.
+// the clue box, the answer's table and the clue card.
 
 import CoreGraphics
 import Testing
@@ -20,27 +20,6 @@ struct PuzzleScreenTests {
         }
     }
 
-    @Test func pairButtonsTakeAsFewRowsAsTheirNamesAllow() {
-        func rows(_ titles: [String], _ scale: CGFloat) -> [Int] {
-            let layout = CluePairButtons.Arrangement(titles: titles, width: 330, textScale: scale)
-            return [layout.columns, layout.rows]
-        }
-        #expect(rows(["Dot and Library", "Dot and Cherry"], 1) == [2, 1])
-        #expect(rows(["Dot and Library", "Dot and Cherry"], 3.2) == [1, 2])
-        #expect(rows(Array(repeating: "Ada and Hall", count: 4), 1) == [3, 2])
-        #expect(rows(Array(repeating: "Bartholomew and Conservatory", count: 3), 1) == [2, 2])
-    }
-
-    @Test func pairButtonsStayUnderTheClueWhereTwoLinesFitOverThem() {
-        let titles = ["Dot and Library", "Dot and Cherry", "Library and Cherry"]
-        func pairs(_ height: CGFloat, _ scale: CGFloat) -> ClueBoxMetrics.Pairs {
-            ClueBoxMetrics.pairs(titles, in: CGSize(width: 374, height: height), textScale: scale)
-        }
-        #expect(pairs(200, 1) == .below && pairs(152, 1) == .below)
-        #expect(pairs(140, 1) == .withWords)
-        #expect(pairs(200, 1.6) == .sliding, "two rows don't fit, one does")
-    }
-
     @Test func aClueThatGoesOnIsCutBetweenLines() {
         let line = BoardFonts.measurer(size: 17).lineHeight, top = ClueBoxMetrics.aroundWords
         #expect(ClueBoxMetrics.wholeLines(in: top + line * 2.6, textScale: 1) == top + line * 2)
@@ -51,12 +30,13 @@ struct PuzzleScreenTests {
     @Test func theClueBoxGrowsUpToTheChosenLines() {
         func height(_ words: Int, _ lines: Int?) -> CGFloat {
             let text = Array(repeating: "Ada was never there.", count: words).joined(separator: " ")
-            return ClueBoxHeight(contents: [.init(place: "1/1", text: text, note: "", pairs: [])], width: 374,
+            return ClueBoxHeight(contents: [.init(place: "1/1", text: text, note: "")], width: 374,
                                  category: .large, lines: lines).largest
         }
         #expect(height(20, 3) < height(20, 4) && height(20, 6) < height(20, nil))
         #expect(height(1, 3) == height(1, nil), "a short clue takes no more than it needs")
-        #expect(abs(height(20, 3) - (3 * 20.3 + 10 + 44)) < 3)
+        #expect(abs(height(20, 3) - (3 * 20.3 + 10 + 44)) < 4, "the words and one row of buttons, whatever the clue is about")
+        #expect(height(1, 3) < 93)
     }
 
     @Test func theAnswersTableSharesTheWidthOrGivesWayToAList() throws {

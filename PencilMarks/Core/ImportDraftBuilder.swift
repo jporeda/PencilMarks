@@ -11,11 +11,12 @@ enum ImportDraftBuilder {
                       statementSplit: ClueSplit? = nil) -> PuzzleDraft {
         var lines = text.components(separatedBy: .newlines)
             .map(\.trimmed)
-        while let first = lines.first, first.isEmpty || (contents != .both && PageParts.heading(first) != nil) { lines.removeFirst() }
         var draft = PuzzleDraft.blank()
-        if let first = lines.first, PageParts.heading(first) == nil, isTitle(first, followedBy: lines.dropFirst().filter { PageParts.heading($0) == nil }) {
-            draft.title = first
-            lines.removeFirst()
+        // Taken as one kind, the title may also be under the heading.
+        if let index = lines.firstIndex(where: { !$0.isEmpty && (contents == .both || PageParts.heading($0) == nil) }),
+           PageParts.heading(lines[index]) == nil,
+           isTitle(lines[index], followedBy: lines[(index + 1)...].filter { PageParts.heading($0) == nil }) {
+            draft.title = lines.remove(at: index)
         }
         let parts = PageParts(lines.joined(separator: "\n"), as: contents)
         draft.clueTexts = (split ?? .found(in: parts.clues)).clues(in: parts.clues) + parts.statementLines(split: statementSplit)

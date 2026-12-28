@@ -124,7 +124,10 @@ struct PuzzleWorkspace: View {
                 .frame(maxHeight: clueHeight)
                 .overlay(alignment: .bottom) {
                     if room.form == .usual, !isTyping {
-                        FloatingStatus(session: session, touch: whole == nil ? nil : touch).padding(.horizontal, 8)
+                        FloatingStatus(session: session, touch: whole == nil ? nil : touch)
+                            .padding(.horizontal, 8)
+                            // Over the clue's words, never its buttons.
+                            .padding(.bottom, tab == .clues && !session.clues.isEmpty ? ClueBoxMetrics.button : 0)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -146,8 +149,7 @@ struct PuzzleWorkspace: View {
     private func clueHeight(width: CGFloat) -> CGFloat {
         guard !typeSize.isAccessibilitySize, !session.clues.isEmpty else { return 0 }
         let contents = session.clues.enumerated().map { index, clue in
-            ClueBoxHeight.Content(place: "\(index + 1)/\(session.clues.count)", text: clue.shownText, note: clue.note,
-                                  pairs: session.hasSeveralSections(clue) ? session.places(in: clue).map(\.title) : [])
+            ClueBoxHeight.Content(clue, number: index + 1, count: session.clues.count)
         }
         return cache.clueHeight(for: ClueBoxHeight(contents: contents, width: min(width, PuzzleRoom.widest) - 16,
                                                    category: UIContentSizeCategory(typeSize), lines: clueLines.limit))

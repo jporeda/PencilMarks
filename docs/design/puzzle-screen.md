@@ -39,18 +39,19 @@ It has one of three parts, chosen with the buttons at the bottom: Clues, Matches
 
 **Height.** As high as the puzzle's longest clue needs (`ClueBoxHeight`), but at most 3 lines (`ClueLines.usual`), and
 the same for every clue. "Clue Lines Before Scrolling" in Options on Home changes the 3 to 2 to 6 lines, or to the whole clue,
-for every puzzle on this device. A longer clue scrolls, with a chevron at the bottom left.
+for every puzzle on this device. A longer clue scrolls.
 
-**One clue at a time**
-- A circle to tap when the clue is done, "3/5" in bold, the clue in 17 pt, and the person's note under it.
-- Tapping the words opens the clue's section on the grid.
-- A clue about several sections has a button for each (`CluePairButtons`), with the person's own mark in it. It opens the
-  section and never marks, and it stays in view while the words scroll.
-- At the bottom right, for the thumb: All Clues, previous, next.
+**One clue at a time.** The words over the full width, and one row of buttons under them, so no clue is given room that
+only another needs.
+- "3/5" in bold, the clue in 17 pt, and the person's note under it. Tapping the words opens the clue's section on the grid.
+- The row, from the left: a circle to tap when the clue is done; for a clue about several sections, the way to them
+  (`ClueSectionButton`, "2/3"), where each tap opens the next, round and round, and never marks; at the right, for the thumb,
+  All Clues, previous, next.
+- A longer clue has a chevron at the bottom right of the words, which scrolls to its end and back.
 - Done clues are passed over. Ticking the open clue goes to the next one. A done clue tapped on All Clues still
   shows, since it was asked for. When all are done: "Every clue is done."
-- A statement comes after the last clue and goes on with its number: "11/15 Statement: …". A speech bubble stands where the circle
-  is, and True and False are at the bottom left (`StatementButtons`). The chosen one is blue; a second tap takes the mark away. It is
+- A statement comes after the last clue and goes on with its number: "11/15 Statement: …". True and False are where the circle
+  is (`StatementButtons`). The chosen one is blue; a second tap takes the mark away. It is
   never done, hidden or passed over, so with statements "Every clue is done." doesn't show.
 - A puzzle without clues offers Type Clues and Paste Clues (`CluesEmptyView`), and opens on Matches.
 
@@ -64,7 +65,7 @@ section is blue, sections with a name of the clue have an orange outline, and se
 are pink with a tint, so they can be told apart without color.
 
 **Squares.** At least 38 pt wide (36 only when that brings every column into view) and 44 high. At most 54 wide, or 78
-with fewer than 5 items. Free height makes the rows taller.
+with fewer than 5 items. Free height makes the rows taller: up to as high as wide before the section bar gets any, up to twice its height, and then the rest.
 
 **Names.** Measured over the whole puzzle, so nothing shifts from one section to the next. At the side 15 pt, on up to two
 lines and at most half the width; at the top 13 pt, all turned when one doesn't fit level.
@@ -128,7 +129,7 @@ and marking works the same (`LabeledGrid`, `LabeledGridLayout`).
 
 ## 8. Messages and pages over the puzzle
 
-**Messages** (`FloatingStatus`) lie over the bottom of the clue box and can be closed. They are only for: a full grid, with Check My Marks (or
+**Messages** (`FloatingStatus`) lie over the clue's words, never its buttons, and can be closed. They are only for: a full grid, with Check My Marks (or
 Mark as Finished when the app can't check); wrong matches, with Clear Them, which asks first; a check that takes over half a
 second, with Cancel; a check that failed; and, on the whole grid, the two names under the finger. VoiceOver reads every status.
 

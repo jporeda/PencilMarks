@@ -47,6 +47,15 @@ struct StatementTextTests {
         #expect(ImportDraftBuilder.draft(from: "Ada came.\nBen left.", as: .statements).clueTexts == ["Statement: Ada came.", "Statement: Ben left."])
     }
 
+    @Test func onlyOneKindIsWhatIsUnderItsHeadingOrAllThereIs() {
+        let turned = Self.page + "\nCLUES\n1. Ada came.\n2. Ben left."
+        #expect(ImportDraftBuilder.draft(from: turned, as: .clues).clueTexts == ["Ada came.", "Ben left."])
+        #expect(ImportDraftBuilder.draft(from: turned, as: .statements).clueTexts == Self.read)
+        #expect(ImportDraftBuilder.draft(from: Self.page, as: .clues, split: .names).clueTexts == Self.read.compactMap(Clue.statementWords(of:)),
+                "the heading was wrong, says the person")
+        #expect(ImportTextCleaner.clean("Ben and | left, | think. | A | B") == "Ben and I left, I think. | A | B")
+    }
+
     @Test func aTypedStatementStartsWithTheWord() {
         #expect(ClueTextParser.clues(from: "1. Ada came.\n2. Ben left\nearly.\nStatement: Cy: I sang.")
             == ["Ada came.", "Ben left early.", "Statement: Cy: I sang."])
@@ -65,10 +74,15 @@ struct StatementTextTests {
         let model = ImportModel(reader: { _, _ in ImportReadResult(text: "1. Ada came.\n2. Ben left.\n" + Self.page) })
         await model.start { .pictures([]) }.value
         #expect(model.contents == .both && model.clueCount == 2 && model.statementCount == 3)
-        #expect(model.linesLeftOut == ["(Remember: one of them made it up.)"])
-        #expect(ClueSplitWording.found(model.clueCount, statements: model.statementCount, leftOut: []).hasPrefix("Clues found: 2. Statements found: 3."))
+        #expect(model.linesLeftOut == .init(statements: ["(Remember: one of them made it up.)"]))
+        #expect(ClueSplitWording.found(model.clueCount, statements: model.statementCount, leftOut: model.linesLeftOut)
+            == "Clues found: 2. Statements found: 3. “(Remember: one of them made it up.)” before the first statement is not used.")
+        #expect(ClueSplitWording.found(1, leftOut: .init(clues: ["a", "b"])) == "Clues found: 1. 2 lines before the first clue are not used.")
+        #expect(ClueSplitWording.found(1, statements: 1, leftOut: .init(clues: ["a"], statements: ["b"])).hasSuffix("1. 2 lines are not used."))
         model.contents = .clues
-        #expect(model.statementCount == nil && model.draft.clueTexts.allSatisfy { Clue.statementWords(of: $0) == nil })
+        #expect(model.statementCount == nil && model.draft.clueTexts == ["Ada came.", "Ben left."], "without what is under the other heading")
+        model.contents = .statements
+        #expect(model.clueCount == nil && model.draft.clueTexts == Self.read)
 
         let plain = ImportModel(reader: { _, _ in ImportReadResult(text: "Ada came.\nBen left.") })
         plain.wantsStatements = true
