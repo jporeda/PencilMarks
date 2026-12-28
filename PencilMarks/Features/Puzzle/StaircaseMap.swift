@@ -57,7 +57,7 @@ struct StaircasePicture: View {
                     context.fill(box, with: .color(PageColor.link))
                     if crossing.contains(section) {
                         // A pink middle in the blue, since an edge is lost against it.
-                        let middle = frame.insetBy(dx: frame.width * 0.28, dy: frame.height * 0.28)
+                        let middle = frame.insetBy(dx: frame.width * 0.22, dy: frame.height * 0.22)
                         context.fill(Path(roundedRect: middle, cornerRadius: min(middle.width, middle.height) / 4), with: .color(PageColor.crossing))
                     }
                 } else if crossing.contains(section) {

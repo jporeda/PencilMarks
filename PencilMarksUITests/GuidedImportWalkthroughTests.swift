@@ -72,6 +72,8 @@ final class GuidedImportWalkthroughTests: XCTestCase {
 
         let frames = dock(driver, main: "Take Photo of Category 1")
         says(driver, "Next: category 1")
+        XCTAssertFalse(driver.app.buttons["Start Over"].exists, "there is nothing to throw away yet")
+        let title = driver.app.staticTexts["New Puzzle, Manor"].firstMatch.frame
         XCTAssertEqual(part(driver, "second").label, "Use Saved")
         XCTAssertEqual(frames[2].width, frames[3].width, accuracy: 1, "the two small buttons are the same size")
 
@@ -110,6 +112,8 @@ final class GuidedImportWalkthroughTests: XCTestCase {
         // The clues.
         part(driver, "second").tap()
         XCTAssertEqual(dock(driver, main: "Take Photo of the Clues"), frames, "back on the puzzle's page")
+        XCTAssertTrue(driver.app.buttons["Start Over"].exists)
+        XCTAssertEqual(driver.app.staticTexts["New Puzzle, Manor"].firstMatch.frame, title, "Start Over doesn't move the title")
         XCTAssertTrue(driver.button(startingWith: "Kitchen Contraptions, done, 3 items").exists, driver.onScreen)
         part(driver, "main").tap()
         XCTAssertEqual(dock(driver, main: "Use These 2 Clues"), frames, "on the clues' page")

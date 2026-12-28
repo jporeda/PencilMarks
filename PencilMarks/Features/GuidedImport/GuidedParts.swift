@@ -45,6 +45,8 @@ struct GuidedTopBar: View {
     var onBack: (() -> Void)?
     let onClose: () -> Void
     var trailing: (title: String, action: () -> Void)?
+    /// False keeps the room of the button at the end without showing it, so the title stays where it is.
+    var showsTrailing = true
     /// Where VoiceOver starts on a new page.
     var heading: AccessibilityFocusState<Bool>.Binding?
 
@@ -65,7 +67,10 @@ struct GuidedTopBar: View {
                 GuidedBarButton(title: "Close", action: onClose)
             }
             words.frame(maxWidth: .infinity)
-            if let trailing { GuidedBarButton(title: trailing.title, action: trailing.action) }
+            if let trailing {
+                let button = GuidedBarButton(title: trailing.title, action: trailing.action)
+                if showsTrailing { button } else { button.hidden() }
+            }
         }
         .padding(.horizontal, GuidedSize.margin)
         .padding(.vertical, 6)

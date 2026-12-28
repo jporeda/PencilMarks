@@ -90,9 +90,10 @@ struct GuidedImportScreen: View {
         }
     }
 
-    private func bar(_ title: String, back: GuidedPlace? = nil, trailing: (title: String, action: () -> Void)? = nil) -> GuidedTopBar {
+    private func bar(_ title: String, back: GuidedPlace? = nil, trailing: (title: String, action: () -> Void)? = nil,
+                     showsTrailing: Bool = true) -> GuidedTopBar {
         GuidedTopBar(title: title, subtitle: subtitle, onBack: back.map { place in { show(place) } }, onClose: onClose,
-                     trailing: trailing, heading: $isAtHeading)
+                     trailing: trailing, showsTrailing: showsTrailing, heading: $isAtHeading)
     }
 
     @ViewBuilder private var page: some View {
@@ -140,7 +141,7 @@ struct GuidedImportScreen: View {
                 GuidedNotice.nothingRead(reason: nothing.reason)
             }
         } else {
-            GuidedPage(bar: bar("New Puzzle", trailing: model.work.isUntouched ? nil : ("Start Over", { perform(.startOver) })), fileProblem: model.fileProblem,
+            GuidedPage(bar: bar("New Puzzle", trailing: ("Start Over", { perform(.startOver) }), showsTrailing: !model.work.isUntouched), fileProblem: model.fileProblem,
                        dock: .make(for: .puzzle, facts), perform: perform) {
                 GuidedPuzzleContent(model: model, camera: cameraProblem, perform: perform)
             }
