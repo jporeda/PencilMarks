@@ -67,7 +67,8 @@ through making series and setting up puzzles. `AppDriver` holds the steps
 and fails at the step after which the app stopped. The tests of the puzzle
 screen start with a ready puzzle: `PuzzleSeed` goes to the app as JSON in
 the environment, and `UITestingPuzzle` (debug builds only) saves it in the
-in-memory store.
+in-memory store. `UITestingStore` can put the store on disk instead, for the
+tests that start the app again (`AppDriver.startAgain`), and can make a save fail.
 
 ## Series
 
@@ -486,6 +487,14 @@ xcodebuild test -project PencilMarks.xcodeproj -scheme PencilMarks -destination 
 it at launch. `AppCloseWatcher` removes it when the person closes the app in
 the app switcher. iOS says so only while the app runs, so the watcher asks for
 extra time after the app is left; closed after that, the app opens the puzzle.
+
+## When a change can't be saved
+
+Every change to an open puzzle is saved at once. `GridPuzzleSession.saveError`
+says why the last save failed; what wasn't saved goes with the next one. A
+screen that is covered can't show an alert, so the grid and the pages over it
+each have `saveErrorAlert(for:isCovered:)`. Anything new that covers the puzzle
+needs it too, or must be counted in `isCovered`.
 
 ## Import and export
 

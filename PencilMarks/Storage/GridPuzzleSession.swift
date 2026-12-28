@@ -68,7 +68,8 @@ final class GridPuzzleSession {
     private(set) var place: PuzzlePlace
     /// What the grid shows: the person's marks with the switched-on help applied.
     private(set) var evaluation: GridEvaluation
-    /// Why the most recent save failed, worded for the person. Nil when it worked.
+    /// Why the most recent save failed, worded for the person. Nil when it
+    /// worked, and once the person has read it. What wasn't saved goes with the next save.
     private(set) var saveError: String?
 
     /// What taps do, until the person chooses something else.
@@ -89,6 +90,8 @@ final class GridPuzzleSession {
     @ObservationIgnored var answerKey: AnswerKey?
     /// Goes up when a check starts or its result can't count any more.
     @ObservationIgnored private(set) var checkRun = 0
+    /// Writes the context to the store. Tests use one that fails.
+    @ObservationIgnored private let saver: (ModelContext) throws -> Void
     /// The record's `updatedAt` as this session last read or wrote it.
     @ObservationIgnored private var savedAt: Date
     /// The clue deleted last, and where it was, for bringing it back.
@@ -97,7 +100,7 @@ final class GridPuzzleSession {
     /// Opens a saved logic grid puzzle where the person left it. Throws
     /// when the record is not a logic grid or its stored data cannot be read.
     init(record: PuzzleRecord, context: ModelContext, slideTip: SlideTip = SlideTip(),
-         now: @escaping () -> Date = Date.init) throws {
+         now: @escaping () -> Date = Date.init, saver: @escaping (ModelContext) throws -> Void = { try $0.save() }) throws {
         guard record.kind == .logicGrid else {
             throw PuzzleStoreError(message: "This puzzle was made by a newer version of Pencil Marks.")
         }
@@ -118,6 +121,7 @@ final class GridPuzzleSession {
         self.context = context
         self.slideTip = slideTip
         self.now = now
+        self.saver = saver
         // Neither of these is worth refusing to open a puzzle for.
         made = record.madeCluesData.map { (try? decoder.decode([MadeClue].self, from: $0)) ?? [] }
         let savedPlace = record.placeData.flatMap { try? decoder.decode(PuzzlePlace.self, from: $0) }
@@ -268,7 +272,7 @@ final class GridPuzzleSession {
     /// Data that can't be read is left alone.
     func takeChangesFromOtherDevices() {
         guard !record.isDeleted, record.modelContext != nil, record.updatedAt != savedAt,
-              let new = try? GridPuzzleSession(record: record, context: context, slideTip: slideTip, now: now) else { return }
+              let new = try? GridPuzzleSession(record: record, context: context, slideTip: slideTip, now: now, saver: saver) else { return }
         savedAt = record.updatedAt
         definition = new.definition
         title = new.title
@@ -324,6 +328,9 @@ final class GridPuzzleSession {
         }
     }
 
+    /// The person has read `saveError`. A later save that fails tells them again.
+    func acknowledgeSaveError() { saveError = nil }
+
     private func write(_ change: () throws -> Void) {
         guard !record.isDeleted, record.modelContext != nil else {
             saveError = "This puzzle has been deleted, so your latest change wasn't saved."
@@ -331,7 +338,7 @@ final class GridPuzzleSession {
         }
         do {
             try change()
-            try context.save()
+            try saver(context)
             saveError = nil
         } catch {
             saveError = "Your latest change couldn't be saved. \(error.localizedDescription)"

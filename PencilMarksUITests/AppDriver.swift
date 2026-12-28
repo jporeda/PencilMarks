@@ -22,6 +22,18 @@ struct AppDriver {
         return AppDriver(app: app)
     }
 
+    /// Ends the app as iOS does to free memory, then starts it again with all it had saved.
+    /// Only for an app started with `ownStore`.
+    func startAgain() {
+        app.terminate()
+        app.launchEnvironment["UITESTING_PUZZLE"] = nil
+        app.launchArguments.append("-uiTestingKeepStore")
+        app.launch()
+    }
+
+    /// The environment for a store on disk, which outlives the app.
+    static let ownStore = ["UITESTING_STORE_FILE": "walkthrough"]
+
     func checkRunning(_ step: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(app.state, .runningForeground, "The app stopped after: \(step)", file: file, line: line)
     }

@@ -31,6 +31,7 @@ struct PuzzlePageView: View {
             .frame(maxWidth: PuzzleRoom.widest)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(PageColor.page.ignoresSafeArea())
+            .saveErrorAlert(for: session)
     }
 
     @ViewBuilder

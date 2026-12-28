@@ -3,6 +3,12 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: A guided photo import is offered only on a series' New Puzzle screen.
+- 2026-12-27, Dana: The review's data-safety work (failed saves, series and import, reading what another device or version wrote) comes before iCloud is turned on. Why: those gaps can lose work once devices sync.
+- 2026-12-27, Dana: Swift 6 mode waits until saves write only what changed. Why: not two risky changes at once.
+- 2026-12-27, Morgan: The row of tags is the same for a whole visit to a page, so nothing moves; a tag made meanwhile is in the sheet.
+- 2026-12-27, Morgan: A list's heading names at most two tags, and of more says how many. Why: it always fits its two lines.
+- 2026-12-27, owner: Deleting a series deletes everything in it, puzzles and folders too. This replaces the 2026-12-26 notes saying that deleting one never changes a puzzle.
 - 2026-12-27, owner: A whole grid that slides has a small map in its empty corner; tapping a section there opens it.
 - 2026-12-27, owner: The whole grid's buttons are less wide, and Names is only its word, without "Aa". The arrows are small, with buttons in the room beside and above them. Lead: Names and Icons show that they are on by a darker fill and an outline, not a check mark.
 - 2026-12-27, dream team round 2 and lead: On the whole grid, long names at the side take two lines where that makes the squares clearly wider; all small buttons have one size of words; names whose icons look the same get two letters, there only.

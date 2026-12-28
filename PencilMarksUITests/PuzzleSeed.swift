@@ -89,10 +89,10 @@ struct PuzzleSeed: Encodable {
 
 extension AppDriver {
     /// Starts the app with one puzzle and opens it.
-    static func open(_ seed: PuzzleSeed, largestText: Bool = false, file: StaticString = #filePath,
-                     line: UInt = #line) throws -> AppDriver {
+    static func open(_ seed: PuzzleSeed, largestText: Bool = false, environment: [String: String] = [:],
+                     file: StaticString = #filePath, line: UInt = #line) throws -> AppDriver {
         let json = String(decoding: try JSONEncoder().encode(seed), as: UTF8.self)
-        let driver = launch(largestText: largestText, environment: ["UITESTING_PUZZLE": json])
+        let driver = launch(largestText: largestText, environment: environment.merging(["UITESTING_PUZZLE": json]) { $1 })
         if let series = seed.series {
             driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", series + ",")),
                        named: series, file: file, line: line)

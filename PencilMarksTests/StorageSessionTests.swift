@@ -111,7 +111,7 @@ struct StorageSessionTests {
         let labels = Set(Mirror(reflecting: try open()).children.compactMap(\.label))
         let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished",
                           "_place"]
-        let notSaved: Set = ["_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now",
+        let notSaved: Set = ["_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now", "saver",
                              "made", "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
                              "answerKey", "checkRun", "deletedClue", "savedAt",
                              "_$observationRegistrar"]
@@ -226,5 +226,41 @@ struct StorageSessionTests {
         try PuzzleStore(context: container.mainContext).delete(record)
         session.setMark(.no, at: cell(0, 0, 1, 0))
         #expect(session.saveError != nil)
+    }
+
+    /// A save that fails is told again each time, and the next one that works writes all of it.
+    @Test func whatCouldNotBeSavedGoesWithTheNextSave() throws {
+        var isFull = true
+        let session = try GridPuzzleSession(record: record, context: container.mainContext, saver: { context in
+            if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+            try context.save()
+        })
+        session.setNotes("first")
+        #expect(session.saveError != nil)
+        session.acknowledgeSaveError()
+        #expect(session.saveError == nil)
+        session.setMark(.no, at: cell(0, 0, 1, 0))
+        #expect(session.saveError != nil, "a second failure is told too")
+
+        isFull = false
+        session.setMark(.no, at: cell(0, 1, 1, 1))
+        #expect(session.saveError == nil)
+        let id = record.id
+        let saved = try #require(try ModelContext(container).fetch(FetchDescriptor<PuzzleRecord>(predicate: #Predicate { $0.id == id })).first)
+        let reopened = try GridPuzzleSession(record: saved, context: try #require(saved.modelContext))
+        #expect(reopened.notes == "first")
+        #expect(reopened.work.marks == session.work.marks)
+    }
+
+    /// Closing the app forgets the open puzzle, so the next start is on the title screen.
+    @Test func closingTheAppForgetsTheOpenPuzzle() throws {
+        let name = "closing-\(UUID().uuidString)"
+        let settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        settings.set(record.id.uuidString, forKey: AppCloseWatcher.openPuzzleKey)
+        let watcher = AppCloseWatcher()
+        watcher.settings = settings
+        watcher.applicationWillTerminate(.shared)
+        #expect(settings.string(forKey: AppCloseWatcher.openPuzzleKey) == nil)
     }
 }

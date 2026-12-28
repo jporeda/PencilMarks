@@ -22,7 +22,11 @@ struct PuzzleStore {
     /// previews. The store is kept in the person's private iCloud when the
     /// app has a CloudKit container and they are signed in; otherwise only
     /// on the device. A store that can't be opened with iCloud opens without.
-    static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
+    /// Given a file, the store is there and never in iCloud, for tests that start the app again.
+    static func makeContainer(inMemory: Bool = false, at file: URL? = nil) throws -> ModelContainer {
+        if let file {
+            return try ModelContainer(for: schema, configurations: ModelConfiguration(url: file, cloudKitDatabase: .none))
+        }
         if inMemory {
             return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         }

@@ -45,7 +45,7 @@ struct GridPuzzleScreen: View {
             // Pages change at once, so no tap is lost to an animation.
             .transaction(value: page) { $0.disablesAnimations = true }
             .onChange(of: session.check) { _, check in showSolved(check) }
-            .modifier(PuzzleSheets(session: session, puzzle: puzzle, isEditingNames: $isEditingNames,
+            .modifier(PuzzleSheets(session: session, puzzle: puzzle, isPageShown: page != nil, isEditingNames: $isEditingNames,
                                    isSeriesShown: $isSeriesShown, isOrganizing: $isOrganizing,
                                    isConfirmingRestart: $isConfirmingRestart))
     }
@@ -143,6 +143,8 @@ private struct PuzzleHelpLabel: View {
 private struct PuzzleSheets: ViewModifier {
     let session: GridPuzzleSession
     let puzzle: PuzzleRecord
+    /// Whether a page is over the grid. It shows its own alert.
+    let isPageShown: Bool
     @Binding var isEditingNames: Bool
     @Binding var isSeriesShown: Bool
     @Binding var isOrganizing: Bool
@@ -175,11 +177,6 @@ private struct PuzzleSheets: ViewModifier {
                 Text("Every mark is cleared and every clue is set back to not done. Your notes are kept. "
                     + "You can't undo this.")
             }
-            .alert("Couldn't save", isPresented: .constant(session.saveError != nil),
-                   presenting: session.saveError) { _ in
-                Button("OK") {}
-            } message: { message in
-                Text(message)
-            }
+            .saveErrorAlert(for: session, isCovered: isPageShown || isEditingNames || isSeriesShown || isOrganizing)
     }
 }

@@ -10,6 +10,8 @@ final class AppCloseWatcher: NSObject, UIApplicationDelegate {
     /// The saved id of the puzzle on screen, which `RootView` keeps.
     static let openPuzzleKey = "openPuzzle"
 
+    /// Where the open puzzle is kept.
+    var settings = UserDefaults.standard
     private var extraTime = UIBackgroundTaskIdentifier.invalid
 
     func application(_ application: UIApplication,
@@ -21,9 +23,9 @@ final class AppCloseWatcher: NSObject, UIApplicationDelegate {
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
-        UserDefaults.standard.removeObject(forKey: Self.openPuzzleKey)
+        settings.removeObject(forKey: Self.openPuzzleKey)
         // The app ends right after this, before a save in its own time.
-        UserDefaults.standard.synchronize()
+        settings.synchronize()
     }
 
     /// Keeps running as long as iOS allows, about half a minute, to still hear of being closed.

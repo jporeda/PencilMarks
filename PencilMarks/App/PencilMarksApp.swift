@@ -10,18 +10,11 @@ struct PencilMarksApp: App {
     private let container: Result<ModelContainer, Error>
 
     init() {
-        let inMemory = ProcessInfo.processInfo.arguments.contains("-uiTestingInMemoryStore")
         container = Result {
-            let container = try PuzzleStore.makeContainer(inMemory: inMemory)
             #if DEBUG
-            // Each walk-through starts as a new person would.
-            if inMemory {
-                for key in [WholeGridLabels.key, ClueLines.key, RemovedSuggestions.storageKey,
-                            AppCloseWatcher.openPuzzleKey] { UserDefaults.standard.removeObject(forKey: key) }
-            }
-            if inMemory { try UITestingPuzzle.addIfAsked(to: container) }
+            if let container = try UITestingStore.make() { return container }
             #endif
-            return container
+            return try PuzzleStore.makeContainer()
         }
     }
 

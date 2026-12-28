@@ -88,7 +88,12 @@ struct PuzzleHost: View {
                 return
             }
             puzzle = record
+            #if DEBUG
+            let opened = try GridPuzzleSession(record: record, context: modelContext,
+                                               saver: { try UITestingStore.save($0, notes: record.notes) })
+            #else
             let opened = try GridPuzzleSession(record: record, context: modelContext)
+            #endif
             // A clue deleted since the search changes nothing.
             if let clueID { opened.read(clueID) }
             session = opened
