@@ -71,10 +71,10 @@ struct SearchIndex: Sendable {
             let names = (try? decoder.decode(GridDefinition.self, from: text.definition))?.categories.flatMap(\.items) ?? []
             var places = [Place(reason: .title, entry: Entry(puzzle.title))]
             places += library.tags(of: puzzle).compactMap { tag in tags[tag.id].map { Place(reason: .tag(tag.id), entry: $0) } }
-            places += clues.enumerated().map { Place(reason: .clue($1.id), entry: Entry($1.text), number: $0 + 1) }
             if !text.notes.isEmpty { places.append(Place(reason: .notes, entry: Entry(text.notes))) }
             places += clues.enumerated().filter { !$1.note.isEmpty }
                 .map { Place(reason: .clueNote($1.id), entry: Entry($1.note), number: $0 + 1) }
+            places += clues.enumerated().map { Place(reason: .clue($1.id), entry: Entry($1.text), number: $0 + 1) }
             places += names.map { Place(reason: .itemName, entry: Entry($0)) }
             return IndexedPuzzle(puzzle: puzzle, places: places)
         }
@@ -103,27 +103,29 @@ struct SearchIndex: Sendable {
     // MARK: Puzzles
 
     private func findPuzzles(_ words: SearchWords, tags: [UUID], in seriesID: UUID?) throws -> [SearchResult] {
-        var found: [(puzzle: LibraryPuzzle, place: Place?, isArchived: Bool, rank: Int)] = []
+        var found: [(puzzle: LibraryPuzzle, place: Place?, second: Place?, isArchived: Bool, rank: Int)] = []
         for item in puzzles {
             try Task.checkCancellation()
             guard seriesID == nil || item.puzzle.seriesID == seriesID,
                   tags.allSatisfy(item.puzzle.filing.tagIDs.contains) else { continue }
-            var place: Place?
+            var place: Place?, second: Place?
             if !words.isEmpty {
                 guard let best = Self.bestPlace(for: words, in: item.places) else { continue }
                 place = best
+                second = Self.secondPlace(after: best, for: words, in: item.places)
             }
-            found.append((item.puzzle, place, library.isArchived(item.puzzle), place.map { Self.rank($0.reason) } ?? 0))
+            found.append((item.puzzle, place, second, library.isArchived(item.puzzle), place.map { Self.rank($0.reason) } ?? 0))
         }
         found.sort {
             if $0.isArchived != $1.isArchived { return $1.isArchived }
             if $0.rank != $1.rank { return $0.rank < $1.rank }
             return PuzzleSort.lastWorkedOn.isBefore($0.puzzle, $1.puzzle)
         }
-        return found.map { puzzle, place, isArchived, _ in
+        return found.map { puzzle, place, second, isArchived, _ in
             let names = [library.series(puzzle.seriesID)?.title, library.folder(of: puzzle)?.title]
             return SearchResult(id: puzzle.id, title: words.marked(puzzle.title), reason: place?.reason,
                                 reasonLine: place.flatMap { Self.line(for: $0, words) },
+                                secondLine: second.flatMap { Self.line(for: $0, words) },
                                 place: Self.placeText(names, isArchived: isArchived),
                                 isArchived: isArchived, seriesID: puzzle.seriesID)
         }
@@ -142,13 +144,25 @@ struct SearchIndex: Sendable {
         return best?.place
     }
 
+    /// What else to say of a puzzle, if it has as many of the words: the clue
+    /// beside a note, and a note beside the name or a tag. Many puzzles can
+    /// share a clue, and the person's own note tells them apart.
+    private static func secondPlace(after best: Place, for words: SearchWords, in places: [Place]) -> Place? {
+        let wantsClue = best.reason.isNote
+        guard wantsClue || best.reason.isNameOrTag else { return nil }
+        let others = places.filter { wantsClue ? $0.reason.isClue : $0.reason.isNote }
+        let count = words.count(in: best.entry.folded)
+        return others.first { words.count(in: $0.entry.folded) >= count }
+    }
+
+    /// The order of the list: names, tags and the person's notes, then the puzzles' own clues and names.
     private static func rank(_ reason: SearchReason) -> Int {
         switch reason {
         case .title: 0
         case .tag: 1
-        case .clue: 2
-        case .notes: 3
-        case .clueNote: 4
+        case .notes: 2
+        case .clueNote: 3
+        case .clue: 4
         case .itemName: 5
         }
     }
@@ -210,4 +224,22 @@ struct SearchIndex: Sendable {
         let parts = [place, isArchived ? "Archived" : ""].filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: ". ")
     }
+}
+
+private extension SearchReason {
+    var isNameOrTag: Bool {
+        switch self {
+        case .title, .tag: true
+        case .notes, .clueNote, .clue, .itemName: false
+        }
+    }
+
+    var isNote: Bool {
+        switch self {
+        case .notes, .clueNote: true
+        case .title, .tag, .clue, .itemName: false
+        }
+    }
+
+    var isClue: Bool { if case .clue = self { true } else { false } }
 }

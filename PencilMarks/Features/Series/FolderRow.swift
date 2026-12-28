@@ -1,5 +1,5 @@
 // One folder on a series' page: opens in place, and has "..." or, while
-// selecting, a circle for all its puzzles.
+// selecting, a circle for all its puzzles. It is as tall either way.
 
 import SwiftUI
 
@@ -17,6 +17,8 @@ enum SeriesPageAction {
     case archiveFolder(UUID)
     case bringBackFolder(UUID)
     case deleteFolder(UUID)
+    /// Every puzzle again, after a tag was chosen.
+    case showAll
 }
 
 /// The folder's row. Its puzzles are rows of their own under it.
@@ -82,9 +84,10 @@ struct FolderRow: View {
     private func tickButton(_ ticked: Set<UUID>, @ViewBuilder label: () -> some View) -> some View {
         let mark = PuzzleTicks.mark(of: group.puzzles.puzzleIDs, in: ticked)
         return Button(action: onTick) {
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 label()
-                SelectionCircle(mark: mark).padding(.trailing, 8)
+                // As wide as "...", so the name wraps the same.
+                SelectionCircle(mark: mark).frame(minWidth: 44)
             }
             .contentShape(.rect)
         }
@@ -109,7 +112,12 @@ struct FolderRow: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(group.folder.title).font(.headline).foregroundStyle(Color.primary)
-            Text(detail).quietText()
+            ZStack(alignment: .topLeading) {
+                // The words while selecting are fewer, and may take fewer lines.
+                if ticked != nil { Text(usualDetail).hidden() }
+                Text(detail)
+            }
+            .quietText()
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -120,8 +128,10 @@ struct FolderRow: View {
 
     private var detail: String {
         if let ticked { return PuzzleTicks.detail(of: group.puzzles.puzzleIDs, in: ticked) }
-        return (isArchived ? "Archived. " : "") + group.detail
+        return usualDetail
     }
+
+    private var usualDetail: String { (isArchived ? "Archived. " : "") + group.detail }
 
     // MARK: Choices
 

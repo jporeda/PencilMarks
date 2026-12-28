@@ -5,6 +5,7 @@ import SwiftUI
 
 /// Every tag, then New Tag. A tick means all the puzzles have it, a dash
 /// that some do. Tapping a dash gives it to all, tapping a tick removes it.
+/// While they show, a tag made meanwhile comes last and the others stay in place.
 struct TagBubbles: View {
     let library: LibraryContents
     let puzzleIDs: Set<UUID>
@@ -13,16 +14,18 @@ struct TagBubbles: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var order = KeptTagOrder()
     @State private var errorMessage: String?
 
     var body: some View {
         FlowLayout(isOnePerLine: typeSize.isAccessibilitySize) {
-            ForEach(library.tagShares(of: puzzleIDs)) { share in
+            ForEach(order.sorted(library.tagShares(of: puzzleIDs))) { share in
                 Bubble(title: share.tag.title, mark: share.state == .all ? .all : share.state == .some ? .some : .none,
                        spokenValue: share.state == .some ? "On \(share.count) of \(share.total)" : nil) { toggle(share) }
             }
             Bubble(title: "New Tag", symbol: "plus", isButton: true, action: onNew)
         }
+        .onChange(of: library.tags.map(\.id), initial: true) { order.follow(library.tags) }
         .background { ErrorAlert(message: $errorMessage) }
     }
 
@@ -44,7 +47,7 @@ struct SelectionTagsSheet: View {
 
     var body: some View {
         OrganizeSheet(title: "Tags for \(OrganizeWording.count(puzzleIDs.count, "Puzzle"))",
-                      note: "Tap to change. Saved right away.", undo: $undo) {
+                      note: Self.note(forPuzzles: puzzleIDs.count), undo: $undo) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     TagBubbles(library: library, puzzleIDs: puzzleIDs, onNew: { naming = .init(kind: .newTag(on: puzzleIDs)) },
@@ -60,5 +63,11 @@ struct SelectionTagsSheet: View {
             }
         }
         .nameBox($naming) { undo = $0 }
+    }
+
+    /// Stands under the title whatever is marked, so nothing moves when the first minus shows.
+    static func note(forPuzzles count: Int) -> String {
+        let saved = "Tap to change. Saved right away."
+        return count > 1 ? saved + "\nTick: on all of these. Minus: on some of these." : saved
     }
 }

@@ -110,6 +110,12 @@ struct SeriesPuzzleForm: Equatable, Sendable {
         return "\(shortest.name) has \(shortest.itemCountText), so \(most) is the most."
     }
 
+    /// How many items of a category can be picked, or nil when all of them can.
+    func pickLimitText(for list: SeriesList) -> String? {
+        let most = itemCountRange.upperBound
+        return list.items.count > most ? "You can pick up to \(most) from \(list.name)." : nil
+    }
+
     /// Why no other category can be ticked, or nil when one can or there is none.
     var categoryLimitText: String? {
         let most = GridDefinition.categoryCountRange.upperBound

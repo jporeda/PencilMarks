@@ -130,7 +130,11 @@ struct NameBox: View {
         }
         .ignoresSafeArea(.keyboard)
         .onAppear(perform: start)
-        .onChange(of: text) { draft = "\(request.draftKey)\n\(text)" }
+        .onChange(of: text) {
+            // Return can come with the last letters: then this runs after the
+            // name was saved, and would keep it for the next box.
+            if !isClosed { draft = "\(request.draftKey)\n\(text)" }
+        }
         .onChange(of: message) { _, new in
             if let new { AccessibilityNotification.Announcement(new).post() }
         }

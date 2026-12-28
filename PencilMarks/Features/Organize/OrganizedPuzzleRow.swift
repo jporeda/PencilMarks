@@ -24,9 +24,10 @@ struct OrganizedPuzzleRow: View {
             : AnyLayout(HStackLayout(spacing: 4))
         layout {
             Button(action: onOpen) {
-                HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     words(isLarge: isLarge)
-                    if let isSelected { SelectionCircle(mark: isSelected ? .all : .none).padding(.trailing, 8) }
+                    // As wide as "...", so the words wrap the same and the row keeps its height.
+                    if let isSelected { SelectionCircle(mark: isSelected ? .all : .none).frame(minWidth: 44) }
                 }
                 .contentShape(.rect)
             }

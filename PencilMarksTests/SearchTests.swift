@@ -72,17 +72,41 @@ struct SearchIndexTests {
     @Test func eachPuzzleIsFoundOnceWithItsFirstReasonInOrder() throws {
         let results = try Self.index().find(.init(text: "lantern"))
         #expect(results.puzzles.map(\.title.text)
-            == ["Lantern Light", "Manor 15", "Manor 14", "Alone", "Late", "Shed", "Lantern Shed"])
-        #expect(results.puzzles.map(\.reason) == [.title, .clue(Self.clue.id), .clue(Self.clue.id), .notes, .clueNote(Self.noted.id), .itemName, .title])
+            == ["Lantern Light", "Alone", "Late", "Manor 14", "Manor 15", "Shed", "Lantern Shed"])
+        #expect(results.puzzles.map(\.reason) == [.title, .notes, .clueNote(Self.noted.id), .clueNote(Self.noted.id), .clue(Self.clue.id), .itemName, .title])
         #expect(results.puzzles.map(\.reasonLine?.text) == [
-            nil, "Clue 1: Cy did not carry the Lantern.", "Clue 2: Cy did not carry the Lantern.", "Note: “Look at the lantern”",
-            "Note on clue 2: “or the lantern?”", "Has the name Lanterna", nil
+            nil, "Note: “Look at the lantern”", "Note on clue 2: “or the lantern?”", "Note on clue 1: “or the lantern?”",
+            "Clue 1: Cy did not carry the Lantern.", "Has the name Lanterna", nil
         ])
-        #expect(results.puzzles.map(\.place) == ["Manor", "Manor", "Manor, Chapter Two", nil, nil, nil, "Manor. Archived"])
-        #expect(results.puzzles[1].reasonLine?.found == ["Lantern"] && results.puzzles[0].title.found == ["Lantern"])
+        #expect(results.puzzles.map(\.place) == ["Manor", nil, nil, "Manor, Chapter Two", "Manor", nil, "Manor. Archived"])
+        #expect(results.puzzles[4].reasonLine?.found == ["Lantern"] && results.puzzles[0].title.found == ["Lantern"])
+        #expect(results.puzzles[3].secondLine?.text == "Clue 2: Cy did not carry the Lantern.")
         #expect(results.puzzlesHeading == "7 puzzles for “lantern”")
         #expect(results.series.map(\.reasonLine?.text) == ["Has the name Lantern"])
         #expect(results.folders.map(\.place) == ["Farm. Archived"], "its series is archived")
+    }
+
+    /// Twelve puzzles share a clue; the one the person wrote about must stand out.
+    @Test func aNoteComesBeforeThePuzzlesWithOnlyTheClueAndIsShownWithIt() throws {
+        let clue = Clue(text: "Cy goes with Lantern.")
+        let clues = try JSONEncoder().encode([clue])
+        let puzzles = (1...12).map { Self.puzzle("Manor \($0)", worked: Double($0)) } + [Self.puzzle("Lantern Hall")]
+        var texts = Dictionary(uniqueKeysWithValues: puzzles.map { ($0.id, SearchSource.StoredText(clues: clues)) })
+        texts[puzzles[6].id]?.notes = "Is the lantern Ada's?"
+        texts[puzzles[12].id]?.notes = "Try the lantern first."
+        let index = try SearchIndex(SearchSource(library: LibraryContents(puzzles: puzzles), puzzleTexts: texts))
+        let found = try index.find(.init(text: "lantern")).puzzles
+        #expect(found.map(\.title.text).prefix(4) == ["Lantern Hall", "Manor 7", "Manor 12", "Manor 11"])
+        #expect(found[0].reasonLine == nil && found[0].secondLine?.text == "Note: “Try the lantern first.”")
+        #expect(found[1].reasonLine?.text == "Note: “Is the lantern Ada's?”" && found[1].reason == .notes, "a tap opens the notes")
+        #expect(found[1].secondLine?.text == "Clue 1: Cy goes with Lantern." && found[1].secondLine?.found == ["Lantern"])
+        #expect(found.dropFirst(2).allSatisfy { $0.secondLine == nil })
+        #expect(SearchResultText.spoken(found[1]) == "Manor 7, Note: “Is the lantern Ada's?”, Clue 1: Cy goes with Lantern.")
+
+        let both = try index.find(.init(text: "manor lantern")).puzzles
+        #expect(both.first { $0.title.text == "Manor 7" }?.secondLine?.text == "Note: “Is the lantern Ada's?”")
+        let clueOnly = try index.find(.init(text: "cy lantern")).puzzles
+        #expect(clueOnly.allSatisfy { $0.reasonLine?.text == "Clue 1: Cy goes with Lantern." }, "a place with every word is the reason")
     }
 
     @Test func everyWordMustBeInTheSamePuzzle() throws {
@@ -119,7 +143,7 @@ struct SearchIndexTests {
 
     @Test func oneSeriesOnly() throws {
         let results = try Self.index().find(.init(text: "lantern", seriesID: Self.manor.id))
-        #expect(results.puzzles.map(\.title.text) == ["Lantern Light", "Manor 15", "Manor 14", "Lantern Shed"])
+        #expect(results.puzzles.map(\.title.text) == ["Lantern Light", "Manor 14", "Manor 15", "Lantern Shed"])
         #expect(results.series.isEmpty && results.folders.isEmpty)
     }
 

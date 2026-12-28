@@ -29,7 +29,7 @@ struct SeriesDetailScreen: View {
     @Query private var tags: [TagRecord]
     let settings: SeriesPageSettings
     /// The tags the page is filtered by, for this visit.
-    @State private var chosenTags: Set<UUID> = []
+    @State var chosenTags: Set<UUID> = []
     /// An archived folder the person came here to see, listed with the others.
     @State var archivedFolderID: UUID?
     /// The series' name being typed, if any.
@@ -154,24 +154,27 @@ struct SeriesDetailScreen: View {
             .disabled(isSelecting(page))
             .opacity(isSelecting(page) ? 0.4 : 1)
             Section { tools(page, seriesName: series.name, library) }
-            SeriesPuzzleSections(page: page, hasFolders: !library.folders(in: seriesID).isEmpty, settings: settings, perform: perform)
+            SeriesPuzzleSections(page: page, hasFolders: !library.folders(in: seriesID).isEmpty,
+                                 isFiltered: !chosenTags.isDisjoint(with: library.tags.map(\.id)), settings: settings, perform: perform)
         }
     }
 
     /// The search field, the tags and the three buttons, in one row of the
     /// list, so the tags' sheet stays open whatever happens to the list.
+    /// The buttons keep their room while selecting, so no row moves.
     private func tools(_ page: SeriesPage, seriesName: String, _ library: LibraryContents) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let isSelecting = isSelecting(page)
+        return VStack(alignment: .leading, spacing: 12) {
             SeriesSearchButton(seriesName: seriesName) { openPlace(.search(series: seriesID)) }
             TagRow(library: library, seriesID: seriesID, chosen: $chosenTags) { undo = $0 }
-            if !isSelecting(page) {
-                SeriesToolButtons(isFiltered: !chosenTags.isDisjoint(with: library.tags.map(\.id)), isArchived: page.series.archivedAt != nil,
-                                  sort: settings.$sort, showsFolders: settings.$showsFolders,
-                                  onNewFolder: { naming = .init(kind: .newFolder(series: seriesID, with: [])) },
-                                  onShowAll: { chosenTags = [] }, onSelect: startSelecting)
-            } else if typeSize.isAccessibilitySize {
+            if isSelecting, typeSize.isAccessibilitySize {
                 // The bar has no room for it at this size.
                 Text(selectedText(page)).font(.headline).accessibilityAddTraits(.isHeader)
+            } else {
+                SeriesToolButtons(isArchived: page.series.archivedAt != nil, sort: settings.$sort, showsFolders: settings.$showsFolders,
+                                  onNewFolder: { naming = .init(kind: .newFolder(series: seriesID, with: [])) }, onSelect: startSelecting)
+                    .disabled(isSelecting)
+                    .opacity(isSelecting ? 0.4 : 1)
             }
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))

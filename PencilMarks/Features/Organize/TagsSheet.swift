@@ -4,6 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Every tag with how much it is used. Ticking one filters the page behind.
+/// A tag made here comes last until the sheet closes, so no row moves.
 struct TagsSheet: View {
     let library: LibraryContents
     let seriesID: UUID?
@@ -13,6 +14,7 @@ struct TagsSheet: View {
     @Binding var undo: OrganizeUndo?
 
     @Environment(\.modelContext) private var modelContext
+    @State private var order = KeptTagOrder()
     @State private var naming: NameBoxRequest?
     @State private var errorMessage: String?
 
@@ -24,13 +26,14 @@ struct TagsSheet: View {
                         .foregroundStyle(PageColor.link)
                 }
                 Section {
-                    ForEach(library.tagUses(in: seriesID)) { row($0) }
+                    ForEach(order.sorted(library.tagUses(in: seriesID))) { row($0) }
                 } footer: {
                     Text(chosen == nil ? "All your series share these tags."
                          : "Tick tags to see only puzzles that have them. All your series share these tags.")
                 }
             }
         }
+        .onChange(of: library.tags.map(\.id), initial: true) { order.follow(library.tags) }
         .nameBox($naming) { undo = $0 }
         .background { ErrorAlert(message: $errorMessage) }
     }

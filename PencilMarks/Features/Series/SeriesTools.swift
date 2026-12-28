@@ -31,14 +31,11 @@ struct SeriesSearchButton: View {
 
 /// Three equal buttons beside each other, or under each other at the largest text sizes.
 struct SeriesToolButtons: View {
-    /// While a tag is chosen the first button shows all puzzles again.
-    let isFiltered: Bool
     /// An archived series can only be sorted.
     let isArchived: Bool
     @Binding var sort: PuzzleSort
     @Binding var showsFolders: Bool
     let onNewFolder: () -> Void
-    let onShowAll: () -> Void
     let onSelect: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -46,11 +43,7 @@ struct SeriesToolButtons: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            if isFiltered {
-                button("Show All", symbol: "xmark", action: onShowAll)
-            } else if !isArchived {
-                button("New Folder", symbol: "folder.badge.plus", action: onNewFolder)
-            }
+            if !isArchived { button("New Folder", symbol: "folder.badge.plus", action: onNewFolder) }
             Menu {
                 Picker("Sort puzzles by", selection: $sort) {
                     ForEach(PuzzleSort.allCases, id: \.self) { Text($0.title).tag($0) }

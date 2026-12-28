@@ -31,7 +31,7 @@ struct MakeItemsPage: View {
             } header: {
                 Text("\(picked.count) picked, \(form.itemCount - picked.count) at random").textCase(nil)
             } footer: {
-                Text(form.itemLimitText ?? "A puzzle can have up to \(form.itemCountRange.upperBound) from each category.")
+                if let limit = form.pickLimitText(for: list) { Text(limit) }
             }
         }
         // Starts at the top for each category.

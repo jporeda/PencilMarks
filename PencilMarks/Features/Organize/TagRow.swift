@@ -1,9 +1,10 @@
-// The line of tags over a list of puzzles, and the sheet with all of them.
+// The line of tags over a list of puzzles, whose last button opens the sheet with all of them.
 
 import SwiftUI
 
 /// One line that never slides: the tags used most here, only as many as fit
-/// whole, then "All Tags", which opens the sheet. Tapping a tag filters.
+/// whole, then "All Tags", which opens the sheet. Tapping a tag filters. The
+/// tags keep their places while the page is open, chosen or not.
 struct TagRow: View {
     let library: LibraryContents
     /// The series whose page it is on; nil for every puzzle.
@@ -13,8 +14,7 @@ struct TagRow: View {
     let onDone: (OrganizeUndo) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// The order while the row is on screen, so no tag moves under the finger.
-    @State private var order: [UUID] = []
+    @State private var order = KeptTagOrder()
     @State private var isShowingAll = false
     @State private var undo: OrganizeUndo?
 
@@ -24,26 +24,30 @@ struct TagRow: View {
             if !library.tags.isEmpty { line }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear(perform: sort)
+        .onChange(of: library.tags.map(\.id), initial: true) { order = currentOrder }
         .sheet(isPresented: $isShowingAll, onDismiss: closed) {
             TagsSheet(library: library, seriesID: seriesID, chosen: $chosen, undo: $undo)
         }
     }
 
     @ViewBuilder private var line: some View {
+        let tags = currentOrder.sorted(library.tags)
         if typeSize.isAccessibilitySize {
-            allTags
+            allTags(tags)
         } else {
-            let tags = tagsInOrder
             ViewThatFits(in: .horizontal) {
-                ForEach((0...tags.count).reversed(), id: \.self) { count in
+                // More would never fit, so the rest aren't tried.
+                ForEach((0...min(tags.count, 8)).reversed(), id: \.self) { count in
                     HStack(spacing: 8) {
                         ForEach(tags.prefix(count)) { tag in
-                            Bubble(title: tag.title, mark: chosen.contains(tag.id) ? .all : .none, minHeight: 36) { toggle(tag.id) }
+                            Bubble(title: tag.title, mark: chosen.contains(tag.id) ? .all : .none, minHeight: 36) {
+                                chosen.formSymmetricDifference([tag.id])
+                            }
                         }
-                        allTags
+                        allTags(Array(tags.dropFirst(count)))
                     }
-                    .fixedSize()
+                    // Alone it can be as wide as the line, and then its words wrap.
+                    .fixedSize(horizontal: count > 0, vertical: true)
                     // Room for the badges, which stand out a little.
                     .padding(.trailing, 5)
                 }
@@ -51,43 +55,44 @@ struct TagRow: View {
         }
     }
 
-    private var allTags: some View {
-        Bubble(title: "All Tags", symbol: "tag", isButton: true, minHeight: 36) { isShowingAll = true }
+    /// The button to the sheet, which stands for the tags that have no bubble of their own.
+    private func allTags(_ others: [LibraryTag]) -> some View {
+        let chosenOthers = others.filter { chosen.contains($0.id) }.map(\.title)
+        return Bubble(title: AllTagsWording.title(chosen: chosenOthers), symbol: "tag", mark: chosenOthers.isEmpty ? .none : .all,
+                      isButton: true, minHeight: 36, otherTitles: AllTagsWording.possibleTitles(for: others.map(\.title)),
+                      spokenTitle: AllTagsWording.plain, spokenValue: OrganizeWording.list(chosenOthers)) { isShowingAll = true }
     }
 
-    /// More would never fit, so the rest aren't tried.
-    private var tagsInOrder: [LibraryTag] {
-        TagRowOrder.shown(order.isEmpty ? TagRowOrder.make(library, in: seriesID, chosen: chosen) : order, in: library)
-    }
-
-    private func sort() { order = TagRowOrder.make(library, in: seriesID, chosen: chosen) }
-
-    private func toggle(_ id: UUID) {
-        // Kept as it is seen now, for a row that has not appeared yet.
-        if order.isEmpty { sort() }
-        chosen.formSymmetricDifference([id])
+    /// The most used first, then any made since.
+    private var currentOrder: KeptTagOrder {
+        var order = order
+        if order.ids.isEmpty { order.follow(library.mostUsedTags(in: seriesID).map(\.tag)) }
+        order.follow(library.tags)
+        return order
     }
 
     private func closed() {
-        sort()
         if let undo { onDone(undo) }
         undo = nil
     }
 }
 
-/// Which tags the row shows first.
-enum TagRowOrder {
-    static let limit = 8
+/// What the button after the tags says.
+enum AllTagsWording {
+    static let plain = "All Tags"
+    /// A longer name would take the room of the tags before it.
+    private static let longestName = 20
 
-    /// The chosen tags, then those used most.
-    static func make(_ library: LibraryContents, in seriesID: UUID?, chosen: Set<UUID>) -> [UUID] {
-        let ids = library.mostUsedTags(in: seriesID).map(\.id)
-        return ids.filter(chosen.contains) + ids.filter { !chosen.contains($0) }
+    /// Names the chosen tag that has no bubble in the row, or says how many there are.
+    static func title(chosen: [String]) -> String {
+        guard let first = chosen.first else { return plain }
+        if chosen.count == 1, first.count <= longestName { return first }
+        return chosen.count == 1 ? "1 Other" : "\(chosen.count) Others"
     }
 
-    /// An earlier order applied to the tags there are now: new ones last, deleted ones left out.
-    static func shown(_ order: [UUID], in library: LibraryContents) -> [LibraryTag] {
-        let known = Set(order)
-        return Array((order.compactMap(library.tag) + library.tags.filter { !known.contains($0.id) }).prefix(limit))
+    /// Everything it can come to say of these tags. It is as wide as the
+    /// widest from the start, so choosing one moves nothing.
+    static func possibleTitles(for others: [String]) -> [String] {
+        Set(others.filter { $0.count <= longestName } + [plain] + (others.count > 1 ? ["\(others.count) Others"] : [])).sorted()
     }
 }

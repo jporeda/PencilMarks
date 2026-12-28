@@ -21,6 +21,7 @@ extension SeriesDetailScreen {
             run { try $0.archive(LibrarySelection(folders: [id])) }
         case .bringBackFolder(let id): bringBack(LibrarySelection(folders: [id]))
         case .deleteFolder(let id): deleteFolder(id)
+        case .showAll: chosenTags = []
         }
     }
 

@@ -63,6 +63,7 @@ struct MakeSheet<Choices: View>: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(PageColor.solid)
             .controlSize(.large)
             .disabled(maker.phase != .choosing || !isReady)
         }
