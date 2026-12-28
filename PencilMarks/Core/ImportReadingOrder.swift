@@ -16,6 +16,8 @@ struct ImportTextBox: Hashable, Sendable {
 
     var maxX: Double { x + width }
     var midY: Double { y + height / 2 }
+    /// How wide one of its letters is, on average.
+    var letterWidth: Double { width / Double(max(text.count, 1)) }
 }
 
 /// Orders text boxes into lines.

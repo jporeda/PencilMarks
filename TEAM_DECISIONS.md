@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, Morgan: On a photographed page with the values between the name and the sentences, a name's last line is its value when its words say so, when another card has the same line, or when its letters are narrower. Most cards must have one, and a card without one is asked about. Why: these pages have no dots, and the height of a line says little when the photo is askew. A colon doesn't count as saying so, as a title over clues can have one.
 - 2026-12-28, owner: On the whole grid the Names and Zoom buttons change places. Zoom is beside the up arrow, across from Icons, and Names is where Zoom was.
 - 2026-12-28, Rosie, from the architecture review: One main button (`PageButtonStyle`), one grey for words (`PageColor.quietText`), one round tick (`SelectionCircle`) and one dark Undo bar (`UndoBar`), also for a deleted item and a removed property. Why: there were four buttons, three greys and two Undo bars for the same things.
 - 2026-12-28, Rosie, from the architecture review: The asset AccentColor is the blue of `PageColor.link`, and a test keeps them equal. Why: it was empty, so what the system tints had another blue than the pages.

@@ -605,8 +605,10 @@ The sheets are in `Features/Transfer/`.
 `TextRecognizer` gives the lines of a picture and, for a page laid out in
 cards, a `PageCards` (`Core/CardPage.swift`): the heading, and for each card its
 name, sentences and line of values. A page can also have cards
-with just a drawing and a name, or with the drawing and name to the left of the
-text. `PagePictures` cuts out the drawings, which
+with just a drawing and a name, with the drawing and name to the left of the
+text, or with everything one under another: drawing, name, values, sentences.
+The last often has no dots, so `findValuesUnderNames` tells the values from the
+name's last line by their words, or by their smaller letters. `PagePictures` cuts out the drawings, which
 become an `ItemIcon.picture`, and the words that are unclear. A line is unclear when a second reading
 differs, or when `KnownWords` lacks one of its words. `CategoryImport`
 makes names and values of them with the rules in `CardWords`, and lists what to

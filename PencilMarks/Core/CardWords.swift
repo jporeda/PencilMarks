@@ -9,7 +9,7 @@ enum CardWords {
     static func category(for heading: String) -> String? {
         let words = Set(ItemIcon.words(in: heading))
         func has(_ some: String...) -> Bool { !words.isDisjoint(with: some) }
-        if has("where") { return "Location" }
+        if has("where", "location", "locations") { return "Location" }
         if has("who") { return "People" }
         if has("why") { return "Motive" }
         if has("when") { return "Time" }

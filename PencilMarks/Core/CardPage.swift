@@ -2,7 +2,8 @@
 // card has a drawing, the item's name in capitals, some sentences about it,
 // and a line of values in capitals with dots between them. A page can also
 // have cards with just a drawing and a name, or, often for people, cards with
-// the drawing and the name under it on the left and the rest on the right.
+// the drawing and the name under it on the left and the rest on the right. Or
+// everything is one under another: the drawing, the name, the values, the sentences.
 
 import Foundation
 
@@ -32,6 +33,12 @@ struct PageArea: Hashable, Sendable {
         minY = min(minY, other.minY)
         maxX = max(maxX, other.maxX)
         maxY = max(maxY, other.maxY)
+    }
+
+    /// As wide as the other, around its own middle.
+    func widened(to other: PageArea) -> PageArea {
+        let middle = (minX + maxX) / 2, half = max(other.maxX - other.minX, maxX - minX) / 2
+        return PageArea(minX: middle - half, minY: minY, maxX: middle + half, maxY: maxY)
     }
 
     /// Whether some of it is above or below the other.
@@ -103,9 +110,15 @@ struct PageCards: Hashable, Sendable {
             }
         }
         let hasNamesOnLeft = Self.joinNamesOnLeft(&blocks)
+        Self.joinValuesWithoutName(&blocks)
+        Self.findValuesUnderNames(&blocks)
+        let isStacked = blocks.contains(where: \.hasValuesOverNotes)
+        // A card whose values couldn't be read is laid out as the others are.
+        if isStacked { for index in blocks.indices where blocks[index].values.isEmpty { blocks[index].hasValuesOverNotes = true } }
         // A page of clues can have words in capitals; only cards have lines of values under them.
         hasNamesOnly = !blocks.contains { !$0.values.isEmpty }
         if hasNamesOnly, blocks.contains(where: \.title.isEmpty) || blocks.contains(where: { !$0.notes.isEmpty }) { return nil }
+        let all = blocks.map(\.area) + question.map(PageArea.init)
         if !question.isEmpty {
             heading = Self.read(question)
         } else if let first = blocks.first, !first.title.isEmpty, first.values.isEmpty, blocks.dropFirst().allSatisfy({ $0.area.minY > first.titleArea.maxY }) {
@@ -125,9 +138,10 @@ struct PageCards: Hashable, Sendable {
         cards = Self.inRows(blocks.filter { !$0.values.isEmpty || !$0.title.isEmpty && !$0.notes.isEmpty }).map { block in
             var card = block.card
             if hasNamesOnLeft { card.drawingArea = Self.overName(block) }
+            if block.hasValuesOverNotes { card.drawingArea = Self.overStack(block, others: all) }
             return card
         }
-        if !hasNamesOnLeft { placeDrawingsOfUnread(blocks) }
+        if !hasNamesOnLeft, !isStacked { placeDrawingsOfUnread(blocks) }
         if cards.isEmpty { return nil }
     }
 
@@ -168,6 +182,56 @@ struct PageCards: Hashable, Sendable {
         }
         blocks = names + bodies
         return true
+    }
+
+    /// On a page with the values between the name and the sentences, a line of
+    /// values and the sentences under it are one card, also when its name couldn't be read.
+    private static func joinValuesWithoutName(_ blocks: inout [Block]) {
+        guard blocks.contains(where: \.hasValuesOverNotes) else { return }
+        for index in blocks.indices.reversed() where blocks[index].title.isEmpty && blocks[index].values.isEmpty {
+            guard let note = blocks[index].notes.first, let own = blocks[..<index].lastIndex(where: { $0.area.sharesColumn(with: blocks[index].area) }),
+                  blocks[own].title.isEmpty, blocks[own].notes.isEmpty, let last = blocks[own].values.last,
+                  note.y - (last.y + last.height) < max(note.height, last.height) * 3 else { continue }
+            blocks[index].notes.forEach { blocks[own].addNote($0) }
+            blocks[own].placeTitleOverValues()
+            blocks.remove(at: index)
+        }
+    }
+
+    /// On a page with the values between the name and the sentences, the last
+    /// line in capitals of each card is its values, though it has no dots.
+    private static func findValuesUnderNames(_ blocks: inout [Block]) {
+        let cards = blocks.indices.filter { !blocks[$0].title.isEmpty && !blocks[$0].notes.isEmpty }
+        guard !blocks.contains(where: { !$0.values.isEmpty && !$0.hasValuesOverNotes }) else { return }
+        let lastLines = cards.compactMap { blocks[$0].title.last?.text.nameKey }
+        /// Whether the words themselves say that they are a value.
+        func says(_ line: ImportTextBox) -> Bool {
+            // Anything can have a colon, also the title over a page of clues.
+            CardWords.meaning(of: line.text) != nil && !line.text.contains(":") || lastLines.count { $0 == line.text.nameKey } > 1
+        }
+        let found = cards.filter { index in
+            guard let first = blocks[index].title.first, let last = blocks[index].title.last, blocks[index].title.count > 1 else { return false }
+            // Values are printed smaller. The width of a letter says so also when the photo is askew.
+            return says(last) || last.letterWidth < first.letterWidth * 0.85
+        }
+        guard found.contains(where: { blocks[$0].title.last.map(says) == true }) || found.count > 1,
+              (found.count + cards.count { blocks[$0].hasValuesOverNotes }) * 2 > cards.count else { return }
+        for index in cards {
+            guard let last = blocks[index].title.last, found.contains(index) || blocks[index].title.count == 1 && says(last) else { continue }
+            blocks[index].title.removeLast()
+            blocks[index].values = [last]
+            blocks[index].hasValuesOverNotes = true
+            if blocks[index].title.isEmpty { blocks[index].placeTitleOverValues() }
+        }
+    }
+
+    /// Where the drawing is on a card with everything one under another: in
+    /// the middle over the name, up to what is above it.
+    private static func overStack(_ block: Block, others: [PageArea]) -> PageArea? {
+        let name = block.titleArea, line = (block.values.first ?? block.notes.first)?.height ?? 0
+        let above = others.filter { $0.sharesColumn(with: name) && $0.maxY <= name.minY }.map(\.maxY).max() ?? 0
+        let top = max(above, name.minY - line * 6.5)
+        return name.minY - top > line * 2 ? PageArea(minX: name.minX, minY: top, maxX: name.maxX, maxY: name.minY).widened(to: block.area) : nil
     }
 
     /// Where the drawing over a name is: from the top of the sentences to the
@@ -253,6 +317,8 @@ struct PageCards: Hashable, Sendable {
         var values: [ImportTextBox] = []
         /// Where the title is when it couldn't be read, if the page's other cards tell.
         var missingTitle: PageArea?
+        /// The values stand between the title and the sentences, or would if they were read.
+        var hasValuesOverNotes = false
 
         var titleArea: PageArea {
             guard let first = title.first else {
@@ -266,11 +332,13 @@ struct PageCards: Hashable, Sendable {
 
         /// Whether a sentence is this card's. One far below the last line is another card's.
         func takesNote(_ box: ImportTextBox) -> Bool {
-            guard values.isEmpty, let last = notes.last ?? title.last else { return false }
+            let isOverNotes = hasValuesOverNotes || notes.isEmpty && !title.isEmpty
+            guard values.isEmpty || isOverNotes, let last = notes.last ?? values.last ?? title.last else { return false }
             return box.y - (last.y + last.height) < max(box.height, last.height) * 3
         }
 
         mutating func addNote(_ box: ImportTextBox) {
+            if !values.isEmpty { hasValuesOverNotes = true }
             notes.append(box)
             area.include(PageArea(box))
         }
@@ -280,8 +348,16 @@ struct PageCards: Hashable, Sendable {
             area.include(PageArea(box))
         }
 
+        /// A title that couldn't be read is just over the values when those are over the sentences.
+        mutating func placeTitleOverValues() {
+            guard let first = values.first else { return }
+            missingTitle = PageArea(minX: area.minX, minY: max(first.y - first.height * 1.8, 0),
+                                    maxX: area.maxX, maxY: max(first.y - first.height * 0.3, 0))
+        }
+
         /// Whether a line in capitals is this card's line of values, or goes on from it.
         func takesValues(_ box: ImportTextBox) -> Bool {
+            if hasValuesOverNotes { return false }
             if let last = values.last {
                 // After a dot at the end of a line there is more.
                 let goesOn = last.text.trimmed.last.map { "•·●∙‧・|".contains($0) } == true
@@ -313,13 +389,17 @@ struct PageCards: Hashable, Sendable {
                 name: title.isEmpty ? ReadText(text: "", isUnclear: true, area: name) : PageCards.read(title),
                 notes: Self.sentences(notes),
                 values: parts.compactMap { part in line.map { ReadText(text: part.trimmed, isUnclear: $0.isUnclear, area: $0.area) } },
-                missingValues: line == nil ? ReadText(text: "", isUnclear: true, area: areaBelow) : nil,
+                missingValues: line == nil ? ReadText(text: "", isUnclear: true, area: areaOfValues) : nil,
                 // Without room for a drawing the name starts where the other lines do.
                 drawingArea: side > 0.04 ? PageArea(minX: area.minX, minY: middle, maxX: name.minX, maxY: middle) : nil)
         }
 
-        private var areaBelow: PageArea {
-            PageArea(minX: area.minX, minY: area.maxY, maxX: area.maxX, maxY: min(area.maxY + (notes.last?.height ?? 0.02) * 6, 1))
+        /// Where the values are when they couldn't be read.
+        private var areaOfValues: PageArea {
+            if hasValuesOverNotes, let note = notes.first {
+                return PageArea(minX: area.minX, minY: titleArea.maxY, maxX: area.maxX, maxY: max(note.y, titleArea.maxY))
+            }
+            return PageArea(minX: area.minX, minY: area.maxY, maxX: area.maxX, maxY: min(area.maxY + (notes.last?.height ?? 0.02) * 6, 1))
         }
 
         /// The lines as running text. A word split at the end of a line is joined.
