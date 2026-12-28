@@ -116,7 +116,8 @@ struct GuidedSaveTests {
         #expect(throws: PuzzleStoreError.self) { try store.saveGuidedPuzzle(Guided.ready(), inSeriesWithID: UUID()) }
     }
 
-    /// Two names on the page that are both kept as one item of the series make a puzzle with that item twice.
+    /// Two names on the page that are both kept as one item of the series would make a puzzle
+    /// with that item twice, so the person is asked again and nothing is saved.
     @Test func aPuzzleThatCantBeMadeLeavesItsSeriesAndWhatElseWaitsInTheContext() throws {
         let series = try store.createSeries(named: "Manor", lists: [SeriesList(name: "People", items: ["Benn"])])
         let other = try store.createSeries(named: "Other")
@@ -131,11 +132,11 @@ struct GuidedSaveTests {
             guard case .name(let name, _) = difference.kind else { continue }
             work.edit(people.id) { $0.choose(.keep, for: name) }
         }
-        #expect(work.blocks(lists: try series.series().lists).isEmpty)
+        #expect(!work.blocks(lists: try series.series().lists).isEmpty)
         let before = (lists: series.listsData, updated: series.updatedAt, isSetUp: series.isSetUp)
         other.title = "Renamed, not saved yet"
 
-        #expect(throws: PuzzleStoreError.self) { try store.saveGuidedPuzzle(work, inSeriesWithID: series.id) }
+        #expect(throws: GuidedSaveProblem.differences([people.id])) { try store.saveGuidedPuzzle(work, inSeriesWithID: series.id) }
         #expect(series.listsData == before.lists && series.updatedAt == before.updated && series.isSetUp == before.isSetUp)
         #expect(try store.puzzles(in: series).isEmpty)
         #expect(other.title == "Renamed, not saved yet", "only this series is put back")

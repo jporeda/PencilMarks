@@ -29,7 +29,8 @@ struct GuidedCategoryContent: View {
                     row(item, in: category, list: list)
                     if item.id != items.last?.id { GuidedRowLine() }
                 }
-                if category.origin != .saved, needsMore(category) { moreRows(hasItems: !items.isEmpty) }
+                // Always there: a photo can miss an item without the app knowing.
+                if category.origin != .saved { moreRows(hasItems: !items.isEmpty) }
             }
             if let count = model.work.countToUse(from: id) { useCount(count) }
             if category.isIn { takeOut(category) }
@@ -124,10 +125,6 @@ struct GuidedCategoryContent: View {
             return column.name.trimmed.isEmpty ? value : "\(column.name.trimmed): \(value)"
         }
         return values.isEmpty ? item.notes.trimmed : values.joined(separator: ". ")
-    }
-
-    private func needsMore(_ category: GuidedCategory) -> Bool {
-        if case .tooFew = model.work.countProblem(for: id) { true } else { category.found.items.isEmpty }
     }
 
     @ViewBuilder private func moreRows(hasItems: Bool) -> some View {

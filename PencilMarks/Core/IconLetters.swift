@@ -3,7 +3,8 @@
 import Foundation
 
 /// Two letters for each name that shares its symbol or letter with another
-/// name of its category, such as three rooms that all got a door.
+/// name of its category, such as three rooms that all got a door, or whose
+/// letter would leave out the number it starts with.
 enum IconLetters {
     /// Names with an icon of their own, or with a drawing from a page, have no letters here.
     static func pairs(for definition: GridDefinition, icons: [ItemRef: ItemIcon]) -> [ItemRef: String] {
@@ -15,7 +16,10 @@ enum IconLetters {
             let numbers = category.items.map(number)
             var taken: Set<String> = []
             for ref in refs {
-                guard let look = look(of: icons[ref], name: category.items[ref.item]), looks[look, default: []].count > 1 else { continue }
+                guard let look = look(of: icons[ref], name: category.items[ref.item]) else { continue }
+                // A letter alone would be the P of "9 pm", without its number.
+                let hidesNumber = icons[ref]?.isLetter == true && numbers[ref.item] != nil
+                guard looks[look, default: []].count > 1 || hidesNumber else { continue }
                 let own = numbers[ref.item].flatMap { number in numbers.count { $0 == number } == 1 ? [number] : nil } ?? []
                 let choices = own + choices(for: category.items[ref.item])
                 guard let pair = choices.first(where: { !taken.contains($0) }) ?? choices.first else { continue }

@@ -348,7 +348,7 @@ and `+Check`. The rules and all wording are in `Core/`.
   higher than wide. `WholeGridCorner` cuts the corner the staircase leaves empty into
   one cell for each button and arrow, in the way whose smallest cell is largest.
   A grid that slides has `WholeGridPanel` below, two rows of the least height, and
-  `StaircaseMaps` fills the places without a section with a map to tap.
+  `StaircaseCornerMap` is a map to tap in the empty corner.
   The largest text sizes keep the usual controls below. Both grids use `BoardSquares`, so marking
   is the same. The open section follows the last marked square, and Zoom
   goes back to it.

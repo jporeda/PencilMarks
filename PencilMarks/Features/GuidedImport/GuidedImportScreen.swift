@@ -66,7 +66,10 @@ struct GuidedImportScreen: View {
 
     // MARK: Pages
 
-    private var facts: GuidedFacts { model.facts(cameraOff: camera?.shortReason) }
+    /// Why no photo can be taken; nil when pictures are given in place of the camera.
+    private var cameraProblem: ImportCameraProblem? { picturesInstead == nil ? camera : nil }
+
+    private var facts: GuidedFacts { model.facts(cameraOff: cameraProblem?.shortReason) }
 
     private var subtitle: String {
         [model.seriesName, model.folderName ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -137,9 +140,9 @@ struct GuidedImportScreen: View {
                 GuidedNotice.nothingRead(reason: nothing.reason)
             }
         } else {
-            GuidedPage(bar: bar("New Puzzle", trailing: ("Start Over", { perform(.startOver) })), fileProblem: model.fileProblem,
+            GuidedPage(bar: bar("New Puzzle", trailing: model.work.isUntouched ? nil : ("Start Over", { perform(.startOver) })), fileProblem: model.fileProblem,
                        dock: .make(for: .puzzle, facts), perform: perform) {
-                GuidedPuzzleContent(model: model, camera: camera, perform: perform)
+                GuidedPuzzleContent(model: model, camera: cameraProblem, perform: perform)
             }
             .id(puzzleNumber)
         }

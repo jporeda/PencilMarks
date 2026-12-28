@@ -18,6 +18,7 @@ private struct Snapshot: Equatable {
     var notes: String
     var isFinished: Bool
     var place: PuzzlePlace
+    var itemEdits: PuzzleItemEdits
     var cells: [CellAddress: EffectiveMark]
 
     @MainActor init(_ session: GridPuzzleSession) {
@@ -29,13 +30,14 @@ private struct Snapshot: Equatable {
         notes = session.notes
         isFinished = session.isFinished
         place = session.place
+        itemEdits = session.itemEdits
         cells = session.evaluation.cells
     }
 }
 
 enum SessionChange: CaseIterable, Sendable {
     case set, undo, redo, restart, help, clueNote, clueText
-    case addClue, deleteClue, moveClues, notes, finished, rename, names
+    case addClue, deleteClue, moveClues, notes, finished, rename, names, item
     case tap, slide, clueState, openSection, readClue
 
     @MainActor func apply(to session: GridPuzzleSession) {
@@ -58,6 +60,9 @@ enum SessionChange: CaseIterable, Sendable {
             var draft = PuzzleDraft(title: session.title, definition: session.definition)
             draft.categories[1].items[2] = " Scullery "
             session.setNames(from: draft)
+        case .item:
+            _ = session.changeItem(ItemRef(category: 0, item: 0), to: "Zed", icon: ItemIcon(symbol: ItemIcon.letterSymbol, color: .purple),
+                                   values: [:], in: nil)
         case .tap: session.tap(cell(0, 2, 1, 2))
         case .slide: session.slide(over: [cell(0, 2, 1, 2), cell(0, 2, 1, 3)])
         case .clueState: session.setClueState(.partlyDone, id: id)
@@ -110,7 +115,7 @@ struct StorageSessionTests {
     @Test func everySessionPropertyIsAccountedFor() throws {
         let labels = Set(Mirror(reflecting: try open()).children.compactMap(\.label))
         let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished",
-                          "_place"]
+                          "_place", "_itemEdits"]
         let notSaved: Set = ["_lock", "_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now", "saver",
                              "made", "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
                              "answerKey", "checkRun", "deletedClue", "savedAt",

@@ -55,7 +55,11 @@ struct StaircasePicture: View {
                 let box = Path(roundedRect: frame.insetBy(dx: 2, dy: 2), cornerRadius: min(frame.width, frame.height) / 6)
                 if section == open {
                     context.fill(box, with: .color(PageColor.link))
-                    if crossing.contains(section) { context.stroke(box, with: .color(PageColor.crossing), lineWidth: 3) }
+                    if crossing.contains(section) {
+                        // A pink middle in the blue, since an edge is lost against it.
+                        let middle = frame.insetBy(dx: frame.width * 0.28, dy: frame.height * 0.28)
+                        context.fill(Path(roundedRect: middle, cornerRadius: min(middle.width, middle.height) / 4), with: .color(PageColor.crossing))
+                    }
                 } else if crossing.contains(section) {
                     context.fill(box, with: .color(PageColor.crossing.opacity(0.35)))
                     context.stroke(box, with: .color(PageColor.crossing), lineWidth: 3)
@@ -70,57 +74,42 @@ struct StaircasePicture: View {
     }
 }
 
-/// Fills the places of a sliding grid that have no section. The one most in
-/// view is a map: tapping a section there opens it. The others are quiet ground.
-struct StaircaseMaps: View {
+/// The map in the empty corner of a sliding grid, in the part of it most in
+/// view: tapping a section there opens it.
+struct StaircaseCornerMap: View {
     let session: GridPuzzleSession
     let layout: LabeledGridLayout
     /// How much of the squares shows, and how far they have slid.
     let view: CGSize
     let scroll: BoardScrollState
 
-    /// The space between a map and the sections beside it.
+    /// The space between the map and the sections beside it.
     private static let clear: CGFloat = 4
 
     var body: some View {
-        let count = layout.columns, part = layout.part
-        let map = layout.mapFrame(at: scroll.offset, view: view)
         ZStack(alignment: .topLeading) {
-            ForEach(0..<count, id: \.self) { row in
-                ForEach(0..<count, id: \.self) { column in
-                    if row + column >= count {
-                        let whole = CGRect(x: part.width * CGFloat(column), y: part.height * CGFloat(row), width: part.width, height: part.height)
-                        let isMap = row + column == count && map.map { $0.intersects(whole.insetBy(dx: 1, dy: 1)) } == true
-                        let frame = isMap ? map ?? whole : whole
-                        place(isMap: isMap)
-                            .frame(width: max(0, frame.width - Self.clear), height: max(0, frame.height - Self.clear))
-                            .offset(x: frame.minX + Self.clear, y: frame.minY + Self.clear)
-                    }
-                }
+            if let place = layout.mapFrame(at: scroll.offset, view: view) {
+                map.frame(width: max(0, place.width - Self.clear), height: max(0, place.height - Self.clear))
+                    .offset(x: place.minX + Self.clear, y: place.minY + Self.clear)
             }
         }
     }
 
-    @ViewBuilder private func place(isMap: Bool) -> some View {
-        let ground = RoundedRectangle(cornerRadius: 12).fill(PageColor.card.opacity(isMap ? 1 : 0.55))
-        if isMap {
-            GeometryReader { proxy in
-                let definition = session.definition
-                StaircasePicture(definition: definition, open: session.place.section, highlighted: session.highlightedSections,
-                                 crossing: session.crossingSections, fills: true)
-                    .contentShape(.rect)
-                    .onTapGesture { point in
-                        let boxes = StaircaseBoxes(definition: definition, filling: proxy.size)
-                        if let section = boxes.section(at: point) { session.open(section) }
-                    }
-            }
-            .padding(8)
-            .background { ground }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Map of the grid")
-            .accessibilityValue("\(session.definition.sectionName(session.place.section)) is open")
-        } else {
-            ground.accessibilityHidden(true)
+    private var map: some View {
+        GeometryReader { proxy in
+            let definition = session.definition
+            StaircasePicture(definition: definition, open: session.place.section, highlighted: session.highlightedSections,
+                             crossing: session.crossingSections, fills: true)
+                .contentShape(.rect)
+                .onTapGesture { point in
+                    let boxes = StaircaseBoxes(definition: definition, filling: proxy.size)
+                    if let section = boxes.section(at: point) { session.open(section) }
+                }
         }
+        .padding(8)
+        .background(PageColor.card, in: .rect(cornerRadius: 12))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Map of the grid")
+        .accessibilityValue("\(session.definition.sectionName(session.place.section)) is open")
     }
 }

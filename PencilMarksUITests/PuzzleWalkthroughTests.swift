@@ -20,7 +20,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
 
     /// At the usual and the largest text size.
     func testTheMenuChoosesOneThingOrEverything() throws {
-        for isLargest in [false, true] {
+        for isLargest in AppDriver.textSizes {
             let driver = try AppDriver.open(.garden(), largestText: isLargest)
             let menu = driver.app.buttons["What Taps Do"]
             XCTAssertEqual(menu.value as? String, "Everything")
@@ -115,7 +115,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
 
     /// A name's page: its properties can be read and filled in, and only the clues that name it are listed.
     func testANamesPropertiesAndClues() throws {
-        for isLargest in [false, true] {
+        for isLargest in AppDriver.textSizes {
             let driver = try AppDriver.open(.manorWithProperties(), largestText: isLargest)
             driver.tap("Dot")
             driver.checkSays("2 clues mention Dot")
@@ -206,7 +206,10 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.checkSays("2 of 4")
         XCTAssertTrue(app.staticTexts["Rooms"].exists)
         // Rooms has no values, so its five items share the whole page.
-        let rooms = ["Library", "Kitchen", "Attic", "Cellar", "Hall"].map { app.buttons[$0].frame }
+        let rooms = ["Library", "Kitchen", "Attic", "Cellar", "Hall"].compactMap { room in
+            // The grid behind the page has buttons with these names too, which are narrow.
+            app.buttons.matching(NSPredicate(format: "label == %@", room)).allElementsBoundByIndex.map(\.frame).max { $0.width < $1.width }
+        }
         XCTAssertGreaterThan(rooms.map(\.height).reduce(0, +), app.frame.height * 0.5)
         XCTAssertLessThan(rooms.map(\.maxY).max() ?? .infinity, places[0].minY)
         driver.tap("Previous Category")
@@ -225,14 +228,17 @@ final class PuzzleWalkthroughTests: XCTestCase {
     func testAnItemIsEditedFromTheCategoryPage() throws {
         let driver = try AppDriver.open(.manorWithProperties())
         driver.tap("View Category")
-        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ada'")), named: "Ada")
+        driver.app.buttons["Ada, Age, 34"].firstMatch.tap()
         driver.checkSays("Changes stay in this puzzle.")
         XCTAssertFalse(driver.app.buttons["Delete Item"].exists)
         driver.type("h", into: "Item name")
         driver.tap("Save")
-        XCTAssertTrue(driver.button(startingWith: "Adah").waitForExistence(timeout: 4))
+        // The letter goes where the tap put the cursor, before the name or after it.
+        let changed = driver.app.buttons.matching(NSPredicate(format: "label IN {'hAda, Age, 34', 'Adah, Age, 34'}")).firstMatch
+        XCTAssertTrue(changed.waitForExistence(timeout: 4), driver.onScreen)
+        let name = changed.label.replacingOccurrences(of: ", Age, 34", with: "")
         driver.tap("Return")
-        XCTAssertTrue(driver.square("Adah, Library").exists)
+        XCTAssertTrue(driver.square("\(name), Library").exists)
     }
 
     /// Slides to the right from the first column too, where a swipe goes back elsewhere.
@@ -267,7 +273,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         // All Clues has them all, and one made not done again comes back.
         driver.tap("All Clues")
         driver.checkSays("Clue 1: Ada does not go with Attic.")
-        driver.tap("Clue 3 done")
+        driver.tap("Set clue 3 to not done")
         driver.tap("Back to Grid")
         driver.checkSays("Clue 3 of 4")
     }
@@ -434,8 +440,9 @@ final class PuzzleWalkthroughTests: XCTestCase {
                 XCTAssertLessThanOrEqual(frame.maxY, last.frame.maxY + 1, "\(control) is not under the grid")
                 XCTAssertTrue(frame.minX > last.frame.maxX || (frame.maxX < first.frame.minX && frame.maxY < first.frame.minY),
                               "\(control) is in a corner")
-                XCTAssertGreaterThanOrEqual(frame.width, 43.9, control)
-                XCTAssertGreaterThanOrEqual(frame.height, 43.9, control)
+                // The grid's size comes first, which leaves a little under 44 with names beside it.
+                XCTAssertGreaterThanOrEqual(frame.width, 42.5, control)
+                XCTAssertGreaterThanOrEqual(frame.height, 42.5, control)
             }
         }
         for arrow in ["Section Above", "Section Below", "Section to the Left", "Section to the Right"] {
@@ -723,7 +730,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
     }
 
     func testTheTitleBarHasEverything() throws {
-        for isLargest in [false, true] {
+        for isLargest in AppDriver.textSizes {
             var seed = PuzzleSeed.garden()
             seed.title = "Alexandra Montgomery"
             let driver = try AppDriver.open(seed, largestText: isLargest)

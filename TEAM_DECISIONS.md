@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, lead, from the tester's check: A photographed category always has Add an Item and Photograph the Rest, since a photo can miss an item. Start Over shows only once there is something to throw away. The empty places of a sliding grid stay empty, apart from the map.
 - 2026-12-28, owner: The Category page uses all its room. Lead: the items share the height, with the largest words that stay on one line; it scrolls only when the usual size doesn't fit.
 - 2026-12-28, owner: Tapping an item on the Category page opens it to edit, and edits made from a puzzle are only in that puzzle. This replaces correcting a series' names from Edit Names. Lead: it goes for names, icons and values, wherever in the puzzle they are changed; what wasn't changed still follows the series; a puzzle can't add properties or delete an item; the edits are not in exported files.
 - 2026-12-28, Morgan: Neither import chooses for the person where a page and the series differ. `ItemConflict.choice` and `ValueConflict.replaces` are nil until chosen, and `apply` throws and changes nothing while one is. Why: the owner said to prompt for conflicts; a default that is saved unseen is a guess.

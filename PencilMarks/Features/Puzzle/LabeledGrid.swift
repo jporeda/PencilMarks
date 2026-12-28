@@ -77,7 +77,7 @@ struct LabeledGrid: View {
         } else {
             ScrollView(axes) {
                 content.overlay(alignment: .topLeading) {
-                    StaircaseMaps(session: session, layout: layout, view: view, scroll: scroll)
+                    StaircaseCornerMap(session: session, layout: layout, view: view, scroll: scroll)
                 }
             }
             .scrollPosition($position)

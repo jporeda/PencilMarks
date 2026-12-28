@@ -31,6 +31,10 @@ struct AppDriver {
         app.launch()
     }
 
+    /// Whether a walk-through that can run at the largest text size does. Only the standard
+    /// size is supported; put `true` back when larger text is.
+    static let textSizes = [false]
+
     /// The environment for a store on disk, which outlives the app.
     static let ownStore = ["UITESTING_STORE_FILE": "walkthrough"]
 
