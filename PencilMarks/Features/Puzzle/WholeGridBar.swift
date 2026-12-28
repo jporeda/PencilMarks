@@ -86,7 +86,7 @@ struct WholeGridPanel: View {
                     }
                 }
             }
-            .environment(\.smallControlSide, button)
+            .environment(\.smallWords, SmallWords(buttons: controls.map { ($0, button) }))
             SectionPad(definition: session.definition, from: session.place.section, size: CGSize(width: height, height: height), onMove: session.open)
         }
         .frame(height: height)

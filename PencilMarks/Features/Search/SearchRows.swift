@@ -80,13 +80,17 @@ struct SearchPuzzleRow: View {
         let layout = typeSize.isAccessibilitySize && isSelected == nil
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Button(action: onOpen) { SearchResultText(result: result) }
+            Button(action: onOpen) {
+                HStack(spacing: 8) {
+                    SearchResultText(result: result)
+                    if let isSelected { SelectionCircle(mark: isSelected ? .all : .none).frame(minWidth: 44, minHeight: 44) }
+                }
+                .contentShape(.rect)
+            }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(SearchResultText.spoken(result))
                 .accessibilityAddTraits(isSelected == true ? [.isButton, .isSelected] : .isButton)
-            if let isSelected {
-                SelectionCircle(mark: isSelected ? .all : .none).frame(minWidth: 44, minHeight: 44)
-            } else {
+            if isSelected == nil {
                 Button(action: onMore) { MoreButtonLabel() }
                     .accessibilityLabel("More for \(result.title.text)")
             }

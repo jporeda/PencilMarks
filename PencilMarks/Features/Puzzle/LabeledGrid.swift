@@ -9,6 +9,8 @@ struct LabeledGrid: View {
     let session: GridPuzzleSession
     let labels: WholeGridLabels
     let icons: [ItemRef: ItemIcon]
+    /// Drawn in place of icons that look like another's.
+    let letters: [ItemRef: String]
     let layout: LabeledGridLayout
     /// The most room there is.
     let room: CGSize
@@ -50,7 +52,7 @@ struct LabeledGrid: View {
     }
 
     private func band(_ edge: BoardNames.Edge) -> some View {
-        LabeledGridBand(session: session, edge: edge, labels: labels, icons: icons, layout: layout,
+        LabeledGridBand(session: session, edge: edge, labels: labels, icons: icons, letters: letters, layout: layout,
                         length: edge == .top ? view.width : view.height, scroll: scroll, touch: touch, onName: onName)
     }
 
@@ -131,6 +133,7 @@ private struct LabeledGridBand: View {
     let edge: BoardNames.Edge
     let labels: WholeGridLabels
     let icons: [ItemRef: ItemIcon]
+    let letters: [ItemRef: String]
     let layout: LabeledGridLayout
     /// How much of the edge is in view.
     let length: CGFloat
@@ -214,7 +217,7 @@ private struct LabeledGridBand: View {
     }
 
     private func tile(_ item: ItemRef, _ name: String, isOutlined: Bool) -> some View {
-        ItemIconTile(icon: icons[item] ?? .suggested(for: name), name: name,
+        ItemIconTile(icon: icons[item] ?? .suggested(for: name), name: name, letters: letters[item],
                      fontSize: layout.tile * (layout.tile < 18 ? 0.7 : 0.65), side: layout.tile, corner: layout.tile / 4)
             .overlay {
                 if isOutlined { RoundedRectangle(cornerRadius: layout.tile / 4).stroke(PageColor.readingEdge, lineWidth: 2) }
@@ -225,7 +228,8 @@ private struct LabeledGridBand: View {
         Text(name)
             .font(BoardFonts.font(size: layout.fontSize, isBold: isMentioned || isPressed))
             .foregroundStyle(isPressed ? BoardColor.blue : .primary)
-            .lineLimit(1)
+            .lineLimit(isTop ? 1 : layout.sideLines)
+            .multilineTextAlignment(isTop ? .leading : .trailing)
             .minimumScaleFactor(name.count > 20 ? 0.5 : 1)
             .padding(.horizontal, 4)
             .frame(width: band, height: square, alignment: isTop ? .leading : .trailing)

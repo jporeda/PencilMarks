@@ -329,6 +329,9 @@ and `+Check`. The rules and all wording are in `Core/`.
   its edges, remembered for every puzzle. `LabeledGridLayout` picks sizes:
   the whole grid if it can be read at the page's width, with rows high
   enough to fill the height, or else larger squares that slide. `LabeledGrid` keeps titles and names in place.
+  Names at the side wrap on two lines where the rows are high enough and the
+  squares gain by it. `IconLetters` gives two letters to names whose icons
+  look the same, and `SmallWords` one size of words to all the small buttons.
 - **Clue box.** `ClueBoxHeight` measures the largest clue, and the box is that
   high for every clue. With one section, matches and notes take all the free room.
 - **Messages.** With one section they are in `StatusRow`. The whole grid has no

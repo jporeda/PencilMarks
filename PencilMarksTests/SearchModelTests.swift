@@ -13,7 +13,8 @@ struct SearchModelTests {
         #expect(isDone(), "\(what) never happened")
     }
 
-    private func model(_ library: OrganizedLibrary, slow: Duration = .seconds(60), say: @escaping (String) -> Void = { _ in }) -> SearchModel {
+    /// `slow` is longer than the whole run of tests can take on a busy computer.
+    private func model(_ library: OrganizedLibrary, slow: Duration = .seconds(3600), say: @escaping (String) -> Void = { _ in }) -> SearchModel {
         SearchModel(pace: .init(typing: .milliseconds(1), slow: slow), say: say) { try await library.store.searchIndex() }
     }
 
@@ -93,7 +94,7 @@ struct SearchModelTests {
     @Test func aFailureIsShownAndTheNextSearchTriesAgain() async throws {
         let library = try OrganizedLibrary()
         var fails = true
-        let model = SearchModel(pace: .init(typing: .zero, slow: .seconds(60))) {
+        let model = SearchModel(pace: .init(typing: .zero, slow: .seconds(3600))) {
             if fails { throw OrganizeProblem.changedSince }
             return try await library.store.searchIndex()
         }

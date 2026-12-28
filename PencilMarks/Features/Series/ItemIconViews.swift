@@ -36,6 +36,8 @@ extension ItemIcon {
 struct ItemIconTile: View {
     let icon: ItemIcon
     let name: String
+    /// Two letters to draw in place of the icon, where another name has the same one.
+    var letters: String?
     let fontSize: CGFloat
     let side: CGFloat
     let corner: CGFloat
@@ -45,7 +47,9 @@ struct ItemIconTile: View {
         let letter = ItemIcon.letter(in: name)
         let color = icon.isLetter && letter == nil ? Color.gray : icon.color.color
         Group {
-            if let drawing = icon.picture.flatMap(UIImage.init(data:)) {
+            if let letters {
+                Text(letters).font(.system(size: fontSize * 0.85, weight: .bold)).fontWidth(.condensed).fixedSize()
+            } else if let drawing = icon.picture.flatMap(UIImage.init(data:)) {
                 Image(uiImage: drawing).renderingMode(.template).resizable().scaledToFit()
                     .frame(width: fontSize * 1.3, height: fontSize * 1.3)
             } else if !icon.isLetter {

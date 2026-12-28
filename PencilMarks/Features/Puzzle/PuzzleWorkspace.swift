@@ -62,6 +62,7 @@ struct PuzzleWorkspace: View {
     private let opensNotes: Bool
     /// The series' icons, and for other names the ones the app suggests. The whole grid's only.
     private let allIcons: [ItemRef: ItemIcon]
+    private let iconLetters: [ItemRef: String]
     @State private var hasOpenedNotes = false
     @State private var keyboardHeight: CGFloat = 0
     /// The result to show on the "Not quite yet" card.
@@ -70,7 +71,9 @@ struct PuzzleWorkspace: View {
     init(session: GridPuzzleSession, icons: [ItemRef: ItemIcon], page: Binding<PuzzlePage?>, opensNotes: Bool = false) {
         self.session = session
         self.icons = icons
-        allIcons = LetterColors.icons(for: session.definition, known: icons)
+        let allIcons = LetterColors.icons(for: session.definition, known: icons)
+        self.allIcons = allIcons
+        iconLetters = IconLetters.pairs(for: session.definition, icons: allIcons)
         _page = page
         // With no clues in the app, the matches are what there is to see.
         _tab = State(initialValue: opensNotes ? .notes : session.clues.isEmpty ? .matches : .clues)
@@ -171,7 +174,7 @@ struct PuzzleWorkspace: View {
             if whole.place == .row {
                 WholeGridRow(session: session, labels: $labels, onZoom: { showsWholeGrid = false })
             }
-            LabeledGrid(session: session, labels: labels, icons: allIcons, layout: whole.grid, room: whole.most,
+            LabeledGrid(session: session, labels: labels, icons: allIcons, letters: iconLetters, layout: whole.grid, room: whole.most,
                         touch: touch, onName: { page = .clues(about: $0) })
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .topLeading) {

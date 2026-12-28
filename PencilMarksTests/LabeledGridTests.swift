@@ -2,6 +2,7 @@
 
 import CoreGraphics
 import Testing
+import UIKit
 @testable import PencilMarks
 
 @MainActor
@@ -89,7 +90,9 @@ struct LabeledGridTests {
                         #expect(layout.square >= text.lineHeight, comment)
                         #expect(layout.band.side < width / 2 || fits(layout, width), comment)
                         for name in names.prefix(items) {
-                            #expect(BoardTextFitting.singleLineWidth(of: name, text: text) + 8 <= min(layout.band.side, layout.band.top), comment)
+                            #expect(BoardTextFitting.singleLineWidth(of: name, text: text) + 8 <= layout.band.top, comment)
+                            #expect(BoardTextFitting.lineCount(of: name, width: layout.band.side - 8, text: text) <= layout.sideLines, comment)
+                            #expect(layout.row >= text.lineHeight * CGFloat(layout.sideLines) - 0.5, comment)
                         }
                         let title = BoardFonts.measurer(size: layout.titleSize)
                         #expect(BoardTextFitting.singleLineWidth(of: "Group 5", text: title) <= layout.part.width, comment)
@@ -220,7 +223,7 @@ struct LabeledGridTests {
                     for control in [WholeGridCorner.Control.names, .icons] {
                         let frames = corners.map { $0.frameFromBottomRight(of: control) }
                         let isSteady = frames.allSatisfy { one in
-                            frames.allSatisfy { $0.contains(CGPoint(x: one.midX, y: one.midY)) }
+                            frames.allSatisfy { $0.insetBy(dx: 4, dy: 4).contains(CGPoint(x: one.midX, y: one.midY)) }
                         }
                         #expect(isSteady, "\(categories)x\(items), \(width) wide, \(names?.first ?? ""): \(control) moves, \(frames)")
                     }
@@ -285,7 +288,53 @@ struct LabeledGridTests {
         ])
         let layout = LabeledGridLayout(definition: definition, labels: .names, page: CGSize(width: 370, height: 450),
                                        textScale: 1)
-        #expect(layout.band.top < layout.band.side / 2)
+        #expect(layout.band.top < layout.band.side)
+    }
+
+    /// A long name at the side takes two lines rather than the squares' room.
+    @Test func aLongNameAtTheSideWraps() {
+        let definition = GridDefinition(categories: [
+            PuzzleCategory(name: "People", items: ["Alexandra Montgomery", "Ben", "Cy", "Dot", "Eve"]),
+            PuzzleCategory(name: "Rooms", items: ["Hall", "Attic", "Cellar", "Kitchen", "Library"]),
+            PuzzleCategory(name: "Cakes", items: ["Plum", "Lemon", "Cherry", "Walnut", "Ginger"]),
+            PuzzleCategory(name: "Things", items: ["Lantern", "Rope", "Book", "Key", "Vase"])
+        ])
+        for (width, height) in [(CGFloat(374), CGFloat(560)), (386, 570)] {
+            let layout = LabeledGridLayout(definition: definition, labels: .names, page: CGSize(width: width, height: height), textScale: 1)
+            #expect(layout.sideLines == 2 && layout.square >= 16.5, "\(layout.square) at \(width)")
+        }
+        let low = LabeledGridLayout(definition: definition, labels: .names, page: CGSize(width: 374, height: 400), textScale: 1)
+        #expect(low.sideLines == 1, "two lines need higher rows")
+    }
+
+    /// Every button's word has the same size, and room.
+    @Test func theWordsOfTheButtonsAreOneSize() {
+        let controls = WholeGridCorner.Control.allCases
+        let mixed = SmallWords(buttons: controls.enumerated().map { ($1, $0 < 4 ? 110 : 58) })
+        #expect(mixed == SmallWords(buttons: controls.map { ($0, 58) }), "the narrowest decides")
+        #expect(mixed.size >= 10)
+        #expect(SmallWords(buttons: controls.map { ($0, 120) }) .size == SmallWords.usual)
+        for width in stride(from: CGFloat(41), through: 120, by: 1) {
+            let words = SmallWords(buttons: controls.map { ($0, width) })
+            let font = UIFont.systemFont(ofSize: words.size, weight: .semibold, width: words.isNarrow ? .condensed : .standard)
+            #expect(("Everything" as NSString).size(withAttributes: [.font: font]).width <= width - 2, "\(width)")
+        }
+    }
+
+    @Test func iconsThatLookTheSameGetTwoLetters() {
+        let definition = GridDefinition(categories: [
+            PuzzleCategory(name: "People", items: ["Ada", "Alexandra Montgomery", "Adam", "Ben"]),
+            PuzzleCategory(name: "Rooms", items: ["Hall", "Attic", "Cellar", "Garden"])
+        ])
+        var icons: [ItemRef: ItemIcon] = [:]
+        for item in 0..<4 {
+            icons[ItemRef(category: 0, item: item)] = ItemIcon(symbol: ItemIcon.letterSymbol, color: .red)
+            icons[ItemRef(category: 1, item: item)] = ItemIcon(symbol: item < 3 ? "door.left.hand.closed" : "leaf.fill", color: .blue)
+        }
+        icons[ItemRef(category: 1, item: 2)]?.picture = Data([1])
+        let pairs = IconLetters.pairs(for: definition, icons: icons)
+        #expect((0..<4).map { pairs[ItemRef(category: 0, item: $0)] } == ["Ad", "AM", "Aa", nil])
+        #expect((0..<4).map { pairs[ItemRef(category: 1, item: $0)] } == ["Ha", "At", nil, nil], "a drawing and a symbol of its own stay")
     }
 
     @Test func slidingBringsASectionIntoView() {

@@ -59,9 +59,12 @@ struct WholeGridCorner: Equatable {
         guard room.columns > 1, room.part.width > 0, room.part.height > 0 else { return nil }
         let all = Arrangement.usual[room.columns - 1] ?? Arrangement.all(steps: room.columns - 1)
         let rooms = [room] + others
-        let found = [(1, true), (Self.narrow, true), (1, false), (Self.narrow, false)].lazy.compactMap { size, isSteady in
-            Self.best(of: all, in: rooms, scale: max(1, textScale) * size, isSteady: isSteady)
-        }.first ?? Self.best(of: all, in: [room], scale: max(1, textScale) * Self.narrow, isSteady: false)
+        // Well under the finger, then a little less so, then with smaller buttons, then not at all.
+        let tries: [(margin: CGFloat?, size: CGFloat)] = [(9, 1), (4, 1), (9, Self.narrow), (4, Self.narrow), (0, 1), (0, Self.narrow),
+                                                          (nil, 1), (nil, Self.narrow)]
+        let found = tries.lazy.compactMap { margin, size in
+            Self.best(of: all, in: rooms, scale: max(1, textScale) * size, margin: margin)
+        }.first ?? Self.best(of: all, in: [room], scale: max(1, textScale) * Self.narrow, margin: nil)
             ?? Self.shared(in: room, scale: max(1, textScale) * Self.narrow)
         guard let found else { return nil }
         self = found
@@ -119,8 +122,9 @@ struct WholeGridCorner: Equatable {
         (slots, arrows, self.size) = ([], .zero, size)
     }
 
-    /// The arrangement whose worst room is the best.
-    private static func best(of all: [Arrangement], in rooms: [Room], scale: CGFloat, isSteady: Bool) -> WholeGridCorner? {
+    /// The arrangement whose worst room is the best. With a `margin`, a tap in the middle of Names or
+    /// of Icons is at least that far inside the same button in every room.
+    private static func best(of all: [Arrangement], in rooms: [Room], scale: CGFloat, margin: CGFloat?) -> WholeGridCorner? {
         var best: (score: CGFloat, corner: WholeGridCorner)?
         for arrangement in all {
             // Names and Icons right of the arrows are for when nowhere else stays put.
@@ -133,8 +137,8 @@ struct WholeGridCorner: Equatable {
                 corners.append(corner)
             }
             guard corners.count == rooms.count else { continue }
-            if isSteady {
-                guard let labels = steadyPlaces(corners) else { continue }
+            if let margin {
+                guard let labels = steadyPlaces(corners, margin: margin) else { continue }
                 corners = rooms.map { WholeGridCorner(arrangement, in: $0, labels: labels) }
             }
             best = (worst, corners[0])
@@ -143,11 +147,11 @@ struct WholeGridCorner: Equatable {
     }
 
     /// Two places beside each other, or one over the other, each with its middle on the same button in every room.
-    private static func steadyPlaces(_ corners: [WholeGridCorner]) -> (Int, Int)? {
+    private static func steadyPlaces(_ corners: [WholeGridCorner], margin: CGFloat) -> (Int, Int)? {
         let places = corners.map { corner in corner.slots.map { $0.frame.offsetBy(dx: -corner.size.width, dy: -corner.size.height) } }
         let steady = places[0].indices.filter { index in
             let frames = places.map { $0[index] }
-            return frames.allSatisfy { one in frames.allSatisfy { $0.contains(CGPoint(x: one.midX, y: one.midY)) } }
+            return frames.allSatisfy { one in frames.allSatisfy { $0.insetBy(dx: margin, dy: margin).contains(CGPoint(x: one.midX, y: one.midY)) } }
         }
         for one in steady {
             for other in steady where other > one {

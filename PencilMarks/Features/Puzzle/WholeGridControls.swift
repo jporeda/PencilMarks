@@ -17,7 +17,6 @@ struct WholeGridControls: View {
             Color.clear.allowsHitTesting(false)
             ForEach(layout.slots.filter { $0.isFirst == isFirst }) { slot in
                 WholeGridControlButton(control: slot.control, session: session, labels: $labels, tab: $tab, onZoom: onZoom)
-                    .environment(\.smallControlSide, slot.frame.width)
                     .frame(width: slot.frame.width, height: slot.frame.height)
                     .offset(x: slot.frame.minX, y: slot.frame.minY)
             }
@@ -28,11 +27,7 @@ struct WholeGridControls: View {
             }
         }
         .frame(width: isFirst ? layout.firstSize.width : layout.size.width, height: isFirst ? layout.firstSize.height : layout.size.height)
+        .environment(\.smallWords, SmallWords(buttons: layout.slots.map { ($0.control, $0.frame.width) }))
         .accessibilityElement(children: .contain)
     }
-}
-
-extension EnvironmentValues {
-    /// The width of a small button in the whole grid; nil for buttons of the usual size.
-    @Entry var smallControlSide: CGFloat?
 }

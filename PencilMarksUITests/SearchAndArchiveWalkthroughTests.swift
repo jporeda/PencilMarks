@@ -134,6 +134,11 @@ final class SearchAndArchiveWalkthroughTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["6 selected"].waitForExistence(timeout: 4))
         driver.tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garden Party'")), named: "Garden Party")
         XCTAssertTrue(app.staticTexts["5 selected"].waitForExistence(timeout: 4))
+        // The circle at the row's end takes taps as the words do.
+        for count in ["6 selected", "5 selected"] {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -22, dy: 0)).tap()
+            XCTAssertTrue(app.staticTexts[count].waitForExistence(timeout: 4), "the circle was tapped")
+        }
         driver.tap("Archive")
         XCTAssertTrue(app.staticTexts["5 puzzles are in the Archive."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Archived'")).firstMatch.waitForExistence(timeout: 6))

@@ -81,7 +81,7 @@ struct ControlLabel: View {
     let isLarge: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.smallControlSide) private var smallSide
+    @Environment(\.smallWords) private var small
 
     var body: some View {
         let scale = PuzzleRoom.buttonScale(textScale: PuzzleText.scale(typeSize))
@@ -90,14 +90,12 @@ struct ControlLabel: View {
                 .font(.system(size: isLarge ? 26 : 17, weight: .semibold))
                 .frame(height: isLarge ? 32 : 20)
             Text(title)
-                // A small button's word is as large as "Highlight" can be in it.
-                .font(.system(size: isLarge ? 26 : smallSide.map { min(15, $0 * 0.255) } ?? 15 * scale, weight: .semibold))
-                // Narrower letters, so that they can be larger.
-                .fontWidth(smallSide.map { $0 < 64 } == true ? .condensed : .standard)
+                .font(.system(size: isLarge ? 26 : small?.size ?? 15 * scale, weight: .semibold))
+                .fontWidth(small?.isNarrow == true ? .condensed : .standard)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .padding(.horizontal, smallSide == nil ? 3 : 1)
+        .padding(.horizontal, small == nil ? 3 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -112,10 +110,10 @@ extension View {
 private struct ControlBackground: ViewModifier {
     let color: Color
     let isLarge: Bool
-    @Environment(\.smallControlSide) private var smallSide
+    @Environment(\.smallWords) private var small
 
     func body(content: Content) -> some View {
-        content.background(color, in: .rect(cornerRadius: isLarge ? 20 : smallSide == nil ? 14 : 10))
+        content.background(color, in: .rect(cornerRadius: isLarge ? 20 : small == nil ? 14 : 10))
             .contentShape(Rectangle())
     }
 }

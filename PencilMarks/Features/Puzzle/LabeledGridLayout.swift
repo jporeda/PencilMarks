@@ -30,6 +30,8 @@ struct LabeledGridLayout: Equatable {
     var fontSize: CGFloat
     /// The room for the names or icons, which is their length; 0 without either.
     var band: Bands
+    /// How many lines a name at the side can take.
+    private(set) var sideLines = 1
     var titleSize: CGFloat
     var titleLines: Int
     /// The room for the category names.
@@ -64,7 +66,7 @@ struct LabeledGridLayout: Equatable {
 
     init(definition: GridDefinition, labels: WholeGridLabels, page: CGSize, textScale: CGFloat) {
         let sizes = Sizes(definition: definition, labels: labels, textScale: textScale)
-        self = sizes.fitting(page.width) ?? sizes.sliding(in: page)
+        self = sizes.fitting(page) ?? sizes.sliding(in: page)
         // Squares fill the page: all of them, or as many whole ones as are in view of a grid that slides.
         let count = itemCount * columns
         func filling(_ length: CGFloat) -> CGFloat {
@@ -163,12 +165,19 @@ struct LabeledGridLayout: Equatable {
 
         /// The largest squares with everything in view, or nil when they
         /// would be too small to read beside.
-        func fitting(_ width: CGFloat) -> LabeledGridLayout? {
-            func layout(font: CGFloat) -> LabeledGridLayout? {
+        func fitting(_ page: CGSize) -> LabeledGridLayout? {
+            let width = page.width
+            func layout(font: CGFloat, sideLines: Int = 1) -> LabeledGridLayout? {
                 for lines in 1...2 {
                     var layout = LabeledGridLayout(square: 0, fontSize: font, band: bands(font: font, square: largestSquare),
                                                    title: title(lines: lines, size: titleSize), itemCount: items,
                                                    columns: columns)
+                    if sideLines > 1 {
+                        layout.sideLines = sideLines
+                        layout.band.side = wrappedBand(font: font, lines: sideLines)
+                        let row = (page.height - layout.head) / CGFloat(items * columns)
+                        guard row >= BoardFonts.measurer(size: font).lineHeight * CGFloat(sideLines) else { return nil }
+                    }
                     layout.square = square(width, layout)
                     if labels == .icons { layout.band = bands(font: 0, square: layout.square) }
                     guard layout.square >= least(font: font) else { return nil }
@@ -180,7 +189,12 @@ struct LabeledGridLayout: Equatable {
                 return nil
             }
             if labels != .names { return layout(font: 0) }
-            return [13, 12, 11].lazy.compactMap { layout(font: min(BoardFonts.largest, $0 * textScale)) }.first
+            let fonts = [usualFont, 12, leastFont].map { min(BoardFonts.largest, $0 * textScale) }
+            let plain = fonts.lazy.compactMap { layout(font: $0) }.first
+            // Long names at the side take two lines where that makes the squares clearly wider.
+            let wrapped = fonts.lazy.compactMap { layout(font: $0, sideLines: 2) }.first
+            guard let wrapped, wrapped.square > (plain?.square ?? 0) * 1.1 else { return plain }
+            return wrapped
         }
 
         /// Comfortable sizes, for a grid that is larger than the page.
@@ -245,6 +259,12 @@ struct LabeledGridLayout: Equatable {
             let widths = categories.flatMap { definition.categories[$0].items }
                 .map { BoardTextFitting.singleLineWidth(of: $0, text: text) * ($0.count > 20 ? 0.6 : 1) }
             return (widths.max() ?? 0).rounded(.up) + 8
+        }
+
+        /// The room at the side for names of up to so many lines, with no word broken.
+        private func wrappedBand(font: CGFloat, lines: Int) -> CGFloat {
+            let names = definition.rowCategories.flatMap { definition.categories[$0].items }
+            return BoardTextFitting.minimalWidth(for: names, lines: lines, text: BoardFonts.measurer(size: font)) + 8
         }
 
         private var titleSize: CGFloat { min(BoardFonts.largest, usualFont * textScale) }
