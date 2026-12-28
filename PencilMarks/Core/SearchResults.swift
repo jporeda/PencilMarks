@@ -59,14 +59,19 @@ struct SearchResults: Hashable, Sendable {
     var isEmpty: Bool { series.isEmpty && folders.isEmpty && puzzles.isEmpty }
 
     /// Heading of the list of all puzzles: "9 puzzles for “lantern”",
-    /// "2 puzzles tagged Hard" or "2 puzzles for “lantern” tagged Hard".
-    var puzzlesHeading: String { "\(OrganizeWording.count(puzzles.count, "puzzle"))\(asked)" }
+    /// "2 puzzles tagged Hard" or "13 puzzles, 2 archived, for “lantern” tagged Hard".
+    var puzzlesHeading: String {
+        let archived = puzzles.count(where: \.isArchived)
+        let count = OrganizeWording.count(puzzles.count, "puzzle")
+        if archived == 0 { return count + asked }
+        return count + (archived == puzzles.count ? ", archived" : ", \(archived) archived") + (asked.isEmpty ? "" : ",") + asked
+    }
 
     /// "Nothing for “lantrn”".
     var nothingFound: String { "Nothing\(asked)" }
 
     private var asked: String {
         (query.text.trimmed.isEmpty ? "" : " for “\(query.text.trimmed)”")
-            + (tagTitles.isEmpty ? "" : " tagged \(OrganizeWording.list(tagTitles))")
+            + OrganizeWording.tagged(tagTitles)
     }
 }

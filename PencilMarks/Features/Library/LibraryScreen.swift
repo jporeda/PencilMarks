@@ -41,7 +41,7 @@ struct LibraryScreen: View {
                     addMenu
                 }
             }
-            .organizing($requests, undo: $undo)
+            .organizing($requests, undo: $undo, isCovered: isNamingSeries)
             .background {
                 // A view of its own, so this sheet does not compete with a puzzle's.
                 Color.clear.sheet(isPresented: $isNamingSeries, onDismiss: openCreated) { newSeriesSheet }
@@ -66,7 +66,7 @@ struct LibraryScreen: View {
                     .listRowInsets(EdgeInsets())
             }
             .listSectionSpacing(12)
-            Section { RandomPuzzleRow(action: onRandomPuzzle) }
+            Section { RandomPuzzleRow(action: leaving(onRandomPuzzle)) }
             LibrarySeriesSection(entries: seriesEntries(in: library),
                                  onOpen: { openPlace(.series($0, folder: nil)) },
                                  onNew: { isNamingSeries = true },
@@ -79,7 +79,7 @@ struct LibraryScreen: View {
                                   onArchive: { archive(.init(puzzles: [$0])) },
                                   onDelete: { requests.deleting = .init(puzzles: [$0]) })
             Section { ArchiveLinkRow(summary: ArchivePage(library).summary) { openPlace(.archive) } }
-            Section { PrivacyPolicyLink(action: onPrivacyPolicy) }
+            Section { PrivacyPolicyLink(action: leaving(onPrivacyPolicy)) }
         }
         // Lets the build time be as low as its words. Other rows are taller by themselves.
         .environment(\.defaultMinListRowHeight, 0)
@@ -92,18 +92,26 @@ struct LibraryScreen: View {
 
     private func archive(_ chosen: LibrarySelection) { requests.archive(chosen, in: modelContext, undo: &undo) }
 
+    /// An action that opens a sheet over this page, after which its last change is old.
+    private func leaving(_ action: @escaping () -> Void) -> () -> Void {
+        {
+            undo = nil
+            action()
+        }
+    }
+
     private var transferMenu: some View {
         Menu("Import and Export", systemImage: "arrow.up.arrow.down") {
-            Button("Export CSV", systemImage: "square.and.arrow.up", action: onExport)
-            Button("Import CSV", systemImage: "square.and.arrow.down", action: onImportFiles)
+            Button("Export CSV", systemImage: "square.and.arrow.up", action: leaving(onExport))
+            Button("Import CSV", systemImage: "square.and.arrow.down", action: leaving(onImportFiles))
         }
     }
 
     /// For puzzles the person brings. Not a +, which adds a series on this screen.
     private var addMenu: some View {
         Menu("Add Puzzle", systemImage: "square.and.pencil") {
-            Button("Type In a Puzzle", systemImage: "keyboard", action: onNewPuzzle)
-            Button("Scan or Import a Page", systemImage: "doc.viewfinder", action: onImportPuzzle)
+            Button("Type In a Puzzle", systemImage: "keyboard", action: leaving(onNewPuzzle))
+            Button("Scan or Import a Page", systemImage: "doc.viewfinder", action: leaving(onImportPuzzle))
             Button("Try the Sample Puzzle", systemImage: "sparkles", action: addSample)
         }
     }

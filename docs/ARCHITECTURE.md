@@ -219,10 +219,16 @@ that in one step.
 - Select and a filter move nothing over the list and no row: the three buttons
   and "New Puzzle in ..." are off but keep their room, a row is as tall with
   its circle as with "...", and Show All is in the heading of the filtered
-  list. `SteadyLayoutWalkthroughTests` measures it.
-- Tags keep their places while a page or sheet is open and new ones come last
-  (`KeptTagOrder`). The last button of `TagRow` names a chosen tag that has no
-  bubble there, and is wide enough for that from the start.
+  list. `ListHeading` has room for two lines whatever it says. When a filter
+  makes the list short, `keepsPlace(when:)` leaves room under it, or the page
+  would slide down. `SteadyLayoutWalkthroughTests` measures it.
+- `SeriesTopSection` has New Puzzle and Continue side by side, as high with
+  nothing to continue as with it. `SeriesCategoriesLink` is one line.
+- Tags keep their places while a sheet is open and new ones come last
+  (`KeptTagOrder`). `TagRow` stays as it was first shown until the page is
+  left: a tag made since is only in the sheet. Its last button, More Tags,
+  names a chosen tag that has no bubble there, or says "1 Other" when it has
+  no room for the name (`MoreTagsWording`).
 - `openPlace` opens puzzles and Search. `onLeave` ends the page after its
   series was archived or deleted, with the Undo for the next screen.
 
@@ -268,7 +274,8 @@ person's notes come before clues, which many puzzles can share, and
   before deleting (`deleteQuestion`) and the `undoBar`. What was chosen in the
   sheet is done once the sheet has closed, or its alert would be dropped.
 - **The Undo bar** has no timer. It goes when it is used, when something else
-  is done or when the page is left. The list keeps room for it from the start.
+  is done, when a box or sheet opens (`isCovered`) or when the page is left. The
+  list keeps room for it from the start, so its last rows scroll clear of it.
 - **Home** (`LibraryScreen`): the search field is a button that opens Search
   without a slide. `ArchiveLinkRow` is always the last row.
 - **The Archive** (`ArchiveScreen`) shows an `ArchiveList`, which follows the

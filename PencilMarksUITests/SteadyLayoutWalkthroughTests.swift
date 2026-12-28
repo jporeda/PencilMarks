@@ -9,9 +9,9 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
 
     /// The page of Manor, with the folder Chapter One. Hard, Cozy and Ash are
     /// used most and are in the row of tags; there is no room for the others.
-    private func openManor() throws -> AppDriver {
+    private func openManor(folder: String = "Chapter One") throws -> AppDriver {
         var manor = PuzzleSeed.manor()
-        manor.folder = "Chapter One"
+        manor.folder = folder
         manor.tags = ["Hard", "Cozy", "Ash"]
         manor.others = ["Manor 1", "Manor 2", "Manor 3"].enumerated().map { index, title in
             var puzzle = PuzzleSeed.manor()
@@ -29,10 +29,15 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
     /// Where a control is once two looks at it agree.
     private func settledFrame(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> CGRect {
         XCTAssertTrue(element.waitForExistence(timeout: 6), "\(element) is missing", file: file, line: line)
-        var frame = element.frame
+        // To a tenth of a point, as finer differences are only how it is counted.
+        func rounded(_ frame: CGRect) -> CGRect {
+            func tenth(_ value: CGFloat) -> CGFloat { (value * 10).rounded() / 10 }
+            return CGRect(x: tenth(frame.minX), y: tenth(frame.minY), width: tenth(frame.width), height: tenth(frame.height))
+        }
+        var frame = rounded(element.frame)
         for _ in 0..<20 {
             RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-            let next = element.frame
+            let next = rounded(element.frame)
             if next == frame { return frame }
             frame = next
         }
@@ -59,7 +64,7 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
     func testAFilterMovesNoTagAndNoButton() throws {
         let driver = try openManor(), app = driver.app
         let chips = ["Hard", "Cozy", "Ash"].map { app.buttons[$0] }
-        let controls = chips + [app.buttons["All Tags"], app.buttons["New Folder"], app.buttons["Sort"], app.buttons["Select"]]
+        let controls = chips + [app.buttons["More Tags"], app.buttons["New Folder"], app.buttons["Sort"], app.buttons["Select"]]
         let before = controls.map { settledFrame($0) }
         driver.tap("Cozy")
         driver.checkSays("3 puzzles tagged Cozy")
@@ -69,11 +74,11 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(controls.map { settledFrame($0) }, before)
 
         // One that isn't in the row is named on the button that leads to it.
-        driver.tap("All Tags")
+        driver.tap("More Tags")
         driver.tap("Train ride")
         driver.tap("Done")
         driver.checkSays("1 puzzle tagged Train ride")
-        driver.value(of: "All Tags", is: "Train ride")
+        driver.value(of: "More Tags", is: "Train ride")
         XCTAssertEqual(controls.map { settledFrame($0) }, before)
     }
 
@@ -127,6 +132,123 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         driver.tap(app.buttons.matching(NSPredicate(format: "label == 'Cozy' AND value == 'On 3 of 4'")), named: "Cozy")
         driver.value(of: "Cozy", is: "Selected")
         XCTAssertEqual(settledFrame(words), before)
+    }
+
+    /// Scrolls a page to its end, along its edge, where nothing is pressed.
+    private func scrollToTheEnd(_ app: XCUIApplication) {
+        for _ in 0..<3 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.2)))
+        }
+    }
+
+    /// The row of tags is as it was when the page opened, whatever is made meanwhile.
+    func testATagMadeOnThePageLeavesTheRowAsItIs() throws {
+        let driver = try openManor(), app = driver.app
+        let controls = ["Hard", "Cozy", "Ash", "More Tags"].map { app.buttons[$0] }
+        let before = controls.map { settledFrame($0) }
+        driver.tap("More Tags")
+        driver.tap(app.buttons.matching(identifier: "New Tag"), named: "New Tag")
+        driver.typeAtCursor("Alexandra Montgomery", in: "Tag name")
+        driver.tap("Add")
+        driver.tap("Alexandra Montgomery")
+        driver.tap("Done")
+        driver.checkSays("No puzzle tagged Alexandra Montgomery")
+        driver.value(of: "More Tags", is: "Alexandra Montgomery")
+        XCTAssertEqual(controls.map { settledFrame($0) }, before)
+    }
+
+    /// The list starts at one place with one, two or three tags.
+    func testAnotherTagMovesNoList() throws {
+        let driver = try openManor(), app = driver.app
+        func top() -> CGFloat {
+            ["Manor 15, ", "Manor 1, ", "Manor 2, ", "Manor 3, "].map { driver.button(startingWith: $0) }
+                .filter(\.exists).map { settledFrame($0).minY }.min() ?? 0
+        }
+        driver.tap("Hard")
+        let button = settledFrame(app.buttons["Show All"]), first = top()
+        for (tag, words) in [("Cozy", "3 puzzles tagged Cozy and Hard"), ("Ash", "2 puzzles with all 3 tags")] {
+            driver.tap(tag)
+            driver.checkSays(words)
+            XCTAssertEqual(settledFrame(app.buttons["Show All"]), button)
+            XCTAssertEqual(top(), first)
+        }
+    }
+
+    /// Tags no puzzle has together, chosen with the page scrolled down: the
+    /// list is empty, the tags are still under the finger and the way back is there.
+    func testTagsNoPuzzleHasTogetherLeaveTheWayOut() throws {
+        let driver = try openManor(), app = driver.app
+        scrollToTheEnd(app)
+        let chips = ["Hard", "Cozy", "Ash", "More Tags"].map { app.buttons[$0] }
+        let before = chips.map { settledFrame($0) }
+        driver.tap("More Tags")
+        driver.tap("Train ride")
+        driver.tap("Done")
+        driver.checkSays("1 puzzle tagged Train ride")
+        XCTAssertEqual(chips.map { settledFrame($0) }, before, "a shorter list")
+        let wayOut = settledFrame(app.buttons["Show All"])
+        driver.tap("Ash")
+        driver.checkSays("No puzzle tagged Ash and Train ride")
+        XCTAssertEqual(chips.map { settledFrame($0) }, before, "an empty list")
+        XCTAssertEqual(settledFrame(app.buttons["Show All"]), wayOut)
+        driver.tap("Show All")
+        XCTAssertTrue(driver.button(startingWith: "Chapter One, folder").waitForExistence(timeout: 4))
+        XCTAssertEqual(chips.map { settledFrame($0) }, before)
+    }
+
+    func testAFolderNameMovesNoWayToStart() throws {
+        let driver = try openManor(folder: "The First Evenings"), app = driver.app
+        driver.tap("New Puzzle")
+        let first = app.buttons["Make One for Me"]
+        let before = settledFrame(first)
+        driver.tap("Put it in")
+        driver.tap("The First Evenings")
+        driver.value(of: "Put it in", is: "The First Evenings")
+        XCTAssertEqual(settledFrame(first), before)
+        driver.tap("Put it in")
+        driver.tap("New Folder")
+        driver.typeAtCursor("Alexandra Montgomery", in: "Folder name")
+        driver.tap("Add")
+        driver.value(of: "Put it in", is: "Alexandra Montgomery")
+        XCTAssertEqual(settledFrame(first), before)
+    }
+
+    /// New Puzzle and Continue are side by side, so the folders start higher on the page.
+    func testNewPuzzleAndContinueAreSideBySide() throws {
+        let driver = try openManor(), app = driver.app
+        let folder = settledFrame(driver.button(startingWith: "Chapter One, folder"))
+        let share = folder.minY / app.frame.height
+        XCTAssertLessThan(share, 0.62, "the first folder starts \(Int(share * 100))% down")
+        let new = settledFrame(app.buttons["New Puzzle"]), goOn = settledFrame(driver.button(startingWith: "Continue: "))
+        XCTAssertEqual(new.minY, goOn.minY, accuracy: 1)
+        XCTAssertEqual(new.height, goOn.height, accuracy: 1)
+        XCTAssertLessThan(settledFrame(app.buttons["Categories"]).height, 60, "one line")
+    }
+
+    /// The bar is about the last thing done, so it goes when something else
+    /// begins. The list scrolls clear of it.
+    func testTheUndoBarGoesWhenAnotherBoxOpens() throws {
+        let driver = try openManor(), app = driver.app
+        let bar = app.staticTexts["Undo bar"]
+        driver.tap("More for Manor 3")
+        driver.tap("Archive")
+        XCTAssertTrue(bar.waitForExistence(timeout: 4))
+        scrollToTheEnd(app)
+        let lowest = ["Manor 1, ", "Manor 2, "].map { settledFrame(driver.button(startingWith: $0)).maxY }.max() ?? 0
+        XCTAssertLessThanOrEqual(lowest, settledFrame(bar).minY)
+        driver.tap("New Folder")
+        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 4))
+        XCTAssertFalse(bar.exists)
+        driver.tap("Cancel")
+        XCTAssertFalse(bar.waitForExistence(timeout: 1))
+
+        driver.tap("More for Manor 2")
+        driver.tap("Archive")
+        XCTAssertTrue(bar.waitForExistence(timeout: 4))
+        driver.tap("More Tags")
+        driver.tap("Done")
+        XCTAssertFalse(bar.waitForExistence(timeout: 1), "after the tags' sheet")
     }
 
     func testTheNewPuzzleSheetKeepsItsHeight() throws {

@@ -4,15 +4,21 @@
 import SwiftUI
 
 /// The series' name, which wraps, and once it is set up the button that
-/// starts a puzzle in it. An archived series has Bring Back in its place.
+/// starts a puzzle in it, with Continue beside it. An archived series has
+/// Bring Back in the first one's place.
 struct SeriesTopSection: View {
     let name: String
     /// Nil while the series is still being set up, when another button is the one to press.
     let onNewPuzzle: (() -> Void)?
+    /// The puzzle last worked on that is not finished, if any.
+    var continuing: PuzzleListItem?
+    var onContinue: (UUID) -> Void = { _ in }
     /// Brings the series back from the Archive; nil when it isn't there.
     var onBringBack: (() -> Void)?
     /// Told whether the name can be seen as the page scrolls.
     var onNameVisible: (Bool) -> Void = { _ in }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Section {
@@ -22,24 +28,70 @@ struct SeriesTopSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .onScrollVisibilityChange(threshold: 0.1, onNameVisible)
-                if let onBringBack {
-                    Text("Archived").font(.headline).foregroundStyle(PageColor.quietText)
-                    button("Bring Back", symbol: "arrow.up.bin", action: onBringBack)
-                } else if let onNewPuzzle {
-                    button("New Puzzle", symbol: "square.grid.3x3.fill", action: onNewPuzzle)
+                if onBringBack != nil { Text("Archived").font(.headline).foregroundStyle(PageColor.quietText) }
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    if let onBringBack {
+                        button("Bring Back", symbol: "arrow.up.bin", action: onBringBack)
+                    } else if let onNewPuzzle {
+                        button("New Puzzle", symbol: "square.grid.3x3.fill", action: onNewPuzzle)
+                    }
+                    if let continuing { SeriesContinueButton(item: continuing) { onContinue(continuing.id) } }
                 }
             }
         }
     }
 
+    /// As high as Continue, whether that is there or not, so nothing under it moves.
     private func button(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         SeriesMainButton(action: action) {
-            // Not a Label: in a list its symbol takes the button's own blue.
-            HStack(spacing: 8) {
-                Image(systemName: symbol).accessibilityHidden(true)
-                Text(title)
+            ContinueWords(title: "A").hidden().overlay {
+                // Not a Label: in a list its symbol takes the button's own blue.
+                HStack(spacing: 8) {
+                    Image(systemName: symbol).accessibilityHidden(true)
+                    Text(title)
+                }
             }
         }
+        .accessibilityLabel(title)
+    }
+}
+
+/// Opens the puzzle last worked on that is not finished.
+private struct SeriesContinueButton: View {
+    let item: PuzzleListItem
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ContinueWords(title: item.puzzle.title)
+                .foregroundStyle(PageColor.link)
+                .frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.bordered)
+        .tint(PageColor.link)
+        .buttonBorderShape(.roundedRectangle(radius: 24))
+        .accessibilityLabel("Continue: \(item.puzzle.title)")
+        .accessibilityValue(item.folderTitle ?? OrganizeWording.notInAFolder)
+    }
+}
+
+/// "Continue" over the puzzle's name, with room for two lines of it.
+private struct ContinueWords: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "play.fill").font(.footnote).accessibilityHidden(true)
+                Text("Continue").font(.headline)
+            }
+            Text("A\nA").hidden().accessibilityHidden(true)
+                .frame(maxWidth: .infinity)
+                .overlay { Text(title).lineLimit(2).minimumScaleFactor(0.7) }
+                .font(.subheadline)
+        }
+        .multilineTextAlignment(.center)
     }
 }
 
@@ -154,46 +206,20 @@ struct SeriesGuideSections: View {
     }
 }
 
-/// The row that opens the puzzle last worked on that is not finished.
-struct SeriesContinueRow: View {
-    let item: PuzzleListItem
-    let action: () -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                if !typeSize.isAccessibilitySize {
-                    Image(systemName: "play.fill").foregroundStyle(PageColor.link).accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Continue: \(item.puzzle.title)").font(.headline).foregroundStyle(Color.primary)
-                    Text(item.folderTitle ?? OrganizeWording.notInAFolder).quietText()
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                RowChevron()
-            }
-            .contentShape(.rect)
-        }
-        .tint(.primary)
-    }
-}
-
-/// The row that leads to a series' categories once it has puzzles.
+/// The row that leads to a series' categories once it has puzzles. One line,
+/// with as many of their names as fit whole.
 struct SeriesCategoriesLink: View {
     let lists: [SeriesList]
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Categories").foregroundStyle(Color.primary)
-                    if !lists.isEmpty { NameSummaryText(names: lists.map(\.name)) }
+            HStack(spacing: 12) {
+                Text("Categories").foregroundStyle(Color.primary).fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    ForEach(Self.lines(for: lists.map(\.name)), id: \.self) { Text($0).lineLimit(1).quietText() }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 RowChevron()
             }
             .contentShape(.rect)
@@ -201,6 +227,15 @@ struct SeriesCategoriesLink: View {
         .tint(.primary)
         .accessibilityLabel("Categories")
         .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name), inLargeText: false).spoken)
+    }
+
+    /// All the names, then fewer and fewer, then only how many there are.
+    static func lines(for names: [String]) -> [String] {
+        guard !names.isEmpty else { return ["None yet"] }
+        let all = names.joined(separator: ", ")
+        return [all] + (1..<names.count).reversed().map { count in
+            names.prefix(count).joined(separator: ", ") + " and \(names.count - count) more"
+        } + ["\(names.count)"]
     }
 }
 

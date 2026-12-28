@@ -81,7 +81,7 @@ struct SearchIndexTests {
         #expect(results.puzzles.map(\.place) == ["Manor", nil, nil, "Manor, Chapter Two", "Manor", nil, "Manor. Archived"])
         #expect(results.puzzles[4].reasonLine?.found == ["Lantern"] && results.puzzles[0].title.found == ["Lantern"])
         #expect(results.puzzles[3].secondLine?.text == "Clue 2: Cy did not carry the Lantern.")
-        #expect(results.puzzlesHeading == "7 puzzles for “lantern”")
+        #expect(results.puzzlesHeading == "7 puzzles, 1 archived, for “lantern”")
         #expect(results.series.map(\.reasonLine?.text) == ["Has the name Lantern"])
         #expect(results.folders.map(\.place) == ["Farm. Archived"], "its series is archived")
     }
@@ -139,6 +139,20 @@ struct SearchIndexTests {
         let byTag = try index.find(.init(text: "hard"))
         #expect(byTag.puzzles.map(\.reasonLine?.text) == ["Tagged Hard", "Tagged Hard"])
         #expect(try index.find(.init(text: "  ")).isEmpty && SearchQuery(text: " ").isEmpty)
+    }
+
+    /// Otherwise a heading that still counts them looks as if Archive did nothing.
+    @Test func theHeadingSaysHowManyAreArchived() {
+        func heading(open: Int, archived: Int, text: String = "", tags: [String] = []) -> String {
+            let puzzles = (0..<open + archived).map {
+                SearchResult(id: UUID(), title: MarkedText(plain: "Manor"), place: nil, isArchived: $0 >= open)
+            }
+            return SearchResults(query: .init(text: text), puzzles: puzzles, tagTitles: tags).puzzlesHeading
+        }
+        #expect(heading(open: 13, archived: 0, text: "lantern") == "13 puzzles for “lantern”")
+        #expect(heading(open: 11, archived: 2, text: "lantern") == "13 puzzles, 2 archived, for “lantern”")
+        #expect(heading(open: 1, archived: 1, tags: ["Hard"]) == "2 puzzles, 1 archived, tagged Hard")
+        #expect(heading(open: 0, archived: 1, tags: ["Hard", "Cozy", "Ash"]) == "1 puzzle, archived, with all 3 tags")
     }
 
     @Test func oneSeriesOnly() throws {

@@ -5,10 +5,13 @@ import SwiftUI
 
 extension View {
     /// Shows a bar while `undo` is not nil. It has no timer: it goes when it
-    /// is used, when something else is done, or when the page is left. The
+    /// is used, when something else is done, when `isCovered` says that a box
+    /// or sheet has opened over the page, or when the page is left. The
     /// page's list has the bar's room at its end from the start, so nothing
     /// is hidden and nothing moves when the bar comes.
-    func undoBar(_ undo: Binding<OrganizeUndo?>) -> some View { modifier(UndoBarModifier(undo: undo)) }
+    func undoBar(_ undo: Binding<OrganizeUndo?>, isCovered: Bool = false) -> some View {
+        modifier(UndoBarModifier(undo: undo, isCovered: isCovered))
+    }
 }
 
 /// The bar's sizes.
@@ -25,6 +28,7 @@ enum UndoBarSize {
 
 private struct UndoBarModifier: ViewModifier {
     @Binding var undo: OrganizeUndo?
+    let isCovered: Bool
 
     @Environment(\.modelContext) private var modelContext
     @State private var barHeight = UndoBarSize.least
@@ -54,6 +58,7 @@ private struct UndoBarModifier: ViewModifier {
             }
             .background { ErrorAlert(message: $problem) }
             .waiting(wait)
+            .onChange(of: isCovered) { if isCovered { undo = nil } }
             .onDisappear { undo = nil }
     }
 

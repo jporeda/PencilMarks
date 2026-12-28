@@ -19,7 +19,7 @@ struct TagsSheet: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        OrganizeSheet(title: "Tags", undo: $undo) {
+        OrganizeSheet(title: "Tags", undo: $undo, isCovered: naming != nil) {
             List {
                 Section {
                     Button("New Tag", systemImage: "plus") { naming = .init(kind: .newTag(on: [])) }

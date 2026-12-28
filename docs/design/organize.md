@@ -55,8 +55,8 @@ Order: title and Built line, search field, Random, Series, In Progress, Finished
 ## 5. Series page (9 to 16, 8)
 
 Order
-1. Name and New Puzzle, as today.
-2. One card: "Continue: Manor 14" with its folder below, opens the puzzle last worked on that is not finished (left out if there is none); then "Categories", as today.
+1. Name, then two equal buttons side by side: "New Puzzle", and "Continue" over the name of the puzzle last worked on that is not finished, on up to two lines. With nothing to continue, New Puzzle has the whole width and the same height.
+2. "Categories", one line, with as many of their names as fit whole.
 3. Search field "Search in Manor".
 4. Tag row, only once a tag exists.
 5. Three equal buttons, 44 pt: "New Folder", "Sort", "Select".
@@ -72,7 +72,7 @@ No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: eve
 
 **Sort menu:** heading "Sort puzzles by"; Last Worked On (default), Name (numbers in order: 9 before 87), Date Made (newest first); line; Show Folders (ticked). It sorts puzzles inside folders; folders keep their own order. With Show Folders off: Last Worked On keeps In Progress and Finished; Name and Date Made give one list headed "150 puzzles", and finished ones say "Finished" in place of the date.
 
-**Tag chosen (8):** folders give way to one list, "1 puzzle tagged Hard and Cozy", from every folder, with "Show All" in its heading; the three buttons stay as they are. Several tags: puzzles that have all of them. None: "No puzzle tagged Hard and Cozy".
+**Tag chosen (8):** folders give way to one list, "1 puzzle tagged Hard and Cozy", from every folder, with "Show All" in its heading; the three buttons stay as they are. Several tags: puzzles that have all of them; three or more are counted, "2 puzzles with all 3 tags". None: "No puzzle tagged Hard and Cozy", with "Show All" in the same place. The heading always has room for two lines, and the page stays where it is however short the list gets.
 
 **"..." of the page:** Rename Series, Archive Series, Delete Series.
 
@@ -89,7 +89,7 @@ No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: eve
 
 ## 7. Tags
 
-- **Tag row** (one line, 36 pt, never slides): the tags used most here, only as many as fit whole, then "All Tags". A tag keeps its place while the page is open, chosen or not, and a new one comes last. When a chosen tag isn't in the row, the last button names it ("2 Others" for several, "1 Other" for a name over 20 characters), and is wide enough for that from the start.
+- **Tag row** (one line, 36 pt, never slides): the tags used most here, only as many as fit whole, then "More Tags". The row stays as it is until the page is left: tags keep their places, chosen or not, and one made meanwhile is only in the sheet. When a chosen tag isn't in the row, the last button names it ("2 Others" for several, "1 Other" for a name over 20 characters or one made since), and is wide enough for that from the start.
 - **Tags sheet (27, 28)**, 700 pt: "New Tag"; each tag with a circle, name, "3 here, 12 in all" (from Home "12 puzzles", or "Not used"), and "..." with Rename Tag, Delete Tag. Ticking filters the page behind. Text: "Tick tags to see only puzzles that have them. All your series share these tags." From "Edit Tags" there are no circles, and the text is "All your series share these tags."
 - New Tag from a puzzle's sheet also puts the tag on that puzzle.
 - Deleting takes it off every puzzle, no question: "Deleted the tag Rainy day. Its 3 puzzles are still there." Undo.
@@ -106,7 +106,7 @@ One box for New Folder, Rename Folder, New Tag, Rename Tag; look and place as th
 - **Change Order (26):** sheet "Folder Order", 700 pt. Arrows up and down, 44 pt each, and three lines to drag. New folders go last.
 - **Delete Folder:** no question. Puzzles stay, not in a folder. The page scrolls so "Not in a Folder" is in view and open. "Deleted the folder Chapter One. Its 8 puzzles are now in “Not in a Folder”." Undo puts back the folder, its place and its puzzles.
 - **Archive Folder:** "Chapter One and its 8 puzzles are in the Archive." Undo.
-- **New Puzzle sheet (17):** first a row "Put it in" with a button showing the folder, a menu of Not in a Folder, the folders, New Folder. Set to the folder it was started from, otherwise Not in a Folder. The folder must be carried through all three ways of making a puzzle, and the sheet that makes one names it. Full height, as the sheets it leads to have, so it doesn't grow.
+- **New Puzzle sheet (17):** first a row "Put it in" with a button showing the folder, a menu of Not in a Folder, the folders, New Folder. The button has room for two lines of a name, so choosing one moves nothing. Set to the folder it was started from, otherwise Not in a Folder. The folder must be carried through all three ways of making a puzzle, and the sheet that makes one names it. Full height, as the sheets it leads to have, so it doesn't grow.
 
 ## 10. Several at once (21 to 24, 36c)
 
@@ -128,7 +128,7 @@ One box for New Folder, Rename Folder, New Tag, Rename Tag; look and place as th
 
 ## 12. Undo bar
 
-Dark bar, 12 pt from the sides, 24 pt above the bottom, at least 56 pt high, over the content; the list gets that much room at its end so nothing is hidden. Text and "Undo", 44 pt to tap. No timer: it goes when something else is changed, or the page is left. One step only. After archiving or deleting a series the bar is on Home. Undo of something no longer possible (a name used since) says why.
+Dark bar, 12 pt from the sides, 24 pt above the bottom, at least 56 pt high, over the content; the list gets that much room at its end so nothing is hidden. Text and "Undo", 44 pt to tap. No timer: it goes when something else is changed, a box or sheet opens, or the page is left. One step only. After archiving or deleting a series the bar is on Home. Undo of something no longer possible (a name used since) says why.
 
 ## 13. Archive (33 to 36b, 40d)
 
@@ -161,7 +161,7 @@ On the series page: archive a puzzle 2; archive a folder 2; make a folder 2; ren
 
 ## 16. Accessibility
 
-- **Largest text** (accessibility sizes; 37 to 40d): one tag button "All Tags"; New Folder, Sort, Select under each other; folder rows have two word buttons, Open or Close, and More; puzzle rows have More; Archive rows have Bring Back and More; one bubble per line. Puzzle rows show name, date without "Last worked on", and tags. The name box is 361 x 444 pt with a two-line field; its message may use three lines at a capped size. In Select, "3 selected" is a heading over the list, not in the bar, and the bottom bar is two rows of two words. Menus scroll. Toolbars don't pass on these sizes, so pass the size in.
+- **Largest text** (accessibility sizes; 37 to 40d): one tag button "More Tags"; New Folder, Sort, Select under each other; folder rows have two word buttons, Open or Close, and More; puzzle rows have More; Archive rows have Bring Back and More; one bubble per line. Puzzle rows show name, date without "Last worked on", and tags. The name box is 361 x 444 pt with a two-line field; its message may use three lines at a capped size. In Select, "3 selected" is a heading over the list, not in the bar, and the bottom bar is two rows of two words. Menus scroll. Toolbars don't pass on these sizes, so pass the size in.
 - **VoiceOver:** folder "Chapter Two, folder, 4 puzzles, 2 in progress", value Open or Closed; puzzle "Manor 14, 3 categories, 5 items each, last worked on …, tags Hard, With Ash". "..." says "More for Manor 14". Its choices are also custom actions on the row, as are Move Up and Move Down. Bubbles are toggles: selected, not selected, "on 1 of 3". The tick badge is hidden. The Undo bar is announced and is next after the control that caused it. Group titles are headings. After a result list changes, say the count.
 - Selected things have a tick or circle as well as color. Text at least 4.5:1: use `PageColor.link`, `quietText` and `solid`, not the drawn blue `0088FF` with white, which has about 3.5:1.
 - Reduce Motion: folders open without sliding.

@@ -178,6 +178,21 @@ struct AppDriver {
         checkRunning("typing \(text) into \(label)", file: file, line: line)
     }
 
+    /// Taps a button that stands on the keyboard. While a test types, the
+    /// simulator takes the keyboard away and brings it back a second later,
+    /// and a tap on the button as it moves is lost.
+    func tapOverKeyboard(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[label].firstMatch, keyboard = app.keyboards.firstMatch
+        var last = CGRect.null
+        for _ in 0..<20 {
+            let now = button.exists ? button.frame : .null
+            if !now.isNull, now == last, keyboard.exists, now.maxY <= keyboard.frame.minY + 1 { break }
+            last = now
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        }
+        tap(label, file: file, line: line)
+    }
+
     func goBack() {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         checkRunning("going back")

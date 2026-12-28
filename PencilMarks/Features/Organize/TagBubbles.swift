@@ -47,7 +47,7 @@ struct SelectionTagsSheet: View {
 
     var body: some View {
         OrganizeSheet(title: "Tags for \(OrganizeWording.count(puzzleIDs.count, "Puzzle"))",
-                      note: Self.note(forPuzzles: puzzleIDs.count), undo: $undo) {
+                      note: Self.note(forPuzzles: puzzleIDs.count), undo: $undo, isCovered: naming != nil) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     TagBubbles(library: library, puzzleIDs: puzzleIDs, onNew: { naming = .init(kind: .newTag(on: puzzleIDs)) },

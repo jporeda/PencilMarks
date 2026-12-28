@@ -76,7 +76,8 @@ struct SeriesDetailScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isSelecting(page))
             .toolbar { toolbar(page) }
-            .undoBar($undo)
+            .undoBar($undo, isCovered: nameEdit != nil || categoryEdit != nil || listPendingRemoval != nil || naming != nil
+                || organizing != nil || isOrdering || pendingDeletion != nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let page, isSelecting(page) {
                     SelectionBar(library: library, puzzleIDs: ticked(on: page), onDone: finishSelecting,
@@ -106,7 +107,10 @@ struct SeriesDetailScreen: View {
         if let record, let page, let series = try? record.series() {
             ScrollViewReader { proxy in
                 List { sections(of: series, record: record, page: page, library) }
-                    .listSectionSpacing(16)
+                    .listSectionSpacing(12)
+                    // Little over the name, so more puzzles show.
+                    .contentMargins(.top, 8, for: .scrollContent)
+                    .keepsPlace(when: chosenTags)
                     .onChange(of: scrollTarget) { _, target in scroll(to: target, proxy) }
             }
         } else if record == nil {
@@ -130,13 +134,15 @@ struct SeriesDetailScreen: View {
                                        _ library: LibraryContents) -> some View {
         let isArchived = record.archivedAt != nil
         let isSetUp = record.isSetUp == true || !library.puzzles(in: seriesID).isEmpty || SeriesSetupGuide.isReady(series)
-        SeriesTopSection(name: series.name, onNewPuzzle: isSetUp ? { onNewPuzzle(nil) } : nil,
+        SeriesTopSection(name: series.name, onNewPuzzle: isSetUp ? { startPuzzle(in: nil) } : nil,
+                         continuing: isSetUp ? page.continuing : nil,
+                         onContinue: { openPlace(.puzzle($0, clue: nil, notes: false)) },
                          onBringBack: isArchived ? { bringBack(LibrarySelection(series: [seriesID])) } : nil,
                          onNameVisible: { showsName = $0 })
             .disabled(isSelecting(page))
         if !isSetUp {
             SeriesGuideSections(series: series, onEdit: { categoryEdit = $0 },
-                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: { onNewPuzzle(nil) })
+                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: { startPuzzle(in: nil) })
         } else if isEmpty(page) {
             Section {
                 CategoryRows(lists: series.lists, showsReadiness: false,
@@ -146,9 +152,6 @@ struct SeriesDetailScreen: View {
             }
         } else {
             Section {
-                if let item = page.continuing {
-                    SeriesContinueRow(item: item) { openPlace(.puzzle(item.id, clue: nil, notes: false)) }
-                }
                 SeriesCategoriesLink(lists: series.lists, action: onOpenCategories)
             }
             .disabled(isSelecting(page))
@@ -159,6 +162,11 @@ struct SeriesDetailScreen: View {
         }
     }
 
+    func startPuzzle(in folder: UUID?) {
+        undo = nil
+        onNewPuzzle(folder)
+    }
+
     /// The search field, the tags and the three buttons, in one row of the
     /// list, so the tags' sheet stays open whatever happens to the list.
     /// The buttons keep their room while selecting, so no row moves.
@@ -166,7 +174,7 @@ struct SeriesDetailScreen: View {
         let isSelecting = isSelecting(page)
         return VStack(alignment: .leading, spacing: 12) {
             SeriesSearchButton(seriesName: seriesName) { openPlace(.search(series: seriesID)) }
-            TagRow(library: library, seriesID: seriesID, chosen: $chosenTags) { undo = $0 }
+            TagRow(library: library, seriesID: seriesID, chosen: $chosenTags, onOpen: { undo = nil }, onDone: { undo = $0 })
             if isSelecting, typeSize.isAccessibilitySize {
                 // The bar has no room for it at this size.
                 Text(selectedText(page)).font(.headline).accessibilityAddTraits(.isHeader)

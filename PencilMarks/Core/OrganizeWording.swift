@@ -23,10 +23,20 @@ enum OrganizeWording {
             .filter { $0.0 > 0 }.map(\.1)
     }
 
-    /// "150 puzzles", "1 puzzle tagged Hard and Cozy", "No puzzle tagged Hard".
+    /// "150 puzzles", "1 puzzle tagged Hard and Cozy", "No puzzle with all 3 tags".
     static func heading(count number: Int, tags: [String]) -> String {
         guard !tags.isEmpty else { return count(number, "puzzle") }
-        return (number == 0 ? "No puzzle" : count(number, "puzzle")) + " tagged " + list(tags)
+        return (number == 0 ? "No puzzle" : count(number, "puzzle")) + tagged(tags)
+    }
+
+    /// The end of a heading: " tagged Hard and Cozy". Only two names have
+    /// room in its two lines; of more it says how many.
+    static func tagged(_ tags: [String]) -> String {
+        switch tags.count {
+        case 0: ""
+        case 1, 2: " tagged " + list(tags)
+        default: " with all \(tags.count) tags"
+        }
     }
 
     /// "4 puzzles, 2 in progress", "8 puzzles, all finished", "No puzzles yet".

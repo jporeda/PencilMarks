@@ -74,12 +74,14 @@ struct SeriesOrganizeTests {
     }
 
     @Test func theLastButtonOfTheTagRowNamesTheChosenTag() {
-        #expect(AllTagsWording.title(chosen: []) == "All Tags")
-        #expect(AllTagsWording.title(chosen: ["Train ride"]) == "Train ride")
-        #expect(AllTagsWording.title(chosen: [Self.longName]) == Self.longName, "20 characters show in full")
-        #expect(AllTagsWording.title(chosen: [Self.longName + "x"]) == "1 Other")
-        #expect(AllTagsWording.title(chosen: ["Hard", "Cozy"]) == "2 Others")
-        #expect(AllTagsWording.possibleTitles(for: ["Hard", Self.longName + "x"]) == ["2 Others", "All Tags", "Hard"])
+        let wording = MoreTagsWording(others: ["Hard", "Cozy", "Train ride", Self.longName, Self.longName + "x"])
+        #expect(wording.title(chosen: []) == "More Tags")
+        #expect(wording.title(chosen: ["Train ride"]) == "Train ride")
+        #expect(wording.title(chosen: [Self.longName]) == Self.longName, "20 characters show in full")
+        #expect(wording.title(chosen: [Self.longName + "x"]) == "1 Other")
+        #expect(wording.title(chosen: ["Made since"]) == "1 Other", "the button doesn't grow for a new tag")
+        #expect(wording.title(chosen: ["Hard", "Cozy"]) == "2 Others")
+        #expect(wording.possibleTitles == ["99 Others", "Cozy", "Hard", "More Tags", "Train ride", Self.longName].sorted())
     }
 
     @Test func datesLeaveOutThisYear() throws {
@@ -164,13 +166,46 @@ struct SeriesOrganizeTests {
     @Test
     func theLastButtonOfTheTagRowKeepsItsSize() {
         let size = DynamicTypeSize.large
+        let wording = MoreTagsWording(others: ["Train ride", Self.longName])
         func button(_ title: String, _ mark: Bubble.Mark) -> CGSize {
             let bubble = Bubble(title: title, symbol: "tag", mark: mark, isButton: true,
-                                otherTitles: AllTagsWording.possibleTitles(for: ["Train ride", Self.longName])) {}
+                                otherTitles: wording.possibleTitles) {}
             return UIHostingController(rootView: bubble.dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 330, height: 1000))
         }
-        #expect(button("All Tags", .none) == button("Train ride", .all))
-        #expect(button("All Tags", .none) == button(Self.longName, .all))
+        #expect(button("More Tags", .none) == button("Train ride", .all))
+        #expect(button("More Tags", .none) == button(Self.longName, .all))
+    }
+
+    /// The list under it doesn't move when tags are chosen or puzzles archived.
+    @Test(arguments: [335.0, 358, 370])
+    func aHeadingIsAsHighWhateverItSays(_ width: CGFloat) {
+        func heading(_ title: String, _ action: String? = "Show All") -> CGFloat {
+            height(of: ListHeading(title: title, action: action) {}, width: width, size: .large)
+        }
+        let name = Self.longName
+        for words in [OrganizeWording.heading(count: 0, tags: ["Hard", "Cozy"]), OrganizeWording.heading(count: 150, tags: [name, name]),
+                      OrganizeWording.heading(count: 150, tags: [name, name, name]), "13 puzzles, 2 archived, for “lantern” tagged \(name)"] {
+            #expect(heading(words) == heading("1 puzzle"), "\(words)")
+        }
+        #expect(heading("1 puzzle", nil) == heading("1 puzzle"))
+    }
+
+    /// Nor do the folders when there is nothing left to continue.
+    @Test func theTopOfASeriesPageKeepsItsHeight() {
+        func top(_ puzzle: String?) -> CGFloat {
+            let item = puzzle.map { PuzzleListItem(puzzle: LibraryPuzzle(id: UUID(), title: $0, summary: ""), tagTitles: []) }
+            return height(of: VStack { SeriesTopSection(name: "Manor", onNewPuzzle: {}, continuing: item) }, width: 335, size: .large)
+        }
+        #expect(top("Manor 15") == top(nil))
+        #expect(top(Self.longName) == top(nil))
+        #expect(top(Self.longName + " and more of it") == top(nil))
+    }
+
+    @Test func theCategoriesFitOneLineWithWholeNames() {
+        #expect(SeriesCategoriesLink.lines(for: ["People", "Rooms", "Cakes"])
+                == ["People, Rooms, Cakes", "People, Rooms and 1 more", "People and 2 more", "3"])
+        #expect(SeriesCategoriesLink.lines(for: ["People"]) == ["People", "1"])
+        #expect(SeriesCategoriesLink.lines(for: []) == ["None yet"])
     }
 
     @Test

@@ -3,18 +3,21 @@
 import SwiftUI
 
 /// One line that never slides: the tags used most here, only as many as fit
-/// whole, then "All Tags", which opens the sheet. Tapping a tag filters. The
-/// tags keep their places while the page is open, chosen or not.
+/// whole, then "More Tags", which opens the sheet. Tapping a tag filters. The
+/// line is the same until the page is left: a tag made meanwhile is only in the sheet.
 struct TagRow: View {
     let library: LibraryContents
     /// The series whose page it is on; nil for every puzzle.
     let seriesID: UUID?
     @Binding var chosen: Set<UUID>
+    /// Called as the sheet opens.
+    let onOpen: () -> Void
     /// Gets the last thing done in the sheet once it closes, for the page's Undo bar.
     let onDone: (OrganizeUndo) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var order = KeptTagOrder()
+    /// The tags there were when the line was first shown, the most used first.
+    @State private var first: [LibraryTag] = []
     @State private var isShowingAll = false
     @State private var undo: OrganizeUndo?
 
@@ -24,16 +27,17 @@ struct TagRow: View {
             if !library.tags.isEmpty { line }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: library.tags.map(\.id), initial: true) { order = currentOrder }
+        .onChange(of: library.tags.isEmpty, initial: true) { first = firstTags }
         .sheet(isPresented: $isShowingAll, onDismiss: closed) {
             TagsSheet(library: library, seriesID: seriesID, chosen: $chosen, undo: $undo)
         }
     }
 
     @ViewBuilder private var line: some View {
-        let tags = currentOrder.sorted(library.tags)
+        let known = Dictionary(uniqueKeysWithValues: library.tags.map { ($0.id, $0) })
+        let tags = firstTags.compactMap { known[$0.id] }
         if typeSize.isAccessibilitySize {
-            allTags(tags)
+            moreTags(after: [])
         } else {
             ViewThatFits(in: .horizontal) {
                 // More would never fit, so the rest aren't tried.
@@ -44,7 +48,7 @@ struct TagRow: View {
                                 chosen.formSymmetricDifference([tag.id])
                             }
                         }
-                        allTags(Array(tags.dropFirst(count)))
+                        moreTags(after: tags.prefix(count))
                     }
                     // Alone it can be as wide as the line, and then its words wrap.
                     .fixedSize(horizontal: count > 0, vertical: true)
@@ -56,19 +60,21 @@ struct TagRow: View {
     }
 
     /// The button to the sheet, which stands for the tags that have no bubble of their own.
-    private func allTags(_ others: [LibraryTag]) -> some View {
-        let chosenOthers = others.filter { chosen.contains($0.id) }.map(\.title)
-        return Bubble(title: AllTagsWording.title(chosen: chosenOthers), symbol: "tag", mark: chosenOthers.isEmpty ? .none : .all,
-                      isButton: true, minHeight: 36, otherTitles: AllTagsWording.possibleTitles(for: others.map(\.title)),
-                      spokenTitle: AllTagsWording.plain, spokenValue: OrganizeWording.list(chosenOthers)) { isShowingAll = true }
+    private func moreTags(after shown: ArraySlice<LibraryTag>) -> some View {
+        let shownIDs = Set(shown.map(\.id))
+        let chosenOthers = library.tags.filter { chosen.contains($0.id) && !shownIDs.contains($0.id) }.map(\.title)
+        // The names of the first tags, so what is made, renamed or deleted since changes no width.
+        let wording = MoreTagsWording(others: firstTags.filter { !shownIDs.contains($0.id) }.map(\.title))
+        return Bubble(title: wording.title(chosen: chosenOthers), symbol: "tag", mark: chosenOthers.isEmpty ? .none : .all,
+                      isButton: true, minHeight: 36, otherTitles: wording.possibleTitles,
+                      spokenTitle: MoreTagsWording.plain, spokenValue: OrganizeWording.list(chosenOthers)) {
+            onOpen()
+            isShowingAll = true
+        }
     }
 
-    /// The most used first, then any made since.
-    private var currentOrder: KeptTagOrder {
-        var order = order
-        if order.ids.isEmpty { order.follow(library.mostUsedTags(in: seriesID).map(\.tag)) }
-        order.follow(library.tags)
-        return order
+    private var firstTags: [LibraryTag] {
+        first.isEmpty ? library.mostUsedTags(in: seriesID).map(\.tag) : first
     }
 
     private func closed() {
@@ -77,22 +83,27 @@ struct TagRow: View {
     }
 }
 
-/// What the button after the tags says.
-enum AllTagsWording {
-    static let plain = "All Tags"
+/// What the button after the tags says. It is as wide as the widest of
+/// that from the start, so choosing a tag moves nothing.
+struct MoreTagsWording {
+    static let plain = "More Tags"
     /// A longer name would take the room of the tags before it.
     private static let longestName = 20
 
-    /// Names the chosen tag that has no bubble in the row, or says how many there are.
-    static func title(chosen: [String]) -> String {
-        guard let first = chosen.first else { return plain }
-        if chosen.count == 1, first.count <= longestName { return first }
-        return chosen.count == 1 ? "1 Other" : "\(chosen.count) Others"
-    }
+    /// The names it can say.
+    private let names: Set<String>
 
-    /// Everything it can come to say of these tags. It is as wide as the
-    /// widest from the start, so choosing one moves nothing.
-    static func possibleTitles(for others: [String]) -> [String] {
-        Set(others.filter { $0.count <= longestName } + [plain] + (others.count > 1 ? ["\(others.count) Others"] : [])).sorted()
+    /// For the tags without a bubble when the line was first shown.
+    init(others: [String]) { names = Set(others.filter { $0.count <= Self.longestName }) }
+
+    /// Everything it can come to say.
+    var possibleTitles: [String] { (names + [Self.plain, "99 Others"]).sorted() }
+
+    /// Names the chosen tag that has no bubble. When it has no room for the
+    /// name, or several are chosen, it says how many.
+    func title(chosen: [String]) -> String {
+        guard let first = chosen.first else { return Self.plain }
+        if chosen.count == 1 { return names.contains(first) ? first : "1 Other" }
+        return "\(chosen.count) Others"
     }
 }

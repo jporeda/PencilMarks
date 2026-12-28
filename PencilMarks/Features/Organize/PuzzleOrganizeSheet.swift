@@ -34,7 +34,8 @@ struct PuzzleOrganizeSheet: View {
     var body: some View {
         let library = LibraryContents(series: series, folders: folders, puzzles: puzzles, tags: tags)
         let puzzle = library.puzzles.first { $0.id == puzzleID }
-        OrganizeSheet(title: puzzle?.title ?? "", note: "Tap to change. Saved right away.", undo: $undo) {
+        OrganizeSheet(title: puzzle?.title ?? "", note: "Tap to change. Saved right away.", undo: $undo,
+                      isCovered: naming != nil || isShowingFolders || isEditingTags) {
             if let puzzle {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {

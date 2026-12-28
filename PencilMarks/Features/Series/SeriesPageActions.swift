@@ -11,7 +11,7 @@ extension SeriesDetailScreen {
         case .more(let id): organizing = OrganizedPuzzle(id: id)
         case .archive(let id): run { try $0.archive(LibrarySelection(puzzles: [id])) }
         case .delete(let id): pendingDeletion = LibrarySelection(puzzles: [id])
-        case .newPuzzle(let folder): onNewPuzzle(folder)
+        case .newPuzzle(let folder): startPuzzle(in: folder)
         case .renameFolder(let id): naming = .init(kind: .renameFolder(id))
         case .changeOrder: isOrdering = true
         case .moveFolder(let id, let places): run { try $0.moveFolder(id, by: places) }

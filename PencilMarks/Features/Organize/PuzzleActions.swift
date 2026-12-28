@@ -16,9 +16,10 @@ struct OrganizeRequests: Equatable {
 
 extension View {
     /// Adds the sheet, the question, the Undo bar and the alert that `requests` and `undo` ask for.
-    func organizing(_ requests: Binding<OrganizeRequests>, undo: Binding<OrganizeUndo?>,
+    /// `isCovered` is for a sheet of the page's own, over which the bar goes too.
+    func organizing(_ requests: Binding<OrganizeRequests>, undo: Binding<OrganizeUndo?>, isCovered: Bool = false,
                     onDeleted: @escaping () -> Void = {}) -> some View {
-        modifier(OrganizingModifier(requests: requests, undo: undo, onDeleted: onDeleted))
+        modifier(OrganizingModifier(requests: requests, undo: undo, isCovered: isCovered, onDeleted: onDeleted))
     }
 
     /// The choices of "..." on a puzzle's row, behind a slide to the left and a long press.
@@ -46,13 +47,14 @@ extension View {
 private struct OrganizingModifier: ViewModifier {
     @Binding var requests: OrganizeRequests
     @Binding var undo: OrganizeUndo?
+    let isCovered: Bool
     let onDeleted: () -> Void
 
     @Environment(\.modelContext) private var modelContext
 
     func body(content: Content) -> some View {
         content
-            .undoBar($undo)
+            .undoBar($undo, isCovered: isCovered || requests.puzzleID != nil || requests.deleting != nil)
             .deleteQuestion(about: $requests.deleting, onArchived: { undo = $0 }, onDeleted: {
                 undo = nil
                 onDeleted()

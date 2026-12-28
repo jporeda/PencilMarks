@@ -86,7 +86,7 @@ struct SearchScreen: View {
                 .accessibilityLabel("Clear")
             }
             if !library.tags.isEmpty {
-                TagRow(library: library, seriesID: memory.seriesID, chosen: $memory.tagIDs, onDone: { undo = $0 })
+                TagRow(library: library, seriesID: memory.seriesID, chosen: $memory.tagIDs, onOpen: { undo = nil }, onDone: { undo = $0 })
             }
         }
         .padding(.horizontal, 16)

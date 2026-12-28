@@ -16,6 +16,8 @@ struct OrganizeSheet<Content: View>: View {
     var closing = Closing.done
     /// What was done last in this sheet, for its Undo bar.
     @Binding var undo: OrganizeUndo?
+    /// Whether a box or another sheet is open over it, which ends the Undo bar.
+    var isCovered = false
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
@@ -30,7 +32,7 @@ struct OrganizeSheet<Content: View>: View {
                 .contentMargins(.bottom, OrganizeSheetMetrics.undoRoom, for: .scrollContent)
         }
         .background(PageColor.page.ignoresSafeArea())
-        .undoBar($undo)
+        .undoBar($undo, isCovered: isCovered)
         .presentationDetents([.custom(OrganizeDetent.self)])
         .presentationSizing(.page)
     }

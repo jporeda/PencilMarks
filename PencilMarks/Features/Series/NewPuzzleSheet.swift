@@ -89,13 +89,20 @@ private struct PuzzleFolderRow: View {
                 Button("New Folder", systemImage: "folder.badge.plus", action: onNew)
             } label: {
                 HStack(spacing: 8) {
-                    Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    // Room for two lines from the start, so a long name moves nothing under it.
+                    ZStack(alignment: .leading) {
+                        Text("A\nA").hidden().accessibilityHidden(true)
+                        Text(title).multilineTextAlignment(.leading)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
                 }
                 .fontWeight(.semibold)
                 .foregroundStyle(PageColor.link)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.vertical, 4)
                 .frame(minHeight: 44)
                 .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 22))
                 .contentShape(.rect)
