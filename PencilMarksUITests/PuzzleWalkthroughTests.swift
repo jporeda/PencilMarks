@@ -64,12 +64,12 @@ final class PuzzleWalkthroughTests: XCTestCase {
     }
 
     /// Squares are marked as in one section, the arrows and marks move the
-    /// open section, and only Select leaves the whole grid.
-    func testTheWholeGridIsPlayedAndSelectGoesToASection() throws {
+    /// open section, and only Zoom leaves the whole grid.
+    func testTheWholeGridIsPlayedAndZoomGoesToASection() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Whole Grid")
-        XCTAssertFalse(driver.app.buttons["Whole Grid"].exists, "Select is in its place")
-        XCTAssertTrue(driver.app.buttons["Select People and Rooms"].waitForExistence(timeout: 4))
+        XCTAssertFalse(driver.app.buttons["Whole Grid"].exists, "Zoom is in its place")
+        XCTAssertTrue(driver.app.buttons["Zoom in on People and Rooms"].waitForExistence(timeout: 4))
         for control in ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "All Clues", "Next Clue"] {
             XCTAssertTrue(driver.app.buttons[control].firstMatch.isHittable, control)
         }
@@ -78,12 +78,12 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Ada, Library")
         driver.check("Ada, Library", is: "match")
         driver.tap("Next Section")
-        XCTAssertTrue(driver.app.buttons["Select People and Cakes"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["Zoom in on People and Cakes"].waitForExistence(timeout: 4))
         driver.tap("Lemon, Library")
-        XCTAssertTrue(driver.app.buttons["Select Cakes and Rooms"].waitForExistence(timeout: 4),
+        XCTAssertTrue(driver.app.buttons["Zoom in on Cakes and Rooms"].waitForExistence(timeout: 4),
                       "the section of the last mark is the open one")
         XCTAssertTrue(driver.square("Ada, Library").exists, "marking doesn't leave the whole grid")
-        driver.tap("Select Cakes and Rooms")
+        driver.tap("Zoom in on Cakes and Rooms")
         XCTAssertTrue(driver.app.buttons["Whole Grid"].waitForExistence(timeout: 4))
         XCTAssertFalse(driver.square("Ada, Library").exists)
         XCTAssertTrue(driver.square("Lemon, Library").exists)
@@ -241,7 +241,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         icons.tap()
         XCTAssertTrue(icons.isSelected && !names.isSelected)
         driver.tap("Next Section")
-        driver.tap("Select People and Cakes")
+        driver.tap("Zoom in on People and Cakes")
         XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 4))
         driver.tap("Whole Grid")
         XCTAssertTrue(icons.waitForExistence(timeout: 4))
@@ -258,7 +258,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Whole Grid")
         driver.tap("Next Section")
         driver.tap("Next Section")
-        driver.tap("Select Cakes and Rooms")
+        driver.tap("Zoom in on Cakes and Rooms")
         XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 4))
         XCTAssertFalse(driver.app.buttons["Section to the Right"].isEnabled, "the staircase ends here")
         XCTAssertFalse(driver.app.buttons["Section Below"].isEnabled)
@@ -267,6 +267,85 @@ final class PuzzleWalkthroughTests: XCTestCase {
             driver.tap(arrow)
             XCTAssertTrue(driver.square(square).waitForExistence(timeout: 4), arrow)
         }
+    }
+
+    /// The clue box is as high as the largest clue, for every clue, and shows all of each.
+    func testTheClueBoxFitsTheLargestClue() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        let last = app.buttons["All Clues"].frame
+        var least = CGFloat.infinity
+        while app.buttons["Previous Clue"].isEnabled { driver.tap("Previous Clue") }
+        for number in 1...5 {
+            let words = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Clue \(number) of 5")).firstMatch
+            XCTAssertTrue(words.waitForExistence(timeout: 4))
+            XCTAssertEqual(app.buttons["All Clues"].frame, last, "the box keeps its height at clue \(number)")
+            XCTAssertFalse(app.buttons["Rest of the Clue"].exists, "clue \(number) shows whole")
+            let pairs = app.buttons.matching(NSPredicate(format: "label CONTAINS ' and ' AND label != 'Zoom in on People and Rooms'"))
+            let bottom = ([words.frame.maxY] + pairs.allElementsBoundByIndex.map(\.frame).filter { $0.maxY <= last.minY + 1 }.map(\.maxY)).max()!
+            least = min(least, last.minY - bottom)
+            if number < 5 { driver.tap("Next Clue") }
+        }
+        XCTAssertLessThan(least, 5, "no more room than the largest clue takes")
+    }
+
+    /// Three lines at first; the home screen's options change it.
+    func testAClueScrollsAfterTheChosenLines() throws {
+        var seed = PuzzleSeed.garden()
+        seed.clues = [Array(repeating: "Ada was never in the Library after dark.", count: 6).joined(separator: " ")]
+        let driver = try AppDriver.open(seed), app = driver.app
+        let words = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Clue 1 of 1'")).firstMatch
+        XCTAssertTrue(app.buttons["Rest of the Clue"].waitForExistence(timeout: 4))
+        let top = words.frame.minY, usual = app.buttons["All Clues"].frame.minY - top
+        XCTAssertEqual(usual, 72, accuracy: 6, "three lines")
+        driver.goBack()
+        driver.tap("Options")
+        XCTAssertTrue(app.staticTexts["Clue Lines Before Scrolling"].waitForExistence(timeout: 4), "says what the lines are")
+        app.buttons["5 Lines"].tap()
+        driver.openPuzzle("Garden Party")
+        XCTAssertTrue(words.waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["All Clues"].frame.minY - words.frame.minY, usual + 41, accuracy: 5, "two lines more")
+    }
+
+    /// The whole grid has no row for messages: they are over the clue box for a while.
+    func testTheWholeGridSaysThingsOverTheClueBox() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        driver.tap("Whole Grid")
+        let square = driver.square("Bell, Hall")
+        XCTAssertTrue(square.waitForExistence(timeout: 4))
+        XCTAssertGreaterThan(square.frame.maxY, app.frame.maxY - 50, "the grid goes down to the end of the screen")
+        let place = square.frame
+        driver.choose("Match", from: "What Taps Do")
+        driver.tap("Ada, Library")
+        let hide = app.buttons["Hide Message"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 4))
+        XCTAssertLessThan(hide.frame.maxY, driver.square("Ada, Library").frame.minY, "no square is covered")
+        XCTAssertEqual(square.frame, place, "a message moves nothing")
+        hide.tap()
+        XCTAssertTrue(app.buttons["Next Clue"].isHittable)
+        XCTAssertFalse(hide.exists)
+    }
+
+    /// The names beside the grid are small, and iOS gives small buttons a larger area to
+    /// tap. It must not reach over the squares: each touch there marks one.
+    func testSquaresBesideTheNamesTakeTheirOwnTaps() throws {
+        let driver = try AppDriver.open(.manor())
+        driver.tap("Whole Grid")
+        for labels in ["Icons", "Names"] {
+            driver.tap(labels)
+            for square in ["Ada, Library", "Dot, Library", "Ada, Hall", "Bell, Library"] {
+                let before = driver.square(square).value as? String
+                let frame = driver.square(square).frame
+                // Near the edge by the names, where a finger often lands.
+                driver.app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: frame.minX + 3, dy: frame.minY + 3)).tap()
+                let changed = expectation(for: NSPredicate { _, _ in driver.square(square).value as? String != before }, evaluatedWith: nil)
+                XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 4), .completed,
+                               "\(square) isn't marked with \(labels) on. \(driver.onScreen)")
+            }
+        }
+        // The names themselves still open their page.
+        driver.app.buttons["Ada"].firstMatch.tap()
+        XCTAssertTrue(driver.app.buttons["Back to Grid"].waitForExistence(timeout: 4), "a name opens its page")
     }
 
     /// Every button is in a corner the grid leaves empty, beside or above the
@@ -280,7 +359,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         for labels in ["Icons", "Names"] {
             driver.tap(labels)
             XCTAssertEqual(["Names", "Icons"].map { driver.app.buttons[$0].firstMatch.frame }, places, "they stay under the finger")
-            for control in ["Names", "Icons", "Clues", "Matches", "Notes", "Select People and Rooms", "Highlight", "What Taps Do"] {
+            for control in ["Names", "Icons", "Clues", "Matches", "Notes", "Zoom in on People and Rooms", "Highlight", "What Taps Do"] {
                 let button = driver.app.buttons[control].firstMatch
                 XCTAssertTrue(button.isHittable, control)
                 let frame = button.frame
@@ -392,8 +471,8 @@ final class PuzzleWalkthroughTests: XCTestCase {
                        accuracy: 1, "side by side")
     }
 
-    /// The largest puzzles leave the clue little room; its buttons are then one tap away.
-    func testTheRestOfAClueIsOneTapAwayInALargePuzzle() throws {
+    /// The largest puzzles leave the clue little room; its buttons are in view, or one tap away on a small phone.
+    func testCluesButtonsAreAtMostOneTapAwayInALargePuzzle() throws {
         var seed = PuzzleSeed.garden()
         let more = (1...4).map { ["\($0)E", "\($0)F", "\($0)G", "\($0)H"] }
         for index in seed.categories.indices { seed.categories[index].items += more[index] }
@@ -402,8 +481,13 @@ final class PuzzleWalkthroughTests: XCTestCase {
         }
         seed.reading = 3
         let driver = try AppDriver.open(seed)
-        driver.tap("Rest of the Clue")
-        XCTAssertTrue(driver.app.buttons["Start of the Clue"].waitForExistence(timeout: 4))
+        let button = driver.app.buttons["Library and Lemon"], rest = driver.app.buttons["Rest of the Clue"]
+        XCTAssertTrue(button.waitForExistence(timeout: 4))
+        if rest.exists {
+            rest.tap()
+            XCTAssertTrue(driver.app.buttons["Start of the Clue"].waitForExistence(timeout: 4))
+        }
+        XCTAssertLessThanOrEqual(button.frame.maxY, driver.app.buttons["All Clues"].frame.minY + 0.5)
         driver.tap("Library and Lemon")
         XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 4))
     }
@@ -433,7 +517,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(driver.app.buttons["What Taps Do"].frame.height, 43.9)
     }
 
-    /// At the largest text eight rows don't fit, so a drag up and down moves the squares.
+    /// At the largest text eight rows don't fit most phones, so a drag up and down moves the squares.
     func testScrollingALargeGridMarksNothing() throws {
         var seed = PuzzleSeed.garden()
         seed.clues = []
@@ -441,6 +525,8 @@ final class PuzzleWalkthroughTests: XCTestCase {
             PuzzleSeed.Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
         }
         let driver = try AppDriver.open(seed, largestText: true)
+        // The tallest phones have room for all eight.
+        if driver.square("A8, B2").frame.maxY <= driver.app.buttons["What Taps Do"].frame.minY { return }
         let before = driver.square("A2, B2").frame.minY
         driver.square("A3, B2").press(forDuration: 0.05, thenDragTo: driver.square("A1, B2"))
         XCTAssertLessThan(driver.square("A2, B2").frame.minY, before - 20, "the squares moved")
@@ -479,7 +565,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Ada, Library")
         driver.check("Ada, Library", is: "cross")
         driver.tap("Section to the Right")
-        driver.tap("Select People and Cakes")
+        driver.tap("Zoom in on People and Cakes")
         XCTAssertTrue(driver.app.buttons["Whole Grid"].waitForExistence(timeout: 4))
         XCTAssertTrue(driver.square("Ada, Lemon").exists)
     }

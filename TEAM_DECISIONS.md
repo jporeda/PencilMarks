@@ -3,6 +3,13 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, owner: A clue shows three lines at the most before it scrolls. Options on the home screen changes that, for every puzzle on the device. Lead: its section buttons stay in view under the words, two in a row where three don't fit.
+- 2026-12-27, owner: Select on the whole grid is called Zoom.
+- 2026-12-27, Rosie: Zoom isn't the middle of the arrows. A middle of 44 points leaves arrows of 20 to 28 points on the usual sizes. Look at it again only if the arrows are always at least 123 points wide.
+- 2026-12-27, owner: The whole grid's buttons are arranged for each puzzle so that the grid gets the most room. Lead: messages have no row of their own there; they are over the bottom of the clue box for a few seconds, and a plain mark says nothing. A grid that slides has all its buttons in two rows, without the small picture of the sections.
+- 2026-12-27, owner: The whole grid takes all the room under the clue box. Lead: it is as wide as the screen already, so its squares become higher than wide, which also makes them easier to hit and leaves more room for the buttons.
+- 2026-12-27, owner: The clue box is only as high as the puzzle's largest clue needs. Lead: with one section, Matches and Notes still take all the free room, since they go on, and the space a small clue box leaves is under it, so the grid and the controls stay by the thumb.
+- 2026-12-27, dream team, round 1: On the whole grid no button moves or changes size when Names or Icons is tapped. All six testers asked for this first. Lead: so the buttons are one block in one order, sized for the kind of labels with the least room. Where a very long name leaves no room for four arrows, a Next button takes their place.
 - 2026-12-27, Morgan: A tick hidden by a tag filter stays, but actions touch only puzzles on the page. Why: nothing unseen is changed.
 - 2026-12-27, Morgan: Archiving a series on its page goes Home, where Undo is. Deleting one goes back to the last page not about it. Why: Undo stays in reach.
 - 2026-12-27, Morgan: Leaving search clears its words. Why: the next search starts fresh.

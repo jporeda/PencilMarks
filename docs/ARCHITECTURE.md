@@ -310,14 +310,19 @@ and `+Check`. The rules and all wording are in `Core/`.
   `GridBoard`, with the same clue box and status row. `WholeGridRoom` shares
   out the height, and `WholeGridCorner` puts every button in the corners the
   grid leaves empty: beside the staircase and, when that is too small, above
-  the names at the side. A grid that slides, and the largest text sizes, keep
+  the names at the side. It gives the same places for every kind of labels
+  where it can, so none moves when Names is tapped. A grid that slides, and the largest text sizes, keep
   the usual controls below. Both grids use `BoardSquares`, so marking
-  is the same. The open section follows the last marked square, and Select
+  is the same. The open section follows the last marked square, and Zoom
   goes back to it.
 - **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
   its edges, remembered for every puzzle. `LabeledGridLayout` picks sizes:
-  the whole grid if it can be read at the page's width, or else larger
-  squares that slide. `LabeledGrid` keeps titles and names in place.
+  the whole grid if it can be read at the page's width, with rows high
+  enough to fill the height, or else larger squares that slide. `LabeledGrid` keeps titles and names in place.
+- **Clue box.** `ClueBoxHeight` measures the largest clue, and the box is that
+  high for every clue. With one section, matches and notes take all the free room.
+- **Messages.** With one section they are in `StatusRow`. The whole grid has no
+  row for them: `FloatingStatus` shows them over the clue box for a while.
 - **Place.** `PuzzlePlace` is the section, clue and square the person was at.
   Saving it leaves `PuzzleRecord.updatedAt` alone.
 - **Checking.** A made puzzle's clues are kept as `MadeClue`s in

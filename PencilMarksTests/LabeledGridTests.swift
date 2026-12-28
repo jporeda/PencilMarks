@@ -17,7 +17,7 @@ struct LabeledGridTests {
     }
 
     private func fits(_ layout: LabeledGridLayout, _ width: CGFloat = 370) -> Bool {
-        layout.left + layout.squares <= width
+        layout.left + layout.squares.width <= width
     }
 
     @Test func oneOrNeitherIsOn() {
@@ -65,7 +65,7 @@ struct LabeledGridTests {
                         let view = whole.grid.view(in: whole.most)
                         let comment: Comment = "\(definition.categories.count) at \(size), \(scale), \(labels)"
                         #expect(view.width >= whole.grid.square * 5, comment)
-                        #expect(view.height >= whole.grid.square * 3, comment)
+                        #expect(view.height >= whole.grid.row * 3, comment)
                     }
                 }
             }
@@ -74,7 +74,7 @@ struct LabeledGridTests {
                                         textScale: 1, isLargestText: false)
         let room = BoardTest.room(definitions[0], request.size)
         let whole = WholeGridRoom(request: request, room: room, labels: .names)
-        #expect(whole.grid.view(in: whole.most).height == whole.grid.squares, "4 x 5 is wholly in view")
+        #expect(whole.grid.view(in: whole.most) == whole.grid.squares, "4 x 5 is wholly in view")
     }
 
     @Test func everyNameAndTitleHasRoom() {
@@ -92,7 +92,7 @@ struct LabeledGridTests {
                             #expect(BoardTextFitting.singleLineWidth(of: name, text: text) + 8 <= min(layout.band.side, layout.band.top), comment)
                         }
                         let title = BoardFonts.measurer(size: layout.titleSize)
-                        #expect(BoardTextFitting.singleLineWidth(of: "Group 5", text: title) <= layout.part, comment)
+                        #expect(BoardTextFitting.singleLineWidth(of: "Group 5", text: title) <= layout.part.width, comment)
                     }
                 }
             }
@@ -111,7 +111,14 @@ struct LabeledGridTests {
                                  room: BoardTest.room(definition, size, scale: scale, isLargest: isLargest), labels: labels)
         }
         for labels in [WholeGridLabels.none, .names, .icons] {
-            #expect(whole(6, 8, labels).place == .strip)
+            guard case let .panel(button) = whole(6, 8, labels).place else {
+                Issue.record("\(whole(6, 8, labels).place)")
+                continue
+            }
+            #expect(button >= 60)
+            let large = whole(6, 8, labels), view = large.grid.view(in: large.most)
+            #expect(large.most.width - large.grid.left - view.width < 6 && large.most.height - large.grid.head - view.height < 6,
+                    "a grid that slides fills its room too")
             #expect(whole(4, 5, labels, scale: 3.2, isLargest: true).place == .row)
             for (categories, items) in [(3, 4), (4, 3), (4, 5), (5, 5), (5, 6)] {
                 let room = whole(categories, items, labels), larger = whole(categories, items, labels, scale: 1.35)
@@ -120,8 +127,8 @@ struct LabeledGridTests {
                     let isStacked = room.place == .stackedCorner
                     let height = isStacked ? room.button.height * 2 : room.button.height
                     let width = isStacked ? room.button.width : room.button.width * 2
-                    #expect(height < room.grid.part)
-                    #expect(width < room.grid.part * CGFloat(room.grid.columns - 1))
+                    #expect(height < room.grid.part.height)
+                    #expect(width < room.grid.part.width * CGFloat(room.grid.columns - 1))
                 }
             }
         }
@@ -138,7 +145,7 @@ struct LabeledGridTests {
                                                     isLargestText: false)
                     let whole = WholeGridRoom(request: request, room: BoardTest.room(definition, size), labels: labels)
                     let comment: Comment = "\(categories)x\(items), \(width) wide, \(labels) \(names?.first ?? "")"
-                    let isWhole = whole.grid.view(in: whole.most).height == whole.grid.squares && whole.grid.view(in: whole.most).width == whole.grid.squares
+                    let isWhole = whole.grid.view(in: whole.most) == whole.grid.squares
                     guard case let .all(corner) = whole.place else {
                         if !isWhole, names != nil { continue }
                         Issue.record("not in the corner: \(comment), sections of \(whole.grid.part)")
@@ -148,7 +155,7 @@ struct LabeledGridTests {
                     #expect(corner.hasArrows == (categories > 3) || names != nil, comment)
                     #expect(Set(corner.slots.map(\.control)).count == (corner.hasArrows ? 8 : 9), comment)
                     let part = whole.grid.part, columns = whole.grid.columns
-                    let beside = max(0, (whole.most.width - whole.grid.left - whole.grid.squares) / 2)
+                    let beside = max(0, (whole.most.width - whole.grid.left - whole.grid.squares.width) / 2)
                     let least = corner.size(of: .bottomRight)
                     var corners = corner.slots.filter { $0.corner == .bottomRight }.map { slot -> CGPoint in
                         let middle = corner.middle(of: slot)
@@ -156,13 +163,14 @@ struct LabeledGridTests {
                                        y: least.height - middle.y + corner.side / 2)
                     }
                     let first = corner.size(of: .topLeft)
-                    #expect(first.width <= max(0, whole.grid.left - 3) && first.height <= max(0, whole.grid.head + whole.above - 3), comment)
-                    #expect(whole.grid.head + whole.grid.squares + whole.above <= whole.most.height + 0.5, comment)
+                    #expect(first.width <= max(0, whole.grid.left - 3) && first.height <= max(0, whole.grid.head - 3), comment)
+                    let free = whole.most.height - whole.grid.head - whole.grid.squares.height
+                    #expect(free >= -0.5 && (free < CGFloat(items * columns) / 3 + 1 || whole.grid.row >= whole.grid.square * 2.4), "fills the height: \(free), \(comment)")
                     if corner.hasArrows { corners.append(CGPoint(x: corner.arrows, y: corner.arrows)) }
                     for point in corners {
                         // How far up and left of the grid's bottom right the sections start there.
-                        let band = Int(((point.y + 2) / part).rounded(.up))
-                        #expect(point.x <= part * CGFloat(columns - band) + beside - 2, comment)
+                        let band = Int(((point.y + 2) / part.height).rounded(.up))
+                        #expect(point.x <= part.width * CGFloat(columns - band) + beside - 2, comment)
                     }
                 }
             }
@@ -188,6 +196,22 @@ struct LabeledGridTests {
                             }
                         }
                     }
+                    // The clue box gets what the grid leaves, so it is as high with each of them.
+                    let heights = WholeGridLabels.allCases.map { WholeGridRoom(request: request, room: room, labels: $0) }
+                        .filter { if case .all = $0.place { true } else { false } }
+                        .map(\.most.height)
+                    #expect(heights.allSatisfy { abs($0 - heights[0]) < 0.5 }, "\(categories)x\(items), \(width) wide: \(heights)")
+                    // Icons take little room: where no button is at the top left, they move none.
+                    let still = [WholeGridLabels.none, .icons].compactMap { labels -> WholeGridCorner? in
+                        guard case let .all(corner) = WholeGridRoom(request: request, room: room, labels: labels).place,
+                              corner.size(of: .topLeft) == .zero else { return nil }
+                        return corner
+                    }
+                    #expect(still.allSatisfy { $0 == still[0] }, "\(categories)x\(items), \(width) wide: Icons moves a button")
+                    if names == nil {
+                        let corners = WholeGridLabels.allCases.map { WholeGridRoom(request: request, room: room, labels: $0).place }
+                        #expect(corners.allSatisfy { $0 == corners[0] }, "with short names no button moves")
+                    }
                     #expect(places.allSatisfy { $0.count == 2 && $0 == places[0] },
                             "\(categories)x\(items), \(width) wide, \(names?.first ?? "")")
                 }
@@ -196,33 +220,31 @@ struct LabeledGridTests {
     }
 
     @Test func aTitleStaysWithTheVisiblePartOfItsSection() {
-        let layout = layout(6, 8, .names)
-        let part = layout.part
-        // Wholly in view: in the middle.
-        #expect(layout.titleMiddle(at: 0, length: 40, offset: 0, room: part * 2) == part / 2)
-        // Half slid off: in the middle of what is left.
-        #expect(layout.titleMiddle(at: 0, length: 40, offset: part / 2, room: part * 2) == part / 4)
-        // Nearly gone: it leaves with its section.
-        #expect(layout.titleMiddle(at: 0, length: 40, offset: part - 10, room: part * 2) == -10)
+        func middle(_ offset: CGFloat) -> CGFloat {
+            LabeledGridLayout.titleMiddle(at: 0, part: 176, length: 40, offset: offset, room: 352)
+        }
+        #expect(middle(0) == 88, "wholly in view: in the middle")
+        #expect(middle(88) == 44, "half slid off: in the middle of what is left")
+        #expect(middle(166) == -10, "nearly gone: it leaves with its section")
     }
 
     @Test func aTitleGoesBeforeItWouldBeCutOff() {
-        let layout = layout(6, 8, .names)
-        let part = layout.part
-        #expect(layout.showsTitle(at: 0, length: 40, offset: part - 40, room: part * 2))
-        #expect(!layout.showsTitle(at: 0, length: 40, offset: part - 30, room: part * 2))
-        #expect(!layout.showsTitle(at: 1, length: 40, offset: 0, room: part + 30), "at the far side too")
+        func shows(_ index: Int, _ offset: CGFloat, _ room: CGFloat) -> Bool {
+            LabeledGridLayout.showsTitle(at: index, part: 176, length: 40, offset: offset, room: room)
+        }
+        #expect(shows(0, 136, 352) && !shows(0, 146, 352))
+        #expect(!shows(1, 0, 206), "at the far side too")
     }
 
     @Test func aSlideNeverEndsInTheEmptyCorner() {
         let layout = layout(6, 8, .names)
         let part = layout.part
-        let kept = CGPoint(x: part, y: part * 2)
+        let kept = CGPoint(x: part.width, y: part.height * 2)
         #expect(layout.offsetOnSections(kept) == kept)
-        for x in stride(from: CGFloat(0), through: part * 5, by: part / 3) {
-            for y in stride(from: CGFloat(0), through: part * 5, by: part / 3) {
-                let offset = layout.offsetOnSections(CGPoint(x: x, y: y))
-                #expect(offset.x >= 0 && offset.y >= 0 && offset.x + offset.y <= part * 4 + 0.5)
+        for x in stride(from: CGFloat(0), through: 5, by: 0.3) {
+            for y in stride(from: CGFloat(0), through: 5, by: 0.3) {
+                let offset = layout.offsetOnSections(CGPoint(x: part.width * x, y: part.height * y))
+                #expect(offset.x >= 0 && offset.y >= 0 && offset.x / part.width + offset.y / part.height <= 4.01)
             }
         }
     }
@@ -233,8 +255,8 @@ struct LabeledGridTests {
             let room = CGSize(width: width, height: 401)
             let layout = layout(6, 8, .names, width: width)
             let view = layout.view(in: room)
-            #expect(view.width.truncatingRemainder(dividingBy: layout.square) == 0)
-            #expect(view.height.truncatingRemainder(dividingBy: layout.square) == 0)
+            #expect(view.width.isMultiple(of: layout.square))
+            #expect(view.height.isMultiple(of: layout.row))
         }
     }
 
@@ -253,10 +275,10 @@ struct LabeledGridTests {
     @Test func slidingBringsASectionIntoView() {
         let room = CGSize(width: 250, height: 300)
         let frame = CGRect(x: 408, y: 136, width: 136, height: 136)
-        let offset = LabeledGridLayout.offset(revealing: frame, in: room, of: 680, from: .zero)
+        let offset = LabeledGridLayout.offset(revealing: frame, in: room, of: CGSize(width: 680, height: 680), from: .zero)
         #expect(offset == CGPoint(x: 294, y: 0))
-        #expect(LabeledGridLayout.offset(revealing: frame, in: room, of: 680, from: offset) == offset)
-        let back = LabeledGridLayout.offset(revealing: CGRect(x: 0, y: 0, width: 136, height: 136), in: room, of: 680,
+        #expect(LabeledGridLayout.offset(revealing: frame, in: room, of: CGSize(width: 680, height: 680), from: offset) == offset)
+        let back = LabeledGridLayout.offset(revealing: CGRect(x: 0, y: 0, width: 136, height: 136), in: room, of: CGSize(width: 680, height: 680),
                                             from: offset)
         #expect(back == .zero)
     }
@@ -272,5 +294,12 @@ struct LabeledGridTests {
         #expect(icons[ItemRef(category: 1, item: 0)] == known)
         let people = (0..<3).compactMap { icons[ItemRef(category: 0, item: $0)] }.filter(\.isLetter)
         #expect(Set(people.map(\.color)).count == people.count, "equal letters differ in color")
+    }
+}
+
+private extension CGFloat {
+    func isMultiple(of length: CGFloat) -> Bool {
+        let count = self / length
+        return abs(count - count.rounded()) < 0.01
     }
 }

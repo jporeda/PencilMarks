@@ -30,6 +30,10 @@ struct BoardSquares: View {
         .contentShape(Rectangle())
         .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool.canSlide,
                                     touch: touch, onLift: lift))
+        // iOS gives a tap to a small button near it unless the place tapped takes taps
+        // itself, and it doesn't count the gesture above. Without this, taps on the
+        // squares beside small names open the names' pages.
+        .simultaneousGesture(TapGesture())
         .accessibilityHidden(true)
         .overlay { BoardElements(session: session, geometry: geometry, picture: picture) }
     }

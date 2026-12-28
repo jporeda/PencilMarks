@@ -7,10 +7,12 @@ import SwiftUI
 /// right, beside the staircase; when that is too small, the first ones are at
 /// the top left, where the names down the side and across the top meet. Pure maths.
 struct WholeGridCorner: Equatable {
+    /// In reading order.
     enum Control: CaseIterable {
-        case names, icons, clues, matches, notes, select, highlight, tool
+        case names, icons
         /// Goes to the next section, where the four arrows have no room.
         case next
+        case zoom, clues, matches, notes, highlight, tool
     }
 
     /// Which of the two corners.
@@ -27,15 +29,13 @@ struct WholeGridCorner: Equatable {
 
     /// The room the grid leaves.
     struct Room {
-        /// The side of a section, and how many are in the top row.
-        var part: CGFloat
+        /// The size of a section, and how many are in the top row.
+        var part: CGSize
         var columns: Int
         /// The room at the right of the grid.
         var beside: CGFloat = 0
         /// The room above the names at the side.
         var topLeft = CGSize.zero
-        /// How much higher the top left can be made, by moving the grid down.
-        var spare: CGFloat = 0
     }
 
     /// The side of a button.
@@ -50,8 +50,6 @@ struct WholeGridCorner: Equatable {
     private static let clear: CGFloat = 3
     private static let leastSide: CGFloat = 41
     private static let mostSide: CGFloat = 64
-    /// The largest buttons that the grid moves down for.
-    private static let sideInSpare: CGFloat = 44
 
     var arrows: CGFloat { side * 2 + Self.between }
 
@@ -69,12 +67,6 @@ struct WholeGridCorner: Equatable {
         self.slots = slots
     }
 
-    /// How far the grid moves down so that the buttons at the top left clear its side names.
-    func above(head: CGFloat) -> CGFloat {
-        let height = size(of: .topLeft).height
-        return height > 0 ? max(0, height + Self.clear - head) : 0
-    }
-
     /// The middle of a button, from the top left of its corner's `size`.
     func middle(of slot: Slot) -> CGPoint {
         let across = CGFloat(slot.column) * (side + Self.between) + side / 2
@@ -84,39 +76,77 @@ struct WholeGridCorner: Equatable {
         return CGPoint(x: size.width - across, y: size.height - along)
     }
 
-    /// The largest buttons that all fit, at the bottom right alone if they
-    /// can be, or nil when they would be too small to hit or to read.
+    /// The largest buttons that all fit, or nil when they would be too small to hit or to read.
     ///
-    /// `others` are the rooms with the other labels on. The buttons are then the
-    /// same size in all of them, with Names and Icons in the same places, so a
-    /// second tap never lands on something else. Others that don't fit are left out.
+    /// `others` are the rooms with the other labels on. The buttons are the same
+    /// size in all of them. Where they can be in one block that fits every
+    /// room, none of them moves; or else Names and Icons don't, so a second tap
+    /// never lands on something else. Others that don't fit are left out.
     init?(room: Room, others: [Room] = [], textScale: CGFloat) {
         let least = (Self.leastSide * max(1, textScale)).rounded(.up)
         guard least <= Self.mostSide else { return nil }
         let rooms = [room] + others
-        // In a corner of one section the arrows would leave the buttons too small to read.
-        for hasArrows in room.columns > 2 ? [true, false] : [false] {
-            // At the bottom right alone, then above the side names, then with the grid moved down.
-            for stage in 1...3 {
-                for side in stride(from: stage == 3 ? max(least, Self.sideInSpare) : Self.mostSide, through: least, by: -1) {
-                    let places = rooms.map { Self.places(side: side, room: $0, hasArrows: hasArrows) }
+        if let found = Self.block(in: rooms, least: least) ?? Self.around(rooms, least: least) {
+            self = found
+        } else {
+            guard !others.isEmpty else { return nil }
+            self.init(room: room, textScale: textScale)
+        }
+    }
+
+    /// Every button in one block at the bottom right, the same in all rooms.
+    private static func block(in rooms: [Room], least: CGFloat) -> WholeGridCorner? {
+        // The buttons in each row from the bottom up. The arrows are as large as four of them.
+        let withArrows = [[3, 3, 3, 3], [4, 4, 4], [4, 4, 2, 2], [5, 5, 2], [4, 4, 3, 1], [6, 6]]
+        let without = [[3, 3, 3], [4, 4, 1], [4, 3, 2], [5, 4]]
+        for (shapes, hasArrows) in [(withArrows, true), (without, false)] {
+            // In a corner of one section the arrows would leave the buttons too small to read.
+            if hasArrows, rooms[0].columns < 3 { continue }
+            for side in stride(from: mostSide, through: least, by: -1) {
+                let free = rooms.map { rows(side: side, room: $0) }
+                guard let shape = shapes.first(where: { shape in
+                    free.allSatisfy { $0.count >= shape.count && zip($0, shape).allSatisfy(>=) }
+                }) else { continue }
+                let places = places(rows: shape, hasArrows: hasArrows).sorted { ($1.row, $1.column) < ($0.row, $0.column) }
+                let controls = Control.allCases.filter { $0 != .next || !hasArrows }
+                return .init(side: side, hasArrows: hasArrows, slots: zip(controls, places).map {
+                    Slot(control: $0, corner: .bottomRight, row: $1.row, column: $1.column)
+                })
+            }
+        }
+        return nil
+    }
+
+    /// Names and Icons in the same places in all rooms, and the others where each room has some.
+    private static func around(_ rooms: [Room], least: CGFloat) -> WholeGridCorner? {
+        for hasArrows in rooms[0].columns > 2 ? [true, false] : [false] {
+            // At the bottom right alone, then above the side names too.
+            for stage in 1...2 {
+                for side in stride(from: mostSide, through: least, by: -1) {
+                    let places = rooms.map { places(rows: rows(side: side, room: $0), hasArrows: hasArrows) }
                     let shared = places[0].filter { place in places.allSatisfy { $0.contains(place) } }
                     guard shared.count > 1 else { continue }
-                    let labels = Array(shared.suffix(2))
-                    let slots = zip(rooms, places).map { room, places in
-                        let heights = [0, room.topLeft.height, room.topLeft.height + room.spare].prefix(stage)
-                        return heights.lazy.compactMap {
+                    // In one row with Next, or else as far from the corner as they can be.
+                    let row = shared.filter { $0.row == 0 && $0.column < 3 }
+                    let labels = !hasArrows && row.count == 3 ? Array(row.suffix(2)) : Array(shared.suffix(2))
+                    // Rooms with enough places at the bottom right use the same ones, in one block if it fits.
+                    let count = 6 + (hasArrows ? 2 : 3)
+                    let common = places.filter { $0.count >= count }
+                    var same = (common.first ?? []).filter { place in common.allSatisfy { $0.contains(place) } }
+                    let block = same.filter { $0.row < 3 && $0.column < 3 }
+                    if !hasArrows, block.count == 9 { same = block }
+                    let slots = zip(rooms, places).map { room, all in
+                        let places = all.count >= count && same.count >= count ? same : all
+                        return [0, room.topLeft.height].prefix(stage).lazy.compactMap {
                             Self.slots(side: side, room: room, places: places, labels: labels, hasArrows: hasArrows, topLeft: $0)
                         }.first
                     }
                     guard let first = slots[0], !slots.contains(nil) else { continue }
-                    self.init(side: side, hasArrows: hasArrows, slots: first)
-                    return
+                    return .init(side: side, hasArrows: hasArrows, slots: first)
                 }
             }
         }
-        guard !others.isEmpty else { return nil }
-        self.init(room: room, textScale: textScale)
+        return nil
     }
 
     /// How many buttons fit in each row at the bottom right, from the bottom
@@ -125,8 +155,8 @@ struct WholeGridCorner: Equatable {
         var rows: [Int] = []
         while true {
             let top = CGFloat(rows.count + 1) * (side + between) - between + clear
-            let free = room.columns - Int((top / room.part).rounded(.up))
-            let count = Int(((room.part * CGFloat(max(0, free)) + room.beside - clear + between) / (side + between)).rounded(.down))
+            let free = room.columns - Int((top / room.part.height).rounded(.up))
+            let count = Int(((room.part.width * CGFloat(max(0, free)) + room.beside - clear + between) / (side + between)).rounded(.down))
             guard free > 0, count > 0 else { return rows }
             rows.append(count)
         }
@@ -139,8 +169,7 @@ struct WholeGridCorner: Equatable {
     }
 
     /// The places at the bottom right, nearest the corner first; none when the arrows don't fit.
-    private static func places(side: CGFloat, room: Room, hasArrows: Bool) -> [Place] {
-        let rows = rows(side: side, room: room)
+    private static func places(rows: [Int], hasArrows: Bool) -> [Place] {
         if hasArrows, rows.count < 2 || rows[0] < 2 || rows[1] < 2 { return [] }
         return rows.enumerated().flatMap { row, count in
             (0..<count).filter { !(hasArrows && row < 2 && $0 < 2) }.map { Place(row: row, column: $0) }
@@ -150,7 +179,8 @@ struct WholeGridCorner: Equatable {
     /// Names and Icons in the places of `labels`, and the others around them.
     private static func slots(side: CGFloat, room: Room, places: [Place], labels: [Place], hasArrows: Bool,
                               topLeft: CGFloat) -> [Slot]? {
-        let controls = Control.allCases.filter { $0 != .names && $0 != .icons && ($0 != .next || !hasArrows) }
+        // Next is the last to leave the corner by the thumb.
+        let controls = [Control.zoom, .clues, .matches, .notes, .highlight, .tool] + (hasArrows ? [] : [.next])
         let free = places.filter { !labels.contains($0) }
         var first: [Slot] = []
         if topLeft > 0 {
@@ -180,13 +210,13 @@ struct WholeGridControls: View {
     let corner: WholeGridCorner.Corner
     @Binding var labels: WholeGridLabels
     @Binding var tab: PuzzleTab
-    let onSelect: () -> Void
+    let onZoom: () -> Void
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Color.clear.allowsHitTesting(false)
             ForEach(layout.slots.filter { $0.corner == corner }) { slot in
-                button(slot.control)
+                WholeGridControlButton(control: slot.control, session: session, labels: $labels, tab: $tab, onZoom: onZoom)
                     .frame(width: layout.side, height: layout.side)
                     .position(layout.middle(of: slot))
             }
@@ -198,27 +228,6 @@ struct WholeGridControls: View {
         .environment(\.smallControlSide, layout.side)
         .frame(width: layout.size(of: corner).width, height: layout.size(of: corner).height)
         .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder private func button(_ control: WholeGridCorner.Control) -> some View {
-        switch control {
-        case .names: WholeGridLabelButton(title: "Names", kind: .names, symbol: "textformat", labels: $labels)
-        case .icons: WholeGridLabelButton(title: "Icons", kind: .icons, symbol: "star.square", labels: $labels)
-        case .clues: PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
-        case .matches: PartButton(part: .matches, symbol: "tablecells", tab: $tab)
-        case .notes: PartButton(part: .notes, symbol: "note.text", tab: $tab)
-        case .select: SelectSectionButton(session: session, action: onSelect)
-        case .highlight: HighlightButton(session: session, isLarge: false)
-        case .tool: ToolMenu(session: session, isLarge: false)
-        case .next:
-            Button { session.stepSection(by: 1) } label: {
-                ControlLabel(title: "Next", symbol: "arrow.forward.square", isLarge: false)
-                    .foregroundStyle(PageColor.link)
-                    .controlBackground(PageColor.card, isLarge: false)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Next Section")
-        }
     }
 }
 

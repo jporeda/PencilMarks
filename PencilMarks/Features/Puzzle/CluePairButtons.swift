@@ -10,6 +10,8 @@ struct CluePairButtons: View {
     let clue: Clue
     /// The room the buttons have side by side.
     let width: CGFloat
+    /// In one row that slides, where there is no room for more rows.
+    var slides = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -19,20 +21,60 @@ struct CluePairButtons: View {
 
     var body: some View {
         let places = session.places(in: clue)
-        let size = Self.fontSize(for: places.map(\.title), width: width, gap: Self.gap,
-                                 textScale: PuzzleText.scale(typeSize))
-        let stack = size == nil ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: Self.gap))
-        stack {
-            ForEach(places) { button($0, size: size ?? 15 * PuzzleText.scale(typeSize)) }
+        let layout = Arrangement(titles: places.map(\.title), width: width, textScale: PuzzleText.scale(typeSize))
+        if slides {
+            ScrollView(.horizontal) {
+                HStack(spacing: Self.gap) { ForEach(places) { button($0, size: 15 * PuzzleText.scale(typeSize)) } }
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+        } else {
+            rows(places, layout)
+        }
+    }
+
+    private func rows(_ places: [CluePlace], _ layout: Arrangement) -> some View {
+        VStack(spacing: Self.between) {
+            ForEach(0..<layout.rows, id: \.self) { row in
+                HStack(spacing: Self.gap) {
+                    ForEach(places.dropFirst(row * layout.columns).prefix(layout.columns)) { button($0, size: layout.fontSize) }
+                }
+            }
         }
         .frame(maxWidth: .infinity)
     }
 
+    /// The space between rows of buttons.
+    static let between: CGFloat = 6
+
+    /// How the buttons share out their room: as few rows as their names allow.
+    struct Arrangement: Equatable {
+        let columns: Int
+        let rows: Int
+        let fontSize: CGFloat
+        /// The height of all the rows.
+        let height: CGFloat
+
+        init(titles: [String], width: CGFloat, textScale: CGFloat) {
+            let most = min(3, max(1, titles.count))
+            let found = stride(from: most, to: 1, by: -1).lazy.compactMap { columns in
+                CluePairButtons.fontSize(for: titles, columns: columns, width: width, gap: CluePairButtons.gap, textScale: textScale)
+                    .map { (columns, $0) }
+            }.first
+            (columns, fontSize) = found ?? (1, 15 * textScale)
+            rows = (titles.count + columns - 1) / columns
+            // Names are on two lines at the most, but for a very long one alone in its row.
+            let text = BoardFonts.measurer(size: fontSize)
+            let lines = columns > 1 ? 2 : titles.map { BoardTextFitting.lineCount(of: $0, width: width - CluePairButtons.around, text: text) }.max() ?? 1
+            let button = max(48, CGFloat(lines) * text.lineHeight)
+            height = CGFloat(rows) * (button + CluePairButtons.between) - CluePairButtons.between
+        }
+    }
+
     /// The size of the words when the buttons fit side by side with their
-    /// names on two lines each; nil when they have to go under each other.
-    static func fontSize(for titles: [String], width: CGFloat, gap: CGFloat, textScale: CGFloat) -> CGFloat? {
-        guard !titles.isEmpty, titles.count <= 3 else { return nil }
-        let each = (width - gap * CGFloat(titles.count - 1)) / CGFloat(titles.count) - around
+    /// names on two lines each; nil when they don't.
+    private static func fontSize(for titles: [String], columns: Int, width: CGFloat, gap: CGFloat, textScale: CGFloat) -> CGFloat? {
+        guard !titles.isEmpty else { return nil }
+        let each = (width - gap * CGFloat(columns - 1)) / CGFloat(columns) - around
         return [15 * textScale, 13 * textScale].first { size in
             let text = BoardFonts.measurer(size: size)
             return BoardTextFitting.minimalWidth(for: titles, lines: 2, text: text) <= each

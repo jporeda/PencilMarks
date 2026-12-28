@@ -38,28 +38,42 @@ struct ClueBox: View {
 enum ClueBoxMetrics {
     /// Every button in the box is at least this high and wide.
     static let button: CGFloat = 44
-    /// The space above and below the clue's words.
+    /// The space above the clue's words, and the little under them.
     static let aroundWords: CGFloat = 7
+    static let underWords: CGFloat = 2
     /// The least height: two whole lines of the clue, and the row of buttons under it.
     static func least(line: CGFloat) -> CGFloat { (aroundWords + line * 2 + button).rounded(.up) + 1 }
     /// What the clue has over the least before the section bar grows.
     static let spare: CGFloat = 16
     /// The room that shows a clue about three sections with its buttons, where there is that much.
     static let usual: CGFloat = 150
+    /// The most room the squares are made smaller for. A larger clue gets more only where it is free.
+    static let most: CGFloat = 225
     /// The empty space at the end of what scrolls, which is nothing to read.
-    static func blankEnd(isWords: Bool) -> CGFloat { isWords ? aroundWords + 10 : 10 }
+    static func blankEnd(isWords: Bool) -> CGFloat { isWords ? underWords + 2 : 2 }
     static let circle: CGFloat = 48
     static let trailing: CGFloat = 12
-    /// Under this height the pair buttons scroll with the clue's words. It
-    /// is two lines of the clue, the pair buttons and the row under them.
-    static let withPairs: CGFloat = 152
     static let aroundPairs: CGFloat = 10
+    /// The space under the pair buttons.
+    static let underPairs: CGFloat = 4
 
-    /// Whether the pair buttons go under the clue, always in view: only side
-    /// by side, since under each other they could be higher than the box.
-    static func showsPairsBelow(_ titles: [String], in size: CGSize, textScale: CGFloat) -> Bool {
-        size.height >= withPairs && CluePairButtons.fontSize(
-            for: titles, width: size.width - aroundPairs * 2, gap: CluePairButtons.gap, textScale: textScale) != nil
+    /// The room for words that go on past it: whole lines only, so that none is cut in half.
+    static func wholeLines(in height: CGFloat, textScale: CGFloat) -> CGFloat {
+        let line = BoardFonts.measurer(size: 17 * textScale).lineHeight
+        return aroundWords + max(1, ((height - aroundWords) / line).rounded(.down)) * line
+    }
+
+    /// Where the pair buttons are.
+    enum Pairs { case below, sliding, withWords }
+
+    /// Under the clue and always in view where two lines of the clue stay over them: in
+    /// all their rows, or else in one that slides. Or else they scroll with the words.
+    static func pairs(_ titles: [String], in size: CGSize, textScale: CGFloat) -> Pairs {
+        let pairs = CluePairButtons.Arrangement(titles: titles, width: size.width - aroundPairs * 2, textScale: textScale)
+        let free = size.height - least(line: BoardFonts.measurer(size: 17 * textScale).lineHeight) - underPairs
+        if free >= pairs.height { return .below }
+        // One line of a name in a button of the least height.
+        return free >= max(48, 18 * textScale) ? .sliding : .withWords
     }
 }
 
@@ -73,6 +87,7 @@ private struct OneClue: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var roomHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
+    @State private var pairsHeight: CGFloat = 0
     /// The end of the clue was asked for with the arrow at the left.
     @State private var isAtEnd = false
 
@@ -81,24 +96,30 @@ private struct OneClue: View {
     var body: some View {
         GeometryReader { proxy in
             let hasPairs = session.hasSeveralSections(clue)
-            let pairsAreBelow = hasPairs && ClueBoxMetrics.showsPairsBelow(
+            let pairs = ClueBoxMetrics.pairs(
                 session.places(in: clue).map(\.title), in: proxy.size, textScale: PuzzleText.scale(typeSize))
+            let pairsAreBelow = hasPairs && pairs != .withWords
+            let blankEnd = ClueBoxMetrics.blankEnd(isWords: !hasPairs || pairsAreBelow)
+            let free = proxy.size.height - ClueBoxMetrics.button - (pairsAreBelow ? pairsHeight + ClueBoxMetrics.underPairs : 0)
             ScrollViewReader { scroller in
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 0) {
                         ClueCircle(session: session, clue: clue, number: number)
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 0) {
                                 words.id(Part.start)
                                 if hasPairs, !pairsAreBelow {
                                     CluePairButtons(session: session, clue: clue, width: proxy.size.width
                                                     - ClueBoxMetrics.circle - ClueBoxMetrics.trailing)
+                                        .padding(.top, 8)
                                 }
                                 Color.clear.frame(height: 1).id(Part.end)
                             }
                             .padding(.trailing, ClueBoxMetrics.trailing)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                         }
+                        .frame(maxHeight: contentHeight - blankEnd > free
+                               ? ClueBoxMetrics.wholeLines(in: free, textScale: PuzzleText.scale(typeSize)) : .infinity)
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollIndicatorsFlash(onAppear: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { roomHeight = $0 }
@@ -108,12 +129,13 @@ private struct OneClue: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                     if pairsAreBelow {
                         CluePairButtons(session: session, clue: clue,
-                                        width: proxy.size.width - ClueBoxMetrics.aroundPairs * 2)
+                                        width: proxy.size.width - ClueBoxMetrics.aroundPairs * 2, slides: pairs == .sliding)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pairsHeight = $0 }
                             .padding(.horizontal, ClueBoxMetrics.aroundPairs)
-                            .padding(.bottom, 4)
+                            .padding(.bottom, ClueBoxMetrics.underPairs)
                     }
                     HStack(spacing: 0) {
-                        if contentHeight - ClueBoxMetrics.blankEnd(isWords: !hasPairs || pairsAreBelow) > roomHeight { rest(scroller) }
+                        if contentHeight - blankEnd > roomHeight { rest(scroller) }
                         Spacer(minLength: 0)
                         ways
                     }
@@ -152,7 +174,8 @@ private struct OneClue: View {
             .font(.body)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, ClueBoxMetrics.aroundWords)
+            .padding(.top, ClueBoxMetrics.aroundWords)
+            .padding(.bottom, ClueBoxMetrics.underWords)
             .frame(maxWidth: .infinity, minHeight: ClueBoxMetrics.button, alignment: .topLeading)
             .contentShape(Rectangle())
         }

@@ -9,8 +9,8 @@ struct ControlPanel: View {
     /// Also the width and height of the arrows' cross.
     let height: CGFloat
     let isWholeGrid: Bool
-    /// The whole grid shows in place of one section, so Select goes back to the open one.
-    let isSelecting: Bool
+    /// The whole grid shows in place of one section, so Zoom goes back to the open one.
+    let isZoomShown: Bool
     @Binding var tab: PuzzleTab
     /// Goes to the whole grid, or from it to the open section.
     let onWholeGrid: () -> Void
@@ -19,7 +19,7 @@ struct ControlPanel: View {
         HStack(spacing: ControlPanelMetrics.beforePad) {
             VStack(spacing: ControlPanelMetrics.gap) {
                 HStack(spacing: ControlPanelMetrics.gap) {
-                    if isSelecting { SelectSectionButton(session: session, action: onWholeGrid) } else { wholeGrid }
+                    if isZoomShown { ZoomButton(session: session, action: onWholeGrid) } else { wholeGrid }
                     PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
                     PartButton(part: .matches, symbol: "tablecells", tab: $tab)
                 }
@@ -52,19 +52,19 @@ struct ControlPanel: View {
 }
 
 /// Goes from the whole grid to the open section.
-struct SelectSectionButton: View {
+struct ZoomButton: View {
     let session: GridPuzzleSession
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ControlLabel(title: "Select", symbol: "plus.magnifyingglass", isLarge: false)
+            ControlLabel(title: "Zoom", symbol: "plus.magnifyingglass", isLarge: false)
                 .foregroundStyle(PageColor.link)
                 .controlBackground(PageColor.card, isLarge: false)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Select \(session.definition.sectionName(session.place.section))")
-        .accessibilityInputLabels(["Select"])
+        .accessibilityLabel("Zoom in on \(session.definition.sectionName(session.place.section))")
+        .accessibilityInputLabels(["Zoom"])
         .accessibilityHint("Shows only this section")
     }
 }

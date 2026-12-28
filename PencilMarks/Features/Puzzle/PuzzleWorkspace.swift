@@ -24,6 +24,16 @@ final class PuzzleRoomCache {
         return room
     }
 
+    private var lastClues: (request: ClueBoxHeight, height: CGFloat)?
+
+    /// The height that shows the largest clue.
+    func clueHeight(for request: ClueBoxHeight) -> CGFloat {
+        if let lastClues, lastClues.request == request { return lastClues.height }
+        let height = request.largest
+        lastClues = (request, height)
+        return height
+    }
+
     private var lastWhole: (request: PuzzleRoomRequest, labels: WholeGridLabels, room: WholeGridRoom)?
 
     /// The room for the whole grid with these labels.
@@ -48,6 +58,7 @@ struct PuzzleWorkspace: View {
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
     @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.none
+    @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
     private let opensNotes: Bool
     /// The series' icons, and for other names the ones the app suggests. The whole grid's only.
     private let allIcons: [ItemRef: ItemIcon]
@@ -71,7 +82,9 @@ struct PuzzleWorkspace: View {
             let request = request(size: proxy.size)
             let room = cache.room(for: request)
             column(room, whole: showsWholeGrid && !room.isWholeGrid
-                   ? cache.wholeGrid(for: request, labels: labels) : nil, bottomInset: proxy.safeAreaInsets.bottom)
+                   ? cache.wholeGrid(for: request, labels: labels) : nil,
+                   clueHeight: room.form == .usual && tab == .clues && request.clue > 0 ? request.clue : .infinity,
+                   bottomInset: proxy.safeAreaInsets.bottom)
                 .frame(maxWidth: PuzzleRoom.widest)
                 .frame(maxWidth: .infinity)
         }
@@ -96,16 +109,23 @@ struct PuzzleWorkspace: View {
 
     private func request(size: CGSize) -> PuzzleRoomRequest {
         PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: !icons.isEmpty,
-                          textScale: PuzzleText.scale(typeSize), isLargestText: typeSize.isAccessibilitySize)
+                          textScale: PuzzleText.scale(typeSize), isLargestText: typeSize.isAccessibilitySize,
+                          clue: clueHeight(width: size.width))
     }
 
     // MARK: The column
 
-    private func column(_ room: PuzzleRoom, whole: WholeGridRoom?, bottomInset: CGFloat) -> some View {
+    private func column(_ room: PuzzleRoom, whole: WholeGridRoom?, clueHeight: CGFloat, bottomInset: CGFloat) -> some View {
         // While notes are typed, everything else gives its room to them.
         let isTyping = room.form == .usual && tab == .notes && keyboardHeight > 0 && page == nil
         return VStack(spacing: 0) {
             clues(room)
+                .frame(maxHeight: clueHeight)
+                .overlay(alignment: .bottom) {
+                    if whole != nil, room.form == .usual, !isTyping {
+                        FloatingStatus(session: session, touch: touch, height: room.statusRow).padding(.horizontal, 8)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.bottom, PuzzleRoom.gap)
             if !isTyping {
@@ -118,6 +138,18 @@ struct PuzzleWorkspace: View {
             }
         }
         .padding(.bottom, isTyping ? max(0, keyboardHeight - bottomInset) : 0)
+    }
+
+    /// How high the clue box is, where there is that much room: as high as the
+    /// largest clue needs, up to the lines chosen on the home screen. Matches and notes take all the room, as they go on.
+    private func clueHeight(width: CGFloat) -> CGFloat {
+        guard !typeSize.isAccessibilitySize, !session.clues.isEmpty else { return 0 }
+        let contents = session.clues.enumerated().map { index, clue in
+            ClueBoxHeight.Content(place: "\(index + 1)/\(session.clues.count)", text: clue.text, note: clue.note,
+                                  pairs: session.hasSeveralSections(clue) ? session.places(in: clue).map(\.title) : [])
+        }
+        return cache.clueHeight(for: ClueBoxHeight(contents: contents, width: min(width, PuzzleRoom.widest) - 16,
+                                                   category: UIContentSizeCategory(typeSize), lines: clueLines.limit))
     }
 
     @ViewBuilder
@@ -137,7 +169,7 @@ struct PuzzleWorkspace: View {
     private func wholeGrid(_ whole: WholeGridRoom) -> some View {
         VStack(spacing: PuzzleRoom.gap) {
             if whole.place == .row {
-                WholeGridRow(session: session, labels: $labels, onSelect: { showsWholeGrid = false })
+                WholeGridRow(session: session, labels: $labels, onZoom: { showsWholeGrid = false })
             }
             LabeledGrid(session: session, labels: labels, icons: allIcons, layout: whole.grid, room: whole.most,
                         touch: touch, onName: { page = .clues(about: $0) })
@@ -150,7 +182,6 @@ struct PuzzleWorkspace: View {
                             .accessibilitySortPriority(1)
                     }
                 }
-                .padding(.top, whole.above)
                 .overlay(alignment: .topLeading) {
                     if case let .all(layout) = whole.place { controls(layout, in: .topLeft) }
                 }
@@ -164,7 +195,7 @@ struct PuzzleWorkspace: View {
 
     private func controls(_ layout: WholeGridCorner, in corner: WholeGridCorner.Corner) -> some View {
         WholeGridControls(session: session, layout: layout, corner: corner, labels: $labels, tab: $tab,
-                          onSelect: { showsWholeGrid = false })
+                          onZoom: { showsWholeGrid = false })
             .padding(.horizontal, WholeGridRoom.margin)
             .accessibilitySortPriority(corner == .topLeft ? 2 : 1)
     }
@@ -173,12 +204,15 @@ struct PuzzleWorkspace: View {
     private func controls(_ room: PuzzleRoom, whole: WholeGridRoom?) -> some View {
         switch room.form {
         case .usual:
-            StatusRow(session: session, touch: touch).frame(minHeight: room.statusRow)
+            if whole == nil { StatusRow(session: session, touch: touch).frame(minHeight: room.statusRow) }
             if case .all = whole?.place {
                 EmptyView()
+            } else if case let .panel(button) = whole?.place {
+                WholeGridPanel(session: session, button: button, height: room.controls, labels: $labels, tab: $tab,
+                               onZoom: { showsWholeGrid = false })
             } else {
                 ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid,
-                             isSelecting: showsWholeGrid && !room.isWholeGrid, tab: $tab,
+                             isZoomShown: showsWholeGrid && !room.isWholeGrid, tab: $tab,
                              onWholeGrid: { showsWholeGrid.toggle() })
             }
         case .card:

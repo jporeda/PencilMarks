@@ -89,6 +89,18 @@ struct PuzzleRoomTests {
         }
     }
 
+    /// The section's bar and squares leave the box the height its largest clue needs.
+    @Test(arguments: [(3, 4), (4, 4), (4, 5), (4, 6)]) func theLargestClueIsWhole(categories: Int, items: Int) {
+        for size in [CGSize(width: 402, height: 724), CGSize(width: 390, height: 709)] {
+            let request = PuzzleRoomRequest(definition: BoardTest.definition(categories: categories, items: items), size: size,
+                                            hasIcons: true, textScale: 1, isLargestText: false, clue: 195)
+            let room = PuzzleRoom.fit(request, measurer: BoardFonts.measurer(size:))
+            let bar = room.isWholeGrid ? 0 : room.sectionBar + PuzzleRoom.gap
+            let clue = size.height - bar - room.board.size.height - room.statusRow - room.controls - PuzzleRoom.gap * 3
+            #expect(clue >= 195 && !room.board.scrollsDown, "\(categories)x\(items) on \(size): \(clue)")
+        }
+    }
+
     @Test func squaresStayLargeEnoughToTap() {
         forEveryRoom { _, _, room, comment in
             #expect(room.board.geometry.square.width >= 36, "\(comment)")

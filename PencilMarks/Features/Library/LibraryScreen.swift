@@ -35,6 +35,7 @@ struct LibraryScreen: View {
         content
             .navigationTitle("Pencil Marks")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { OptionsMenu() }
                 ToolbarItemGroup(placement: .primaryAction) {
                     transferMenu
                     addMenu

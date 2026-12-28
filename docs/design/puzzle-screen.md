@@ -10,6 +10,8 @@
 
 **Later on 2026-12-27:** the whole grid takes the place of one section on this same screen and is played the same way, with the same controls. Select is where Whole Grid was. "Names" and "Icons" are in the grid's empty bottom right corner, or under a grid that slides; one or neither is on. A grid too large to read or tap slides under its titles.
 
+**Last on 2026-12-27:** Select is called Zoom. The whole grid fills all the room under the clue box, with squares higher than wide, and its buttons are arranged for each puzzle; what happens is said over the clue box for a while. The clue box is as high as the puzzle's largest clue needs, up to three lines; Options on the home screen changes that.
+
 Section 17 is the settled design and section 18 corrects section 16. Where sections differ, the later one wins. Earlier sections give the reasons and the measurements.
 
 ## 11. Round 3 decided

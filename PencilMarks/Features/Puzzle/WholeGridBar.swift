@@ -41,6 +41,67 @@ struct WholeGridLabelButton: View {
     }
 }
 
+/// One of the whole grid's buttons, filling the room it is given.
+struct WholeGridControlButton: View {
+    let control: WholeGridCorner.Control
+    let session: GridPuzzleSession
+    @Binding var labels: WholeGridLabels
+    @Binding var tab: PuzzleTab
+    let onZoom: () -> Void
+
+    var body: some View {
+        switch control {
+        case .names: WholeGridLabelButton(title: "Names", kind: .names, symbol: "textformat", labels: $labels)
+        case .icons: WholeGridLabelButton(title: "Icons", kind: .icons, symbol: "star.square", labels: $labels)
+        case .clues: PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
+        case .matches: PartButton(part: .matches, symbol: "tablecells", tab: $tab)
+        case .notes: PartButton(part: .notes, symbol: "note.text", tab: $tab)
+        case .zoom: ZoomButton(session: session, action: onZoom)
+        case .highlight: HighlightButton(session: session, isLarge: false)
+        case .tool: ToolMenu(session: session, isLarge: false)
+        case .next:
+            Button { session.stepSection(by: 1) } label: {
+                ControlLabel(title: "Next", symbol: "arrow.forward.square", isLarge: false)
+                    .foregroundStyle(PageColor.link)
+                    .controlBackground(PageColor.card, isLarge: false)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Next Section")
+        }
+    }
+}
+
+/// Every button in two rows beside the arrows, in the same order as in a corner.
+struct WholeGridPanel: View {
+    let session: GridPuzzleSession
+    /// The width of a button.
+    let button: CGFloat
+    /// Also the width and height of the arrows' cross.
+    let height: CGFloat
+    @Binding var labels: WholeGridLabels
+    @Binding var tab: PuzzleTab
+    let onZoom: () -> Void
+
+    var body: some View {
+        let controls = WholeGridCorner.Control.allCases.filter { $0 != .next }
+        HStack(spacing: ControlPanelMetrics.beforePad) {
+            VStack(spacing: ControlPanelMetrics.gap) {
+                ForEach([Array(controls.prefix(4)), Array(controls.dropFirst(4))], id: \.self) { row in
+                    HStack(spacing: ControlPanelMetrics.gap) {
+                        ForEach(row, id: \.self) { control in
+                            WholeGridControlButton(control: control, session: session, labels: $labels, tab: $tab, onZoom: onZoom)
+                        }
+                    }
+                }
+            }
+            .environment(\.smallControlSide, button)
+            SectionPad(definition: session.definition, from: session.place.section, side: height, onMove: session.open)
+        }
+        .frame(height: height)
+        .padding(.horizontal, ControlPanelMetrics.margin)
+    }
+}
+
 /// The row under a grid with no room for the buttons in its corner. The
 /// small picture says which section is open, which may be out of view.
 struct WholeGridStrip: View {
@@ -60,12 +121,12 @@ struct WholeGridStrip: View {
     }
 }
 
-/// Names, Icons, Select and the arrows at the largest text sizes, whose
+/// Names, Icons, Zoom and the arrows at the largest text sizes, whose
 /// bottom bar has no room for them.
 struct WholeGridRow: View {
     let session: GridPuzzleSession
     @Binding var labels: WholeGridLabels
-    let onSelect: () -> Void
+    let onZoom: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -74,9 +135,9 @@ struct WholeGridRow: View {
                     button("Names", .names)
                     button("Icons", .icons)
                 }
-                Button(action: onSelect) { word("Select", isOn: false) }
+                Button(action: onZoom) { word("Zoom", isOn: false) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Select \(session.definition.sectionName(session.place.section))")
+                    .accessibilityLabel("Zoom in on \(session.definition.sectionName(session.place.section))")
             }
             SectionPad(definition: session.definition, from: session.place.section, side: WholeGridRoom.largeRow,
                        onMove: session.open)

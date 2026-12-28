@@ -43,7 +43,7 @@ struct AppDriver {
     }
 
     /// The buttons, words and typed text on screen, for a failure's message.
-    private var onScreen: String {
+    var onScreen: String {
         let typed = app.descendants(matching: .any).matching(NSPredicate(
             format: "elementType == %d OR elementType == %d", XCUIElement.ElementType.textField.rawValue,
             XCUIElement.ElementType.textView.rawValue))

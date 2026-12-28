@@ -27,8 +27,8 @@ struct LabeledGrid: View {
 
     private var axes: Axis.Set {
         var axes: Axis.Set = []
-        if layout.squares > view.width { axes.insert(.horizontal) }
-        if layout.squares > view.height { axes.insert(.vertical) }
+        if layout.squares.width > view.width { axes.insert(.horizontal) }
+        if layout.squares.height > view.height { axes.insert(.vertical) }
         return axes
     }
 
@@ -86,7 +86,7 @@ struct LabeledGrid: View {
         }
     }
 
-    /// Makes the section of the square last marked the open one, so Select goes to it.
+    /// Makes the section of the square last marked the open one, so Zoom goes to it.
     private func follow(_ square: CellAddress?) {
         guard let square, let section = session.definition.section(of: square) else { return }
         if section != session.place.section {
@@ -141,6 +141,9 @@ private struct LabeledGridBand: View {
     private var isTop: Bool { edge == .top }
     /// The room for this edge's names or icons.
     private var band: CGFloat { isTop ? layout.band.top : layout.band.side }
+    /// The length of a square, and of a section, along this edge.
+    private var square: CGFloat { isTop ? layout.square : layout.row }
+    private var part: CGFloat { isTop ? layout.part.width : layout.part.height }
 
     var body: some View {
         let slid = isTop ? scroll.offset.x : scroll.offset.y
@@ -150,9 +153,9 @@ private struct LabeledGridBand: View {
                 title(category, at: index, slid: slid)
                 if labels != .none {
                     ForEach(0..<definition.itemCount, id: \.self) { item in
-                        let start = layout.part * CGFloat(index) + layout.square * CGFloat(item) - slid
-                        if start > -layout.square, start < length {
-                            let middle = start + layout.square / 2
+                        let start = part * CGFloat(index) + square * CGFloat(item) - slid
+                        if start > -square, start < length {
+                            let middle = start + square / 2
                             label(ItemRef(category: category, item: item))
                                 .position(x: isTop ? middle : layout.titleBand + band / 2,
                                           y: isTop ? layout.titleBand + band / 2 : middle)
@@ -170,8 +173,8 @@ private struct LabeledGridBand: View {
     private func title(_ category: Int, at index: Int, slid: CGFloat) -> some View {
         let name = definition.categories[category].name
         let text = BoardFonts.measurer(size: layout.titleSize)
-        let width = min(BoardTextFitting.minimalWidth(for: [name], lines: layout.titleLines, text: text) + 4, layout.part)
-        let middle = layout.titleMiddle(at: index, length: width, offset: slid, room: length)
+        let width = min(BoardTextFitting.minimalWidth(for: [name], lines: layout.titleLines, text: text) + 4, part)
+        let middle = LabeledGridLayout.titleMiddle(at: index, part: part, length: width, offset: slid, room: length)
         return Text(name)
             .font(BoardFonts.font(size: layout.titleSize, isBold: true))
             .lineLimit(layout.titleLines)
@@ -181,7 +184,7 @@ private struct LabeledGridBand: View {
             .rotationEffect(.degrees(isTop ? 0 : -90))
             .frame(width: isTop ? width : layout.titleBand, height: isTop ? layout.titleBand : width)
             // A title is never cut off: it goes when its section has nearly gone.
-            .opacity(layout.showsTitle(at: index, length: width, offset: slid, room: length) ? 1 : 0)
+            .opacity(LabeledGridLayout.showsTitle(at: index, part: part, length: width, offset: slid, room: length) ? 1 : 0)
             .position(x: isTop ? middle : layout.titleBand / 2, y: isTop ? layout.titleBand / 2 : middle)
             // Each square already says its section and its names.
             .accessibilityHidden(true)
@@ -199,7 +202,7 @@ private struct LabeledGridBand: View {
                     words(name, isMentioned: isMentioned, isPressed: pressed?.a == item || pressed?.b == item)
                 }
             }
-            .frame(width: isTop ? layout.square : band, height: isTop ? band : layout.square)
+            .frame(width: isTop ? square : band, height: isTop ? band : square)
             .background(isMentioned ? BoardColor.mentioned : .clear)
             .contentShape(Rectangle())
         }
@@ -224,7 +227,7 @@ private struct LabeledGridBand: View {
             .lineLimit(1)
             .minimumScaleFactor(name.count > 20 ? 0.5 : 1)
             .padding(.horizontal, 4)
-            .frame(width: band, height: layout.square, alignment: isTop ? .leading : .trailing)
+            .frame(width: band, height: square, alignment: isTop ? .leading : .trailing)
             .rotationEffect(.degrees(isTop ? -90 : 0))
     }
 }

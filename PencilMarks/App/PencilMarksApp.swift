@@ -16,7 +16,8 @@ struct PencilMarksApp: App {
             #if DEBUG
             // Each walk-through starts as a new person would.
             if inMemory {
-                for key in [WholeGridLabels.key, RemovedSuggestions.storageKey, AppCloseWatcher.openPuzzleKey] { UserDefaults.standard.removeObject(forKey: key) }
+                for key in [WholeGridLabels.key, ClueLines.key, RemovedSuggestions.storageKey,
+                            AppCloseWatcher.openPuzzleKey] { UserDefaults.standard.removeObject(forKey: key) }
             }
             if inMemory { try UITestingPuzzle.addIfAsked(to: container) }
             #endif

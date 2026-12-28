@@ -15,6 +15,8 @@ struct PuzzleRoomRequest: Equatable {
     var textScale: CGFloat
     /// The accessibility text sizes, which have a form of their own.
     var isLargestText: Bool
+    /// The height of the box that shows the largest clue whole; 0 without clues.
+    var clue: CGFloat = 0
 }
 
 /// The form and sizes of the puzzle screen.
@@ -73,9 +75,22 @@ private struct RoomFitting {
     let measurer: (CGFloat) -> BoardTextMeasurer
     /// Lower bars and a lower clue box, for when that saves the squares from scrolling.
     var isTight = false
+    /// Less room for the clue than its largest needs, for when that would make the squares scroll.
+    var lessClue: CGFloat?
 
     func room() -> PuzzleRoom {
         let usual = sections()
+        if usual.board.scrollsDown, lessClue == nil, wantedClue > ClueBoxMetrics.usual {
+            // As much for the clue as leaves every square in view, down to its usual room.
+            var less = self
+            for clue in stride(from: wantedClue - 6, through: ClueBoxMetrics.usual, by: -6) {
+                less.lessClue = clue
+                let room = less.sections()
+                if !room.board.scrollsDown { return room }
+            }
+            less.lessClue = ClueBoxMetrics.usual
+            return less.room()
+        }
         guard usual.board.scrollsDown, !isTight, !request.isLargestText else { return usual }
         var tight = self
         tight.isTight = true
@@ -111,10 +126,10 @@ private struct RoomFitting {
     }
 
     /// The section bar at twice its least height, or as much of that as
-    /// leaves the clue two lines. The grid never gives way to it.
+    /// leaves the largest clue whole. The grid never gives way to it.
     private func stretched(_ least: SectionBarSize, beside board: BoardLayout) -> SectionBarSize {
         let clue = request.size.height - PuzzleRoom.gap * 4 - least.height - board.size.height - statusRow - controls
-        let height = least.height + min(least.height, max(0, clue - leastClue - ClueBoxMetrics.spare))
+        let height = least.height + min(least.height, max(0, clue - max(leastClue + ClueBoxMetrics.spare, request.clue)))
         let width = request.size.width - SectionBarMetrics.around(bar: height)
         let names = request.definition.blocks.map(request.definition.sectionName)
         // As large as fits without breaking a word.
@@ -128,12 +143,15 @@ private struct RoomFitting {
         return SectionBarSize(height: height.rounded(.down), font: size ?? least.font)
     }
 
+    /// The room that shows the largest clue whole, but no more than squares are made smaller for.
+    private var wantedClue: CGFloat { min(max(ClueBoxMetrics.usual, request.clue), ClueBoxMetrics.most) }
+
     /// The least height of everything but the section bar and the grid.
     private func others(_ form: PuzzleRoom.Form) -> CGFloat {
         let gap = PuzzleRoom.gap
         switch form {
         case .usual:
-            return gap * 3 + (isTight ? leastClue : max(leastClue, ClueBoxMetrics.usual)) + statusRow + controls
+            return gap * 3 + (isTight ? leastClue : max(leastClue, lessClue ?? wantedClue)) + statusRow + controls
         case .card:
             let lines = 2 * measurer(PuzzleRoom.cardClueSize(textScale: request.textScale)).lineHeight
             return gap * 3 + lines + PuzzleRoom.cardButtons + 32 + controls
