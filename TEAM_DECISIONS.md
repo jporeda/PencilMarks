@@ -4,6 +4,7 @@
 Newest first. Each entry: date, who, decision, why.
 
 - 2026-12-28, owner: The Privacy Policy page ends with View on the Web, which opens the published copy (`PolicyText.webAddress`). Why: App Review Guideline 5.1.1 asks for a link in the app. Lead: the built-in text stays, so it still opens without the internet; when `PrivacyPolicy.md` changes, the published copy must change too, and that file must not be renamed.
+- 2026-12-28, lead, from the architecture review: `Tools/test.sh` runs the tests, and fails when one that was asked for didn't run. Walk-throughs are split by subject, and the largest-text ones are skipped by name. Why: the runner was kept outside the project, and a test moved out of its class stops running without a word.
 - 2026-12-28, lead, from the architecture review: One action is one save, of only the parts it changed, and undo keeps the last 200 steps. Why: a mark saved twice and Restart five times, each time the whole puzzle, and an app killed during Restart could keep half of it.
 - 2026-12-28, Rosie: A category's picks read "Ada, Alexandra Montgomery and 2 at random", never split before "at random". Why: a bare "and 2" was read as two more people.
 - 2026-12-28, lead, from the dream team's third round: The tags over a list keep their order between visits, on this device, with new tags last. Why: a new tag took the place of one people used. A tag that becomes popular later stays under More Tags.

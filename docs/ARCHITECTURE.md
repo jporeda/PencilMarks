@@ -511,8 +511,20 @@ and a board in `Features/`. The library, clues, notes and import are shared.
 ## Build and test
 
 ```bash
-xcodebuild test -project PencilMarks.xcodeproj -scheme PencilMarks -destination 'platform=iOS Simulator,name=iPhone 17e'
+Tools/test.sh                    # every test, on an iPhone 17e simulator
+Tools/test.sh unit               # the unit tests
+Tools/test.sh PropertyWalk       # walk-throughs whose class or name has these letters
+SIMS="iPhone 17e,iPhone 17" Tools/test.sh    # dealt out to two simulators
 ```
+
+`Tools/test.sh` builds once and deals the walk-throughs out by how long each took
+the last time. `REPEAT=5` runs each five times, to see that a test doesn't fail at
+random. The tests at the largest text size are skipped there and in the scheme.
+
+What keeps a test from failing at random: it waits for the thing itself (a search's
+task, a field's cursor), never for a time; `AppDriver` types only once the field has
+the cursor; and unit tests that show a window are in `HostedWindowTests`, one at a
+time, since only one window has the keyboard.
 
 ## Opening where the person left off
 
@@ -531,8 +543,8 @@ needs it too, or must be counted in `isCovered`.
 
 ## What another device or a newer version saved
 
-Two devices can run different versions of the app, and a save here writes all
-of a puzzle's parts, so an older version would erase what a newer one added.
+Two devices can run different versions of the app, and a part that is
+saved is written whole, so an older version would erase what a newer one added.
 Two things stop that. Both make the puzzle one that can be looked at and not
 changed: `GridPuzzleSession.lock` is set, every method that changes the puzzle
 asks `canChange()` first and does nothing, and nothing is written, the place

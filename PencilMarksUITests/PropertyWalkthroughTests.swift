@@ -1,0 +1,147 @@
+// Walks through the properties of a category's items in the running app:
+// filled in while adding, for every item, and in one item's box.
+
+import XCTest
+
+@MainActor
+final class PropertyWalkthroughTests: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    /// Next goes on with the keyboard up: to the next property, then to the next person.
+    func testPropertiesAreFilledInWhileAdding() {
+        let driver = AppDriver.launch()
+        driver.startSeries("Manor")
+        driver.tap("Add Category")
+        driver.typeAtCursor("People", in: "Category name")
+        driver.tap("Properties")
+        driver.tap("Add Eye color")
+        driver.type("Hobby", into: "New property")
+        driver.app.typeText("\n")
+        driver.typeAtCursor("Age", in: "New property")
+        driver.tap("Save")
+        driver.tap("Add Item")
+        for name in ["Ada", "Ben"] {
+            driver.typeAtCursor(name, in: "Item name")
+            driver.app.typeText("\n")
+        }
+        driver.typeAtCursor("Cy", in: "Item name")
+        driver.tap("Fill In Properties")
+        driver.checkSays("1 of 3. Next: Ben")
+        XCTAssertFalse(driver.app.buttons["Brown"].exists, "no value is suggested")
+        driver.type("Brown", into: "Eye color for Ada")
+        driver.tap("Next: Hobby")
+        driver.typeAtCursor("Chess", in: "Hobby for Ada")
+        driver.app.typeText("\n")
+        driver.typeAtCursor("30", in: "Age for Ada")
+        driver.tap("Next: Ben")
+        driver.checkSays("2 of 3. Next: Cy")
+        XCTAssertFalse(driver.app.buttons["Chess"].exists, "nor one another item has")
+        driver.waitForCursor(in: "Eye color for Ben")
+        driver.app.typeText("\n")
+        driver.typeAtCursor("Chess", in: "Hobby for Ben")
+        driver.app.typeText("\n")
+        driver.waitForCursor(in: "Age for Ben")
+        driver.app.typeText("\n")
+        driver.checkSays("3 of 3. This is the last.")
+        driver.tap("Save")
+        driver.typeAtCursor("Dot", in: "Item name")
+        driver.tap("Done")
+        driver.value(of: "Ada", is: "3 of 3 filled in")
+        driver.value(of: "Ben", is: "1 of 3 filled in")
+        driver.value(of: "Dot", is: "0 of 3 filled in")
+    }
+
+    /// People of four, with three properties: Ada has all of them, Ben a hobby.
+    private func openPeople() throws -> AppDriver {
+        var manor = PuzzleSeed.manor()
+        manor.categories[0].items = ["Ada", "Ben", "Cy", "Dot"]
+        manor.categories[0].properties = [.init(name: "Eye color", values: ["Ada": "Brown"]),
+                                          .init(name: "Hobby", values: ["Ada": "Chess", "Ben": "Chess"]),
+                                          .init(name: "Age", values: ["Ada": "30"])]
+        for index in manor.categories.indices.dropFirst() { manor.categories[index].items.removeLast() }
+        manor.clues = ["Cy goes with Lantern."]
+        (manor.matches, manor.done, manor.partlyDone, manor.reading) = ([], [], [], nil)
+        let json = String(decoding: try JSONEncoder().encode(manor), as: UTF8.self)
+        let driver = AppDriver.launch(environment: ["UITESTING_PUZZLE": json])
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Manor,'")), named: "Manor")
+        driver.tap("Categories")
+        driver.tap("Category: People")
+        return driver
+    }
+
+    func testAPropertyIsFilledInForEveryItemArchivedAndCancelled() throws {
+        let driver = try openPeople()
+        driver.tap("Properties")
+        driver.value(of: "Hobby", is: "2 of 4 filled in")
+        driver.tap("Hobby")
+        driver.type("Golf", into: "Hobby for Cy")
+        driver.tap("Cancel")
+        driver.tap("Discard Changes")
+        driver.value(of: "Hobby", is: "2 of 4 filled in")
+        driver.tap("Hobby")
+        driver.type("Golf", into: "Hobby for Cy")
+        driver.tapOverKeyboard("Next: Dot")
+        driver.typeAtCursor("Tea", in: "Hobby for Dot")
+        driver.tap("Save")
+        driver.value(of: "Hobby", is: "4 of 4 filled in")
+        driver.tap("Hobby")
+        driver.tap("Archive Property")
+        driver.checkSays("Archived Hobby")
+        XCTAssertTrue(driver.app.buttons["Bring back Hobby"].exists)
+        driver.tap("Undo")
+        driver.value(of: "Hobby", is: "4 of 4 filled in")
+        driver.tap("Cancel")
+        driver.tap("Discard Changes")
+        driver.value(of: "Cy", is: "0 of 3 filled in")
+        driver.tap("Properties")
+        driver.value(of: "Hobby", is: "2 of 4 filled in")
+        driver.tap("Hobby")
+        driver.type("Golf", into: "Hobby for Cy")
+        driver.tap("Save")
+        driver.tap("Save")
+        driver.value(of: "Cy", is: "1 of 3 filled in")
+    }
+
+    /// Next after the last property saves the item and opens the one after it.
+    func testAnItemsBoxFillsInItsProperties() throws {
+        let driver = try openPeople()
+        driver.tap("Cy")
+        driver.type("Hazel", into: "Eye color for Cy")
+        driver.tap("Cancel")
+        driver.value(of: "Cy", is: "0 of 3 filled in")
+        driver.tap("Cy")
+        driver.type("Hazel", into: "Eye color for Cy")
+        driver.tap("Save")
+        driver.value(of: "Cy", is: "1 of 3 filled in")
+
+        driver.tap("Cy")
+        driver.type("41", into: "Age for Cy")
+        driver.tap("Next: Dot")
+        driver.typeAtCursor("Green", in: "Eye color for Dot")
+        driver.tap("Save")
+        driver.value(of: "Cy", is: "2 of 3 filled in")
+        driver.value(of: "Dot", is: "1 of 3 filled in")
+    }
+
+    func testPropertySuggestionsCanBeRemovedAndBroughtBack() {
+        let driver = AppDriver.launch()
+        driver.startSeries("Manor")
+        driver.tap("Add Category")
+        driver.typeAtCursor("People", in: "Category name")
+        driver.tap("Properties")
+        driver.tap("Remove suggestion Height")
+        let height = driver.app.buttons["Add Height"]
+        XCTAssertTrue(height.waitForNonExistence(timeout: 10))
+        driver.tap("Undo")
+        XCTAssertTrue(height.waitForExistence(timeout: 10))
+        driver.tap("Remove suggestion Height")
+        driver.tap("Save")
+        driver.tap("Properties")
+        XCTAssertTrue(driver.app.buttons["Add Weight"].waitForExistence(timeout: 10))
+        XCTAssertFalse(height.exists, "it stays away")
+        driver.tap("Remove All Suggestions")
+        XCTAssertTrue(driver.app.buttons["Add Weight"].waitForNonExistence(timeout: 10))
+        driver.tap("Bring Back Removed Suggestions")
+        XCTAssertTrue(height.waitForExistence(timeout: 10))
+    }
+}

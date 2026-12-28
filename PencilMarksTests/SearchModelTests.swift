@@ -5,12 +5,14 @@ import Foundation
 import Testing
 @testable import PencilMarks
 
+/// A busy computer only makes these slower: each waits for the search itself,
+/// and the time limit is for one that never ends.
 @MainActor
+@Suite(.timeLimit(.minutes(5)))
 struct SearchModelTests {
-    /// Long enough for any search here, on a busy computer too.
-    private func wait(_ what: String, until isDone: () -> Bool) async {
-        for _ in 0..<500 where !isDone() { try? await Task.sleep(for: .milliseconds(10)) }
-        #expect(isDone(), "\(what) never happened")
+    /// Waits for what no search ends with, such as the sign of a slow one.
+    private func wait(until isDone: () -> Bool) async throws {
+        while !isDone() { try await Task.sleep(for: .milliseconds(10)) }
     }
 
     /// `slow` is longer than the whole run of tests can take on a busy computer.
@@ -25,7 +27,7 @@ struct SearchModelTests {
         model.refresh()
         #expect(model.shown == nil, "nothing was asked yet")
         model.ask(SearchQuery(text: "manor 3"), isTyping: true)
-        await wait("a result") { model.shown != nil }
+        await model.searching?.value
         #expect(model.shown?.puzzles.map(\.title.text) == ["Manor 3"])
         #expect(spoken == ["1 puzzle found"])
         model.ask(SearchQuery())
@@ -34,25 +36,39 @@ struct SearchModelTests {
 
     @Test func onlyTheNewestWordsCount() async throws {
         let library = try OrganizedLibrary()
-        let model = model(library)
-        for text in ["m", "ma", "manor 1", "manor 2"] { model.ask(SearchQuery(text: text), isTyping: true) }
-        await wait("a result") { model.shown != nil }
+        var gate: CheckedContinuation<Void, Never>?
+        var isFirst = true
+        let model = SearchModel(pace: .init(typing: .zero, slow: .seconds(3600))) {
+            let index = try await library.store.searchIndex()
+            if isFirst {
+                isFirst = false
+                await withCheckedContinuation { gate = $0 }
+            }
+            return index
+        }
+        model.ask(SearchQuery(text: "manor 1"))
+        let older = model.searching
+        try await wait { gate != nil }
+        model.refresh()
+        model.ask(SearchQuery(text: "manor 2"))
+        await model.searching?.value
         #expect(model.shown?.query.text == "manor 2")
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(model.shown?.query.text == "manor 2", "no older search arrives later")
+        gate?.resume()
+        await older?.value
+        #expect(model.shown?.query.text == "manor 2", "the older search ends later and changes nothing")
     }
 
     @Test func resultsWaitWhileAFingerIsOnTheList() async throws {
         let library = try OrganizedLibrary()
         let model = model(library)
         model.ask(SearchQuery(text: "manor 1"))
-        await wait("the first result") { model.shown != nil }
+        await model.searching?.value
         model.isHeld = true
         model.ask(SearchQuery(text: "manor 2"))
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(model.shown?.query.text == "manor 1")
+        await model.searching?.value
+        #expect(model.shown?.query.text == "manor 1", "the new results are there, but wait")
         model.isHeld = false
-        await wait("the second result") { model.shown?.query.text == "manor 2" }
+        #expect(model.shown?.query.text == "manor 2")
     }
 
     @Test func aSlowSearchSaysSoAndKeepsTheOldResults() async throws {
@@ -65,16 +81,17 @@ struct SearchModelTests {
             return try await library.store.searchIndex()
         }
         model.ask(SearchQuery(text: "manor 1"))
-        await wait("the first result") { model.shown != nil }
+        await model.searching?.value
         isSlow = true
         spoken = []
         model.refresh()
         model.ask(SearchQuery(text: "manor 2"))
-        await wait("the sign of a slow search") { model.isSlow && gate != nil }
+        try await wait { model.isSlow && gate != nil }
         #expect(model.shown?.query.text == "manor 1", "the old results stay to be tapped")
         #expect(spoken == ["Searching"])
         gate?.resume()
-        await wait("the second result") { model.shown?.query.text == "manor 2" }
+        await model.searching?.value
+        #expect(model.shown?.query.text == "manor 2")
         #expect(!model.isSlow)
         #expect(spoken == ["Searching", "1 puzzle found"])
     }
@@ -84,10 +101,11 @@ struct SearchModelTests {
         var spoken: [String] = []
         let model = model(library) { spoken.append($0) }
         model.ask(SearchQuery(text: "manor 1"))
-        await wait("a result") { model.shown != nil }
+        await model.searching?.value
         try library.store.archive(.init(puzzles: library.ids(1)))
         model.refresh()
-        await wait("the changed row") { model.shown?.puzzles.first?.isArchived == true }
+        await model.searching?.value
+        #expect(model.shown?.puzzles.first?.isArchived == true)
         #expect(spoken == ["1 puzzle found"])
     }
 
@@ -99,10 +117,12 @@ struct SearchModelTests {
             return try await library.store.searchIndex()
         }
         model.ask(SearchQuery(text: "manor 1"))
-        await wait("the problem") { model.problem != nil }
+        await model.searching?.value
+        #expect(model.problem != nil)
         fails = false
         model.ask(SearchQuery(text: "manor 2"))
-        await wait("a result") { model.shown != nil }
+        await model.searching?.value
+        #expect(model.shown != nil)
         #expect(model.problem == nil)
     }
 

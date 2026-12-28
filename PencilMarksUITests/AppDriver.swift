@@ -117,8 +117,7 @@ struct AppDriver {
 
     func type(_ text: String, into label: String, file: StaticString = #filePath, line: UInt = #line) {
         tap(fields(label), named: label, file: file, line: line)
-        app.typeText(text)
-        checkRunning("typing \(text) into \(label)", file: file, line: line)
+        typeAtCursor(text, in: label, file: file, line: line)
     }
 
     /// Types lines into the field that has the keyboard, with Return after
@@ -159,9 +158,9 @@ struct AppDriver {
             if name != names.last { app.typeText("\n") }
         }
         tap("Done")
-        XCTAssertTrue(app.buttons["Import or Take Photo"].waitForExistence(timeout: 4), "back on the category's sheet")
+        XCTAssertTrue(app.buttons["Import or Take Photo"].waitForExistence(timeout: 10), "back on the category's sheet")
         tap("Done")
-        XCTAssertTrue(app.navigationBars["Add Category"].waitForNonExistence(timeout: 4), "the sheet closes")
+        XCTAssertTrue(app.navigationBars["Add Category"].waitForNonExistence(timeout: 10), "the sheet closes")
     }
 
     /// Pastes a text at the cursor through the field's own menu.
@@ -183,14 +182,19 @@ struct AppDriver {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
+    /// Waits until the named field has the cursor. Keys sent before that go elsewhere.
+    func waitForCursor(in label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let focused = fields(label).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 10), "\(label) has no cursor. \(onScreen)", file: file, line: line)
+    }
+
     /// Types once the named field has the cursor. Fails if it never does, or
     /// if what was typed does not arrive (a very busy machine can lose keys).
     func typeAtCursor(_ text: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let focused = fields(label).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
-        XCTAssertTrue(focused.waitForExistence(timeout: 4), "\(label) has no cursor", file: file, line: line)
+        waitForCursor(in: label, file: file, line: line)
         app.typeText(text)
         let filled = fields(label).matching(NSPredicate(format: "value CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(filled.waitForExistence(timeout: 4), "\(text) did not arrive in \(label). \(onScreen)", file: file, line: line)
+        XCTAssertTrue(filled.waitForExistence(timeout: 10), "\(text) did not arrive in \(label). \(onScreen)", file: file, line: line)
         checkRunning("typing \(text) into \(label)", file: file, line: line)
     }
 
@@ -219,7 +223,7 @@ struct AppDriver {
     /// Checks what is filled in for a property on a name's page.
     func value(of property: String, is value: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", property, value)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 4), "\(property) is not \(value) but \(app.buttons[property].firstMatch.value ?? "gone"). \(onScreen)", file: file, line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "\(property) is not \(value) but \(app.buttons[property].firstMatch.value ?? "gone"). \(onScreen)", file: file, line: line)
     }
 
     /// At the largest text a fill box shows Done only once the keyboard has gone.

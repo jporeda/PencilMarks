@@ -31,7 +31,8 @@ final class SearchModel {
     /// Results that came while a finger was on the list.
     @ObservationIgnored private var held: SearchResults?
     @ObservationIgnored private var indexing: Task<SearchIndex, Error>?
-    @ObservationIgnored private var searching: Task<Void, Never>?
+    /// The newest search, for tests to wait for.
+    @ObservationIgnored private(set) var searching: Task<Void, Never>?
     @ObservationIgnored private let pace: Pace
     @ObservationIgnored private let makeIndex: @MainActor () async throws -> SearchIndex
     /// Speaks to a person using VoiceOver.

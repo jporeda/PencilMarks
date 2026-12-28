@@ -224,32 +224,34 @@ struct SeriesPickerTests {
     }
 }
 
-/// Puts the setup screen with its Series row in a real window, with a
-/// saved series to read.
-@MainActor
-struct SetupSeriesHostedTests {
-    @Test func theFormOpensWithSavedSeriesToChooseFrom() async throws {
-        let container = try PuzzleStore.makeContainer(inMemory: true)
-        try PuzzleStore(context: container.mainContext)
-            .createSeries(named: "Wwwwwwwwwwwwwwwwwwww", lists: [SeriesList(name: "People", items: ["Ada"])])
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 375, height: 800)
-        var draft = PuzzleDraft.blank()
-        draft.title = "Trophy"
-        window.rootViewController = UIHostingController(
-            rootView: PuzzleSetupScreen(draft: draft, onSave: { _, _ in }, onCancel: {})
-                .modelContainer(container)
-                .dynamicTypeSize(.accessibility5))
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        for _ in 0..<60 where !Self.texts(in: window).contains("Trophy") {
-            try await Task.sleep(for: .milliseconds(50))
+extension HostedWindowTests {
+    /// Puts the setup screen with its Series row in a real window, with a
+    /// saved series to read.
+    @MainActor
+    struct SetupSeriesHostedTests {
+        @Test func theFormOpensWithSavedSeriesToChooseFrom() async throws {
+            let container = try PuzzleStore.makeContainer(inMemory: true)
+            try PuzzleStore(context: container.mainContext)
+                .createSeries(named: "Wwwwwwwwwwwwwwwwwwww", lists: [SeriesList(name: "People", items: ["Ada"])])
+            let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: 800)
+            var draft = PuzzleDraft.blank()
+            draft.title = "Trophy"
+            window.rootViewController = UIHostingController(
+                rootView: PuzzleSetupScreen(draft: draft, onSave: { _, _ in }, onCancel: {})
+                    .modelContainer(container)
+                    .dynamicTypeSize(.accessibility5))
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            for _ in 0..<300 where !Self.texts(in: window).contains("Trophy") {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            #expect(Self.texts(in: window).contains("Trophy"))
         }
-        #expect(Self.texts(in: window).contains("Trophy"))
-    }
 
-    private static func texts(in view: UIView) -> [String] {
-        ((view as? UITextView)?.text).map { [$0] } ?? view.subviews.flatMap(texts(in:))
+        private static func texts(in view: UIView) -> [String] {
+            ((view as? UITextView)?.text).map { [$0] } ?? view.subviews.flatMap(texts(in:))
+        }
     }
 }

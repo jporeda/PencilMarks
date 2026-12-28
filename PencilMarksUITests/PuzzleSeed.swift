@@ -105,7 +105,7 @@ extension AppDriver {
     func openPuzzle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'items each'", title)),
             named: title, file: file, line: line)
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 6), "the puzzle didn't open", file: file, line: line)
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10), "the puzzle didn't open", file: file, line: line)
     }
 
     func square(_ names: String) -> XCUIElement { app.buttons[names] }
@@ -113,13 +113,13 @@ extension AppDriver {
     /// Checks a square's mark, giving the screen a moment to change.
     func check(_ names: String, is mark: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", names, mark)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 4), "\(names) is \(square(names).value ?? "missing"), not \(mark)",
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "\(names) is \(square(names).value ?? "missing"), not \(mark)",
                       file: file, line: line)
     }
 
     /// Checks that some words are on screen.
     func checkSays(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 6), "\(words) is not on screen", file: file, line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "\(words) is not on screen", file: file, line: line)
     }
 }

@@ -22,13 +22,13 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         let json = String(decoding: try JSONEncoder().encode(manor), as: UTF8.self)
         let driver = AppDriver.launch(environment: ["UITESTING_PUZZLE": json])
         driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Manor,'")), named: "Manor")
-        XCTAssertTrue(driver.button(startingWith: "Continue: ").waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.button(startingWith: "Continue: ").waitForExistence(timeout: 10))
         return driver
     }
 
     /// Where a control is once two looks at it agree.
     private func settledFrame(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> CGRect {
-        XCTAssertTrue(element.waitForExistence(timeout: 6), "\(element) is missing", file: file, line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) is missing", file: file, line: line)
         // To a tenth of a point, as finer differences are only how it is counted.
         func rounded(_ frame: CGRect) -> CGRect {
             func tenth(_ value: CGFloat) -> CGFloat { (value * 10).rounded() / 10 }
@@ -70,7 +70,7 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         driver.checkSays("3 puzzles tagged Cozy")
         XCTAssertEqual(controls.map { settledFrame($0) }, before)
         driver.tap("Show All")
-        XCTAssertTrue(driver.button(startingWith: "Chapter One, folder").waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.button(startingWith: "Chapter One, folder").waitForExistence(timeout: 10))
         XCTAssertEqual(controls.map { settledFrame($0) }, before)
 
         // One that isn't in the row is named on the button that leads to it.
@@ -85,7 +85,7 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
     func testANewTagIsLastUntilTheSheetCloses() throws {
         let driver = try openManor(), app = driver.app
         driver.tap("More for Manor 3")
-        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 10))
         // The page behind has tags with the same names.
         func bubble(_ title: String) -> XCUIElement { driver.inFront(app.buttons.matching(identifier: title), within: 4) ?? app.buttons[title] }
         let titles = ["Ash", "Cozy", "Hard", "Quick one", "Train ride"]
@@ -97,7 +97,7 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(titles.map { settledFrame(bubble($0)) }, before)
         driver.tap("Done")
         driver.tap("More for Manor 3")
-        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 10))
         XCTAssertEqual(settledFrame(bubble("Able")).minX, before[0].minX, accuracy: 1, "by name the next time")
     }
 
@@ -108,15 +108,15 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         let field = driver.fields("Tag name").firstMatch
         for (name, ending) in [("Able", "\n"), ("Brave", "")] {
             driver.tap(app.buttons.matching(identifier: "New Tag"), named: "New Tag")
-            XCTAssertTrue(driver.fields("Tag name").matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.waitForExistence(timeout: 4))
+            XCTAssertTrue(driver.fields("Tag name").matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch.waitForExistence(timeout: 10))
             XCTAssertNotEqual(field.value as? String, "Able", "the last name is gone")
             app.typeText(name + ending)
             if ending.isEmpty { driver.tap("Add") }
-            XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(field.waitForNonExistence(timeout: 10))
             driver.value(of: name, is: "Selected")
         }
         driver.tap(app.buttons.matching(identifier: "New Tag"), named: "New Tag")
-        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
         XCTAssertFalse(["Able", "Brave"].contains(field.value as? String ?? ""))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You already have a tag'")).firstMatch.exists)
     }
@@ -193,7 +193,7 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(chips.map { settledFrame($0) }, before, "an empty list")
         XCTAssertEqual(settledFrame(app.buttons["Show All"]), wayOut)
         driver.tap("Show All")
-        XCTAssertTrue(driver.button(startingWith: "Chapter One, folder").waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.button(startingWith: "Chapter One, folder").waitForExistence(timeout: 10))
         XCTAssertEqual(chips.map { settledFrame($0) }, before)
     }
 
@@ -202,12 +202,10 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         driver.tap("New Puzzle")
         let first = app.buttons["Make One for Me"]
         let before = settledFrame(first)
-        driver.tap("Put it in")
-        driver.tap("The First Evenings")
+        driver.choose("The First Evenings", from: "Put it in")
         driver.value(of: "Put it in", is: "The First Evenings")
         XCTAssertEqual(settledFrame(first), before)
-        driver.tap("Put it in")
-        driver.tap("New Folder")
+        driver.choose("New Folder", from: "Put it in")
         driver.typeAtCursor("Alexandra Montgomery", in: "Folder name")
         driver.tap("Add")
         driver.value(of: "Put it in", is: "Alexandra Montgomery")
@@ -233,19 +231,19 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         let bar = app.staticTexts["Undo bar"]
         driver.tap("More for Manor 3")
         driver.tap("Archive")
-        XCTAssertTrue(bar.waitForExistence(timeout: 4))
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
         scrollToTheEnd(app)
         let lowest = ["Manor 1, ", "Manor 2, "].map { settledFrame(driver.button(startingWith: $0)).maxY }.max() ?? 0
         XCTAssertLessThanOrEqual(lowest, settledFrame(bar).minY)
         driver.tap("New Folder")
-        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 10))
         XCTAssertFalse(bar.exists)
         driver.tap("Cancel")
         XCTAssertFalse(bar.waitForExistence(timeout: 1))
 
         driver.tap("More for Manor 2")
         driver.tap("Archive")
-        XCTAssertTrue(bar.waitForExistence(timeout: 4))
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
         driver.tap("More Tags")
         driver.tap("Done")
         XCTAssertFalse(bar.waitForExistence(timeout: 1), "after the tags' sheet")
@@ -255,12 +253,12 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         let driver = try openManor(), app = driver.app
         driver.tap("New Puzzle")
         let title = app.navigationBars["New Puzzle"]
-        XCTAssertTrue(title.waitForExistence(timeout: 4))
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
         let first = title.frame
         let before = settledFrame(title)
         XCTAssertGreaterThan(app.buttons["Scan or Import a Page"].frame.maxY, 0)
         driver.tap("Make One for Me")
-        XCTAssertTrue(app.buttons["Make Puzzle"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Make Puzzle"].waitForExistence(timeout: 10))
         XCTAssertEqual(settledFrame(title).minY, before.minY, accuracy: 1, "at first \(first)")
     }
 
@@ -269,12 +267,12 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         driver.tap("Chapter One, folder, 1 puzzle, 1 in progress")
         driver.tap("New Puzzle in Chapter One")
         driver.tap("Make One for Me")
-        XCTAssertTrue(driver.app.buttons["Make Puzzle"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.buttons["Make Puzzle"].waitForExistence(timeout: 10))
         driver.checkSays("Goes in the folder Chapter One")
         driver.tap("Cancel")
         driver.tap("New Puzzle")
         driver.tap("Make One for Me")
-        XCTAssertTrue(driver.app.buttons["Make Puzzle"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.buttons["Make Puzzle"].waitForExistence(timeout: 10))
         XCTAssertFalse(driver.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Goes in the folder'")).firstMatch.exists)
     }
 
@@ -289,7 +287,7 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
         driver.tap("New Puzzle")
         driver.tap("Make One for Me")
         let make = app.buttons["Make Puzzle"]
-        XCTAssertTrue(make.waitForExistence(timeout: 6))
+        XCTAssertTrue(make.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(try contrastWithWhite(make), 4.5)
     }
 

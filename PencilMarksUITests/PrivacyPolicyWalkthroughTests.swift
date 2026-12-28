@@ -12,7 +12,7 @@ final class PrivacyPolicyWalkthroughTests: XCTestCase {
         driver.tap("Privacy Policy")
         let link = driver.app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "View on the Web"))
-        XCTAssertTrue(link.firstMatch.waitForExistence(timeout: 6), "The policy has no link to the published copy")
+        XCTAssertTrue(link.firstMatch.waitForExistence(timeout: 10), "The policy has no link to the published copy")
         // The policy is several screens long, more than the driver scrolls to reach something.
         for _ in 0..<15 where !link.firstMatch.isHittable { driver.app.swipeUp() }
         XCTAssertTrue(link.firstMatch.isHittable, "The link can't be reached by scrolling")

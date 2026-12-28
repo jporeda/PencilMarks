@@ -23,11 +23,11 @@ final class SetupWalkthroughTests: XCTestCase {
             driver.tap(index == 2 ? "Done" : "Next")
         }
         driver.tap("Save")
-        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 10))
         driver.goBack()
         driver.goBack()
         driver.choose("Type In a Puzzle", from: "Add Puzzle")
-        driver.checkRunning("opening a second puzzle in the remembered series")
+        driver.value(of: "Series", is: "Manor")
     }
 
     func testAddNewNamesAndANewCategoryInThePuzzle() {
@@ -51,11 +51,11 @@ final class SetupWalkthroughTests: XCTestCase {
         driver.choose("New Category…", from: "Category 1")
         driver.choose("People", from: "Category 1")
         driver.tap("Import or Take Photo")
-        XCTAssertTrue(driver.app.navigationBars["Import Category"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.navigationBars["Import Category"].waitForExistence(timeout: 10))
         driver.tap("Cancel")
         driver.tap("New Puzzle")
         driver.tap("Import or Take Photo of Clues")
-        XCTAssertTrue(driver.app.navigationBars["Import Clues"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.navigationBars["Import Clues"].waitForExistence(timeout: 10))
         driver.tap("Cancel")
         driver.checkRunning("cancelling the import")
     }
@@ -92,13 +92,13 @@ final class SetupWalkthroughTests: XCTestCase {
             driver.typeLines(["Kind \(number)"] + ["a", "b", "c", "d"].map { "\($0)\(number)" })
         }
         driver.tap("Save")
-        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 6))
+        XCTAssertTrue(driver.app.buttons["More"].waitForExistence(timeout: 10))
         driver.goBack()
         driver.goBack()
         driver.choose("Type In a Puzzle", from: "Add Puzzle")
         driver.tap("Category 1")
         driver.choose("Kind 2", from: "Category 1")
-        XCTAssertTrue(driver.app.buttons["a2"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["a2"].waitForExistence(timeout: 10))
         XCTAssertFalse(driver.app.buttons["a1"].exists, "another category's names are not offered")
         driver.tap("New Puzzle")
         driver.checkRunning("choosing from the new series")

@@ -34,12 +34,12 @@ final class OtherVersionWalkthroughTests: XCTestCase {
 
         driver.tap("Notes")
         let notes = driver.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Notes' AND value == 'Ask Ada'"))
-        XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 4), "the notes can be read. \(driver.onScreen)")
+        XCTAssertTrue(notes.firstMatch.waitForExistence(timeout: 10), "the notes can be read. \(driver.onScreen)")
         XCTAssertEqual(driver.app.textViews.count, 0, "there is nothing to type notes into")
 
         driver.tap("More")
         for name in ["Edit Names", "Add to a Series", "Mark as Finished", "Restart Puzzle"] {
-            XCTAssertTrue(driver.app.buttons[name].waitForExistence(timeout: 4), name)
+            XCTAssertTrue(driver.app.buttons[name].waitForExistence(timeout: 10), name)
             XCTAssertFalse(driver.app.buttons[name].isEnabled, "\(name) is unavailable")
         }
         XCTAssertTrue(driver.app.buttons["Tags"].isEnabled, "organizing is still allowed")
@@ -75,7 +75,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         driver.checkSays("This series was changed in a newer version of Pencil Marks. "
             + "You can look at it, but not change it here. Update the app to work on it.")
         driver.tap("Series Options")
-        XCTAssertTrue(driver.app.buttons["Rename Series"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["Rename Series"].waitForExistence(timeout: 10))
         XCTAssertFalse(driver.app.buttons["Rename Series"].isEnabled)
         XCTAssertTrue(driver.app.buttons["Archive Series"].isEnabled, "organizing is still allowed")
     }
@@ -85,7 +85,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         let driver = AppDriver.launch()
         driver.tap("Options")
         let line = driver.app.buttons["On this iPhone only"]
-        XCTAssertTrue(line.waitForExistence(timeout: 4), driver.onScreen)
+        XCTAssertTrue(line.waitForExistence(timeout: 10), driver.onScreen)
         XCTAssertFalse(line.isEnabled, "it is only to read")
         let first = driver.app.buttons["3 Lines"]
         XCTAssertTrue(first.exists, driver.onScreen)

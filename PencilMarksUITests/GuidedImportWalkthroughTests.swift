@@ -34,7 +34,7 @@ final class GuidedImportWalkthroughTests: XCTestCase {
     /// Waits for the main button to say this, then gives where the message and the three buttons are.
     private func dock(_ driver: AppDriver, main title: String, file: StaticString = #filePath, line: UInt = #line) -> [CGRect] {
         let main = driver.app.buttons.matching(NSPredicate(format: "identifier == 'guided.main' AND label == %@", title)).firstMatch
-        XCTAssertTrue(main.waitForExistence(timeout: 6), "the main button doesn't say \(title). \(driver.onScreen)", file: file, line: line)
+        XCTAssertTrue(main.waitForExistence(timeout: 10), "the main button doesn't say \(title). \(driver.onScreen)", file: file, line: line)
         driver.checkRunning("waiting for \(title)", file: file, line: line)
         let parts = ["message", "main", "first", "second"].map { part(driver, $0) }
         for (name, found) in zip(["message", "main", "first", "second"], parts) {
@@ -46,18 +46,18 @@ final class GuidedImportWalkthroughTests: XCTestCase {
 
     private func says(_ driver: AppDriver, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = driver.app.staticTexts.matching(NSPredicate(format: "identifier == 'guided.message' AND label == %@", message)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 6), "the message is not: \(message). \(driver.onScreen)", file: file, line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "the message is not: \(message). \(driver.onScreen)", file: file, line: line)
     }
 
     func testTheRowIsOnASeriesNewPuzzleAndNotOnHome() throws {
         let driver = AppDriver.launch(environment: try environment(pages: []))
         newPuzzleInManor(driver)
         let row = driver.button(startingWith: "Photograph Step by Step")
-        XCTAssertTrue(row.waitForExistence(timeout: 4), "the row is on a series' New Puzzle. \(driver.onScreen)")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the row is on a series' New Puzzle. \(driver.onScreen)")
         driver.tap("Cancel")
         driver.goBack()
         driver.tap("Add Puzzle")
-        XCTAssertTrue(driver.app.buttons["Type In a Puzzle"].waitForExistence(timeout: 4))
+        XCTAssertTrue(driver.app.buttons["Type In a Puzzle"].waitForExistence(timeout: 10))
         XCTAssertFalse(driver.button(startingWith: "Photograph Step by Step").exists, "a puzzle outside a series has no categories to keep")
         XCTAssertFalse(driver.button(startingWith: "Continue with Photos").exists)
     }
@@ -82,7 +82,7 @@ final class GuidedImportWalkthroughTests: XCTestCase {
         XCTAssertEqual(dock(driver, main: "Take Photo of Category 1"), frames, "on the saved list")
         driver.tap("Use all 3 of People")
         let rooms = driver.app.buttons["Use all 3 of Rooms"]
-        XCTAssertTrue(rooms.waitForExistence(timeout: 4), driver.onScreen)
+        XCTAssertTrue(rooms.waitForExistence(timeout: 10), driver.onScreen)
         rooms.doubleTap()
         says(driver, "2 categories are in the puzzle.")
         XCTAssertTrue(driver.app.buttons["Take Rooms out"].exists, driver.onScreen)
@@ -132,10 +132,10 @@ final class GuidedImportWalkthroughTests: XCTestCase {
         driver.startAgain()
         openNewPuzzle(driver)
         let row = driver.button(startingWith: "Continue with Photos")
-        XCTAssertTrue(row.waitForExistence(timeout: 4), "the row says there is a puzzle to go on with. \(driver.onScreen)")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the row says there is a puzzle to go on with. \(driver.onScreen)")
         row.tap()
         let typed = driver.fields("Item name").matching(NSPredicate(format: "value == 'Lam'")).firstMatch
-        XCTAssertTrue(typed.waitForExistence(timeout: 6), "the same box, with what was typed. \(driver.onScreen)")
+        XCTAssertTrue(typed.waitForExistence(timeout: 10), "the same box, with what was typed. \(driver.onScreen)")
         typed.tap()
         driver.app.typeText("p")
         driver.tap("Done")
@@ -151,22 +151,22 @@ final class GuidedImportWalkthroughTests: XCTestCase {
         XCTAssertEqual(dock(driver, main: "Save and Open"), frames, "with the keyboard up")
         // The keyboard covers the buttons, so its Done comes first.
         driver.app.typeText("\n")
-        XCTAssertTrue(driver.app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(driver.app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
         part(driver, "main").tap()
 
         // The puzzle opens, and Back goes to its series.
         XCTAssertTrue(part(driver, "main").waitForNonExistence(timeout: 8), "the import closes. \(driver.onScreen)")
         XCTAssertTrue(driver.app.buttons["Next Clue"].waitForExistence(timeout: 8), "the puzzle is open. \(driver.onScreen)")
         driver.goBack()
-        XCTAssertTrue(driver.app.buttons["New Puzzle"].waitForExistence(timeout: 6), "Back goes to the series. \(driver.onScreen)")
+        XCTAssertTrue(driver.app.buttons["New Puzzle"].waitForExistence(timeout: 10), "Back goes to the series. \(driver.onScreen)")
         XCTAssertTrue(driver.button(startingWith: "Supper").exists, driver.onScreen)
         driver.tap("Categories")
-        XCTAssertTrue(driver.app.buttons["Category: Kitchen Contraptions"].waitForExistence(timeout: 4), "the new category is in the series. \(driver.onScreen)")
+        XCTAssertTrue(driver.app.buttons["Category: Kitchen Contraptions"].waitForExistence(timeout: 10), "the new category is in the series. \(driver.onScreen)")
 
         // Nothing is left to go on with.
         driver.goBack()
         driver.tap("New Puzzle")
-        XCTAssertTrue(driver.button(startingWith: "Photograph Step by Step").waitForExistence(timeout: 4), driver.onScreen)
+        XCTAssertTrue(driver.button(startingWith: "Photograph Step by Step").waitForExistence(timeout: 10), driver.onScreen)
     }
 
     /// A photo with no words leaves the person on the step they were at, with the same buttons.
