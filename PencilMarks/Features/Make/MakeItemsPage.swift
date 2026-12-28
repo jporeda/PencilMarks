@@ -22,6 +22,7 @@ struct MakeItemsPage: View {
                 // Always present, so the names below never move.
                 Button("All at Random", systemImage: "dice") { form.pickNone(in: list) }
                     .disabled(picked.isEmpty)
+                    .foregroundStyle(picked.isEmpty ? Color.secondary : PageColor.link)
                 ForEach(list.items, id: \.self) { item in
                     MakeItemRow(name: item, icon: list.icon(for: item), isPicked: form.isPicked(item, in: list)) {
                         form.pick(item, in: list)

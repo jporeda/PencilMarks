@@ -236,9 +236,9 @@ that in one step.
   nothing to continue as with it. `SeriesCategoriesLink` is one line.
 - Tags keep their places while a sheet is open and new ones come last
   (`KeptTagOrder`). `TagRow` stays as it was first shown until the page is
-  left: a tag made since is only in the sheet. Its last button, More Tags,
-  names a chosen tag that has no bubble there, or says "1 Other" when it has
-  no room for the name (`MoreTagsWording`).
+  left: a tag made since is only in the sheet. It keeps its order between
+  visits too. Its last button always says More Tags, and is marked while a
+  chosen tag has no bubble in the row.
 - `openPlace` opens puzzles and Search. `onLeave` ends the page after its
   series was archived or deleted, with the Undo for the next screen.
 

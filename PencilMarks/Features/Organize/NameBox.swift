@@ -190,7 +190,10 @@ struct NameBox: View {
                         .focused($isTyping)
                 }
             if !isLarge {
-                Button { text = "" } label: {
+                Button {
+                    text = ""
+                    isTyping = true
+                } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 32, height: 44)
                 }
                 .buttonStyle(.plain)
@@ -235,12 +238,20 @@ struct NameBox: View {
 
     /// The button, and Return.
     private func save() {
-        guard !isClosed, problem == nil else { return }
+        guard !isClosed else { return }
+        guard problem == nil else { return typeOn() }
         do {
             close(with: try request.save(text, to: PuzzleStore(context: modelContext)))
         } catch {
             failure = error.localizedDescription
+            typeOn()
         }
+    }
+
+    /// Return closes the keyboard, also for a name that can't be used; this
+    /// opens it again to change that name.
+    private func typeOn() {
+        Task { isTyping = true }
     }
 
     private func cancel() { close(with: nil) }

@@ -20,11 +20,8 @@ struct Bubble: View {
     /// True for a button among the bubbles, such as New Tag.
     var isButton = false
     var minHeight: CGFloat = 40
-    /// For a button that says something else later, and can be marked then:
-    /// everything it can say. It is as large as the largest from the start.
-    var otherTitles: [String] = []
-    /// What VoiceOver calls it, when that isn't its title.
-    var spokenTitle: String?
+    /// True for a button that can be marked later: it has the badge's room from the start.
+    var canButtonBeMarked = false
     /// What VoiceOver says of its state, for something other than selected or not.
     var spokenValue: String?
     let action: () -> Void
@@ -35,12 +32,9 @@ struct Bubble: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-                ZStack(alignment: .leading) {
-                    ForEach(otherTitles, id: \.self) { Text($0).hidden() }
-                    Text(title)
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+                Text(title)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.subheadline)
             .foregroundStyle(mark == .all ? Color.white : isButton ? PageColor.link : Color.primary)
@@ -55,12 +49,11 @@ struct Bubble: View {
             .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(spokenTitle ?? title)
-        .accessibilityInputLabels([title, spokenTitle ?? title])
+        .accessibilityLabel(title)
         .accessibilityValue(spokenValue ?? (isButton ? "" : mark == .all ? "Selected" : "Not selected"))
     }
 
-    private var canBeMarked: Bool { !isButton || !otherTitles.isEmpty }
+    private var canBeMarked: Bool { !isButton || canButtonBeMarked }
 
     /// How wide the badge is, and how much of that is past the bubble's edge.
     private var badge: (width: CGFloat, overhang: CGFloat) { (min(badgeSize, 40), 5) }

@@ -2,9 +2,11 @@
 
 import SwiftUI
 
-/// One line that never slides: the tags used most here, only as many as fit
-/// whole, then "More Tags", which opens the sheet. Tapping a tag filters. The
-/// line is the same until the page is left: a tag made meanwhile is only in the sheet.
+/// One line that never slides: only as many tags as fit whole, then "More
+/// Tags", which opens the sheet. Tapping a tag filters. The first time, the
+/// tags used most here come first. That order is kept on this device, with
+/// newer tags after it, so a tag is where it was on the next visit too. A tag
+/// made while the page is open is only in the sheet until then.
 struct TagRow: View {
     let library: LibraryContents
     /// The series whose page it is on; nil for every puzzle.
@@ -16,10 +18,22 @@ struct TagRow: View {
     let onDone: (OrganizeUndo) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// The tags there were when the line was first shown, the most used first.
+    /// The order the line had on earlier visits.
+    @AppStorage private var kept: KeptTagOrder
+    /// The tags there were when the line was first shown, in that order.
     @State private var first: [LibraryTag] = []
     @State private var isShowingAll = false
     @State private var undo: OrganizeUndo?
+
+    init(library: LibraryContents, seriesID: UUID?, chosen: Binding<Set<UUID>>, onOpen: @escaping () -> Void,
+         onDone: @escaping (OrganizeUndo) -> Void) {
+        self.library = library
+        self.seriesID = seriesID
+        _chosen = chosen
+        self.onOpen = onOpen
+        self.onDone = onDone
+        _kept = AppStorage(wrappedValue: KeptTagOrder(), "tagOrder.\(seriesID?.uuidString ?? "all")")
+    }
 
     var body: some View {
         // A stack, so the sheet stays when its last tag is deleted.
@@ -27,7 +41,7 @@ struct TagRow: View {
             if !library.tags.isEmpty { line }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: library.tags.isEmpty, initial: true) { first = firstTags }
+        .onChange(of: library.tags.isEmpty, initial: true) { keepOrder() }
         .sheet(isPresented: $isShowingAll, onDismiss: closed) {
             TagsSheet(library: library, seriesID: seriesID, chosen: $chosen, undo: $undo)
         }
@@ -59,51 +73,38 @@ struct TagRow: View {
         }
     }
 
-    /// The button to the sheet, which stands for the tags that have no bubble of their own.
+    /// The button to the sheet, marked while a tag without a bubble of its own is chosen.
     private func moreTags(after shown: ArraySlice<LibraryTag>) -> some View {
         let shownIDs = Set(shown.map(\.id))
         let chosenOthers = library.tags.filter { chosen.contains($0.id) && !shownIDs.contains($0.id) }.map(\.title)
-        // The names of the first tags, so what is made, renamed or deleted since changes no width.
-        let wording = MoreTagsWording(others: firstTags.filter { !shownIDs.contains($0.id) }.map(\.title))
-        return Bubble(title: wording.title(chosen: chosenOthers), symbol: "tag", mark: chosenOthers.isEmpty ? .none : .all,
-                      isButton: true, minHeight: 36, otherTitles: wording.possibleTitles,
-                      spokenTitle: MoreTagsWording.plain, spokenValue: OrganizeWording.list(chosenOthers)) {
+        // It always says the same, since it always does the same. The list's heading names the chosen tags.
+        return Bubble(title: "More Tags", symbol: "tag", mark: chosenOthers.isEmpty ? .none : .all, isButton: true, minHeight: 36,
+                      canButtonBeMarked: true, spokenValue: OrganizeWording.list(chosenOthers)) {
             onOpen()
             isShowingAll = true
         }
     }
 
     private var firstTags: [LibraryTag] {
-        first.isEmpty ? library.mostUsedTags(in: seriesID).map(\.tag) : first
+        first.isEmpty ? order().sorted(library.tags) : first
+    }
+
+    /// The kept order, with the tags that are new since at its end.
+    private func order() -> KeptTagOrder {
+        var order = kept
+        order.drop(exceptIn: library.tags)
+        order.follow(library.mostUsedTags(in: seriesID).map(\.tag))
+        return order
+    }
+
+    private func keepOrder() {
+        guard first.isEmpty, !library.tags.isEmpty else { return }
+        first = firstTags
+        kept = order()
     }
 
     private func closed() {
         if let undo { onDone(undo) }
         undo = nil
-    }
-}
-
-/// What the button after the tags says. It is as wide as the widest of
-/// that from the start, so choosing a tag moves nothing.
-struct MoreTagsWording {
-    static let plain = "More Tags"
-    /// A longer name would take the room of the tags before it.
-    private static let longestName = 20
-
-    /// The names it can say.
-    private let names: Set<String>
-
-    /// For the tags without a bubble when the line was first shown.
-    init(others: [String]) { names = Set(others.filter { $0.count <= Self.longestName }) }
-
-    /// Everything it can come to say.
-    var possibleTitles: [String] { (names + [Self.plain, "99 Others"]).sorted() }
-
-    /// Names the chosen tag that has no bubble. When it has no room for the
-    /// name, or several are chosen, it says how many.
-    func title(chosen: [String]) -> String {
-        guard let first = chosen.first else { return Self.plain }
-        if chosen.count == 1 { return names.contains(first) ? first : "1 Other" }
-        return "\(chosen.count) Others"
     }
 }

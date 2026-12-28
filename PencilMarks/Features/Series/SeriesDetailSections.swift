@@ -61,11 +61,12 @@ struct SeriesTopSection: View {
 private struct SeriesContinueButton: View {
     let item: PuzzleListItem
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             ContinueWords(title: item.puzzle.title)
-                .foregroundStyle(PageColor.link)
+                .foregroundStyle(isEnabled ? PageColor.link : Color.secondary)
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.bordered)

@@ -41,8 +41,8 @@ struct TagBubbles: View {
 struct SelectionTagsSheet: View {
     let library: LibraryContents
     let puzzleIDs: Set<UUID>
+    @Binding var undo: OrganizeUndo?
 
-    @State private var undo: OrganizeUndo?
     @State private var naming: NameBoxRequest?
 
     var body: some View {

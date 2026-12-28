@@ -60,6 +60,8 @@ final class OrganizeWalkthroughTests: XCTestCase {
         driver.app.typeText(" and the long way home")
         XCTAssertTrue(add.isEnabled)
         XCTAssertEqual(nameBoxFrames(driver), size, "nor does a long name")
+        driver.tap("Clear the name")
+        driver.typeAtCursor("Chapter Two", in: "Folder name")
         driver.tap("Cancel")
         XCTAssertTrue(box.waitForNonExistence(timeout: 4))
     }
@@ -140,6 +142,21 @@ final class OrganizeWalkthroughTests: XCTestCase {
         driver.tap("Hard")
         driver.value(of: "Hard", is: "Selected")
         driver.tap("Undo")
+        driver.value(of: "Hard", is: "On 1 of 2")
+        driver.tap(driver.app.buttons.matching(identifier: "Done"), named: "Done in the sheet")
+        // What was done last in the sheet can still be taken back once it is closed.
+        driver.tap("Tags")
+        driver.tap("Hard")
+        driver.value(of: "Hard", is: "Selected")
+        driver.tap(driver.app.buttons.matching(identifier: "Done"), named: "Done in the sheet")
+        driver.checkSays("2 selected")
+        let undo = driver.app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 4), driver.onScreen)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, driver.app.buttons["Move"].frame.minY, "Undo stands over the bar")
+        // By its place: over the selection bar XCTest calls it covered, though a tap there gets through.
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 4))
+        driver.tap("Tags")
         driver.value(of: "Hard", is: "On 1 of 2")
         driver.tap(driver.app.buttons.matching(identifier: "Done"), named: "Done in the sheet")
         driver.tap("Move")

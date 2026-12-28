@@ -45,7 +45,7 @@ struct SearchScreen: View {
                     SelectionBar(library: library, puzzleIDs: picked(in: results), onDone: { done in
                         undo = done
                         stopSelecting()
-                    }, onDelete: { requests.deleting = .init(puzzles: picked(in: results)) })
+                    }, onTagged: { undo = $0 }, onDelete: { requests.deleting = .init(puzzles: picked(in: results)) })
                 }
             }
             .background(PageColor.page.ignoresSafeArea())

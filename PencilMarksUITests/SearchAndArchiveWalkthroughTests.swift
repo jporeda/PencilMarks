@@ -132,6 +132,9 @@ final class SearchAndArchiveWalkthroughTests: XCTestCase {
         XCTAssertEqual(row.frame.midY, place, accuracy: 0.5, "selecting moves no row")
         driver.tap("Select All")
         XCTAssertTrue(app.staticTexts["6 selected"].waitForExistence(timeout: 4))
+        let reason = app.staticTexts["Choose puzzles of one series to move them."]
+        XCTAssertTrue(reason.exists)
+        XCTAssertLessThanOrEqual(reason.frame.maxY, app.buttons["Move"].frame.minY, "it covers no button")
         driver.tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garden Party'")), named: "Garden Party")
         XCTAssertTrue(app.staticTexts["5 selected"].waitForExistence(timeout: 4))
         // The circle at the row's end takes taps as the words do.

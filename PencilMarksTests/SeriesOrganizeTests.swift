@@ -73,15 +73,18 @@ struct SeriesOrganizeTests {
         #expect(order.sorted(try library.saved().tagUses()).map(\.tag.title) == ["Hard", "Cozy", "Zoo", "Able"])
     }
 
-    @Test func theLastButtonOfTheTagRowNamesTheChosenTag() {
-        let wording = MoreTagsWording(others: ["Hard", "Cozy", "Train ride", Self.longName, Self.longName + "x"])
-        #expect(wording.title(chosen: []) == "More Tags")
-        #expect(wording.title(chosen: ["Train ride"]) == "Train ride")
-        #expect(wording.title(chosen: [Self.longName]) == Self.longName, "20 characters show in full")
-        #expect(wording.title(chosen: [Self.longName + "x"]) == "1 Other")
-        #expect(wording.title(chosen: ["Made since"]) == "1 Other", "the button doesn't grow for a new tag")
-        #expect(wording.title(chosen: ["Hard", "Cozy"]) == "2 Others")
-        #expect(wording.possibleTitles == ["99 Others", "Cozy", "Hard", "More Tags", "Train ride", Self.longName].sorted())
+    @Test func theTagRowsOrderIsKeptForTheNextVisit() throws {
+        let library = try OrganizedLibrary()
+        var order = KeptTagOrder()
+        order.follow(try library.saved().mostUsedTags(in: library.manor.id).map(\.tag))
+        try library.store.makeTag(named: "Able")
+        var next = try #require(KeptTagOrder(rawValue: order.rawValue))
+        next.follow(try library.saved().tags)
+        #expect(next.sorted(try library.saved().tags).map(\.title) == ["Hard", "Cozy", "Able"])
+        try library.store.deleteTag(library.hard)
+        next.drop(exceptIn: try library.saved().tags)
+        #expect(next.ids.count == 2 && !next.ids.contains(library.hard))
+        #expect(KeptTagOrder(rawValue: "")?.ids == [])
     }
 
     @Test func datesLeaveOutThisYear() throws {
@@ -162,18 +165,14 @@ struct SeriesOrganizeTests {
         #expect(zip(plain.dark, marked.dark).count { $0 && !$1 } == 0)
     }
 
-    /// The button at the end of the tag row is as large whatever it says.
+    /// The button at the end of the tag row is as large marked as not.
     @Test
     func theLastButtonOfTheTagRowKeepsItsSize() {
-        let size = DynamicTypeSize.large
-        let wording = MoreTagsWording(others: ["Train ride", Self.longName])
-        func button(_ title: String, _ mark: Bubble.Mark) -> CGSize {
-            let bubble = Bubble(title: title, symbol: "tag", mark: mark, isButton: true,
-                                otherTitles: wording.possibleTitles) {}
-            return UIHostingController(rootView: bubble.dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 330, height: 1000))
+        func size(_ mark: Bubble.Mark) -> CGSize {
+            let bubble = Bubble(title: "More Tags", symbol: "tag", mark: mark, isButton: true, canButtonBeMarked: true) {}
+            return UIHostingController(rootView: bubble.dynamicTypeSize(.large)).sizeThatFits(in: CGSize(width: 330, height: 1000))
         }
-        #expect(button("More Tags", .none) == button("Train ride", .all))
-        #expect(button("More Tags", .none) == button(Self.longName, .all))
+        #expect(size(.none) == size(.all))
     }
 
     /// The list under it doesn't move when tags are chosen or puzzles archived.

@@ -89,7 +89,7 @@ No puzzles yet: items 3 to 5 are left out; the page is as today. One puzzle: eve
 
 ## 7. Tags
 
-- **Tag row** (one line, 36 pt, never slides): the tags used most here, only as many as fit whole, then "More Tags". The row stays as it is until the page is left: tags keep their places, chosen or not, and one made meanwhile is only in the sheet. When a chosen tag isn't in the row, the last button names it ("2 Others" for several, "1 Other" for a name over 20 characters or one made since), and is wide enough for that from the start.
+- **Tag row** (one line, 36 pt, never slides): the first time the tags used most here, only as many as fit whole, then "More Tags". The row stays as it is until the page is left: tags keep their places, chosen or not, and one made meanwhile is only in the sheet. The order is kept between visits, new tags last. The last button always says "More Tags"; it is filled and ticked while a chosen tag isn't in the row.
 - **Tags sheet (27, 28)**, 700 pt: "New Tag"; each tag with a circle, name, "3 here, 12 in all" (from Home "12 puzzles", or "Not used"), and "..." with Rename Tag, Delete Tag. Ticking filters the page behind. Text: "Tick tags to see only puzzles that have them. All your series share these tags." From "Edit Tags" there are no circles, and the text is "All your series share these tags."
 - New Tag from a puzzle's sheet also puts the tag on that puzzle.
 - Deleting takes it off every puzzle, no question: "Deleted the tag Rainy day. Its 3 puzzles are still there." Undo.

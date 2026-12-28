@@ -4,12 +4,14 @@ import SwiftData
 import SwiftUI
 
 /// Move, Tags, Archive and Delete for the selected puzzles. `onDone` is
-/// called after Move and Archive, which end the selecting. Tags has its own
-/// Undo in its sheet and leaves the ticks for the next action.
+/// called after Move and Archive, which end the selecting. Tags leaves the
+/// ticks for the next action; its sheet has its own Undo, and `onTagged` gets
+/// the last thing done there once it closes.
 struct SelectionBar: View {
     let library: LibraryContents
     let puzzleIDs: Set<UUID>
     let onDone: (OrganizeUndo) -> Void
+    let onTagged: (OrganizeUndo) -> Void
     let onDelete: () -> Void
 
     private enum Sheet: Identifiable {
@@ -20,6 +22,7 @@ struct SelectionBar: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sheet: Sheet?
+    @State private var tagUndo: OrganizeUndo?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -41,13 +44,16 @@ struct SelectionBar: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(.regularMaterial, in: .rect(cornerRadius: 16))
-                        .alignmentGuide(.top) { $0[.bottom] + 8 }
+                        .fixedSize(horizontal: false, vertical: true)
+                        // No height of its own, so all of it stands above the bar.
+                        .frame(height: 0, alignment: .bottom)
+                        .offset(y: -8)
                 }
             }
-            .sheet(item: Binding { shown } set: { sheet = $0 }) { sheet in
+            .sheet(item: Binding { shown } set: { sheet = $0 }, onDismiss: tagged) { sheet in
                 switch sheet {
                 case .move(let series): MoveSheet(library: library, seriesID: series, puzzleIDs: puzzleIDs, onDone: onDone)
-                case .tags: SelectionTagsSheet(library: library, puzzleIDs: puzzleIDs)
+                case .tags: SelectionTagsSheet(library: library, puzzleIDs: puzzleIDs, undo: $tagUndo)
                 }
             }
             .background { ErrorAlert(message: $errorMessage) }
@@ -80,6 +86,11 @@ struct SelectionBar: View {
 
     private func button(_ title: String, symbol: String, color: Color = PageColor.link, action: @escaping () -> Void) -> some View {
         SelectionBarButton(title: title, symbol: typeSize.isAccessibilitySize ? nil : symbol, color: color, action: action)
+    }
+
+    private func tagged() {
+        if let tagUndo { onTagged(tagUndo) }
+        tagUndo = nil
     }
 
     private func archive() {

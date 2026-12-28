@@ -91,7 +91,9 @@ struct SeriesPuzzleForm: Equatable, Sendable {
         let rest = itemCount - names.count
         if list.items.count == itemCount { return "All \(itemCount)" }
         if names.isEmpty { return "\(itemCount) at random" }
-        return (names + (rest > 0 ? ["\(rest) at random"] : [])).formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
+        guard rest > 0 else { return OrganizeWording.list(names) }
+        // Never split over two lines: "and 2" alone reads as two more people.
+        return names.joined(separator: ", ") + " " + "and \(rest) at random".replacing(" ", with: "\u{a0}")
     }
 
     /// The chosen category after this one, or nil for the last.

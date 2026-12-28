@@ -80,7 +80,7 @@ struct SeriesDetailScreen: View {
                 || organizing != nil || isOrdering || pendingDeletion != nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let page, isSelecting(page) {
-                    SelectionBar(library: library, puzzleIDs: ticked(on: page), onDone: finishSelecting,
+                    SelectionBar(library: library, puzzleIDs: ticked(on: page), onDone: finishSelecting, onTagged: { undo = $0 },
                                  onDelete: { pendingDeletion = LibrarySelection(puzzles: ticked(on: page)) })
                 }
             }

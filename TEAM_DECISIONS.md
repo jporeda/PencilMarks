@@ -3,6 +3,10 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, Rosie: A category's picks read "Ada, Alexandra Montgomery and 2 at random", never split before "at random". Why: a bare "and 2" was read as two more people.
+- 2026-12-28, lead, from the dream team's third round: The tags over a list keep their order between visits, on this device, with new tags last. Why: a new tag took the place of one people used. A tag that becomes popular later stays under More Tags.
+- 2026-12-28, lead, from Karen, Chris and Davey: The button after the tags always says More Tags. Why: it became "Easy" with a tick, and a tap on it opened the list instead of unticking.
+- 2026-12-28, Rosie: What was last done in the Tags sheet of a selection can be undone on the page after the sheet closes.
 - 2026-12-28, lead, from the tester's check: A photographed category always has Add an Item and Photograph the Rest, since a photo can miss an item. Start Over shows only once there is something to throw away. The empty places of a sliding grid stay empty, apart from the map.
 - 2026-12-28, owner: The Category page uses all its room. Lead: the items share the height, with the largest words that stay on one line; it scrolls only when the usual size doesn't fit.
 - 2026-12-28, owner: Tapping an item on the Category page opens it to edit, and edits made from a puzzle are only in that puzzle. This replaces correcting a series' names from Edit Names. Lead: it goes for names, icons and values, wherever in the puzzle they are changed; what wasn't changed still follows the series; a puzzle can't add properties or delete an item; the edits are not in exported files.

@@ -81,7 +81,7 @@ struct SeriesPuzzleTests {
         let people = form.series.lists[0]
         form.pick("Pe1", in: people)
         form.pick("Pe4", in: people)
-        #expect(form.itemsText(for: people) == "Pe1, Pe4, and 2 at random")
+        #expect(form.itemsText(for: people) == "Pe1, Pe4 and\u{a0}2\u{a0}at\u{a0}random")
         #expect(form.itemsText(for: form.series.lists[1]) == "4 at random")
         var seen: Set<[String]> = []
         for seed in 0..<12 {
