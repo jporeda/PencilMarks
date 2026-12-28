@@ -174,16 +174,16 @@ struct PuzzleWorkspace: View {
             LabeledGrid(session: session, labels: labels, icons: allIcons, layout: whole.grid, room: whole.most,
                         touch: touch, onName: { page = .clues(about: $0) })
                 .frame(maxWidth: .infinity)
+                .overlay(alignment: .topLeading) {
+                    if case let .all(layout) = whole.place, layout.firstSize != .zero { controls(layout, isFirst: true) }
+                }
                 .overlay(alignment: .bottomTrailing) {
-                    if case let .all(layout) = whole.place { controls(layout, in: .bottomRight) }
+                    if case let .all(layout) = whole.place { controls(layout, isFirst: false) }
                     if whole.place == .corner || whole.place == .stackedCorner {
                         WholeGridButtons(size: whole.button, isStacked: whole.place == .stackedCorner, labels: $labels)
                             .padding(.trailing, WholeGridRoom.margin)
                             .accessibilitySortPriority(1)
                     }
-                }
-                .overlay(alignment: .topLeading) {
-                    if case let .all(layout) = whole.place { controls(layout, in: .topLeft) }
                 }
             if whole.place == .strip {
                 WholeGridStrip(session: session, size: whole.button, labels: $labels).accessibilitySortPriority(1)
@@ -193,11 +193,11 @@ struct PuzzleWorkspace: View {
         .padding(.bottom, PuzzleRoom.gap)
     }
 
-    private func controls(_ layout: WholeGridCorner, in corner: WholeGridCorner.Corner) -> some View {
-        WholeGridControls(session: session, layout: layout, corner: corner, labels: $labels, tab: $tab,
+    private func controls(_ layout: WholeGridCorner, isFirst: Bool) -> some View {
+        WholeGridControls(session: session, layout: layout, isFirst: isFirst, labels: $labels, tab: $tab,
                           onZoom: { showsWholeGrid = false })
             .padding(.horizontal, WholeGridRoom.margin)
-            .accessibilitySortPriority(corner == .topLeft ? 2 : 1)
+            .accessibilitySortPriority(1)
     }
 
     @ViewBuilder

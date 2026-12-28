@@ -110,6 +110,7 @@ struct LabeledGrid: View {
             scroll.offset = .zero
             return
         }
+        let target = layout.wholeSquares(target)
         guard target != scroll.offset else { return }
         withAnimation(isAnimated ? .default : nil) { position.scrollTo(point: target) }
     }
@@ -120,7 +121,7 @@ private struct StaysOnSections: ScrollTargetBehavior {
     let layout: LabeledGridLayout
 
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        target.rect.origin = layout.offsetOnSections(target.rect.origin)
+        target.rect.origin = layout.wholeSquares(layout.offsetOnSections(target.rect.origin))
     }
 }
 

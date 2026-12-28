@@ -77,7 +77,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.check("Ada, Library", is: "cross")
         driver.tap("Ada, Library")
         driver.check("Ada, Library", is: "match")
-        driver.tap("Next Section")
+        driver.tap("Section to the Right")
         XCTAssertTrue(driver.app.buttons["Zoom in on People and Cakes"].waitForExistence(timeout: 4))
         driver.tap("Lemon, Library")
         XCTAssertTrue(driver.app.buttons["Zoom in on Cakes and Rooms"].waitForExistence(timeout: 4),
@@ -240,7 +240,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         XCTAssertTrue(names.isSelected && !icons.isSelected)
         icons.tap()
         XCTAssertTrue(icons.isSelected && !names.isSelected)
-        driver.tap("Next Section")
+        driver.tap("Section to the Right")
         driver.tap("Zoom in on People and Cakes")
         XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 4))
         driver.tap("Whole Grid")
@@ -256,8 +256,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
     func testTheWholeGridAndTheArrowsOpenOtherSections() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Whole Grid")
-        driver.tap("Next Section")
-        driver.tap("Next Section")
+        driver.tap("Section Below")
         driver.tap("Zoom in on Cakes and Rooms")
         XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 4))
         XCTAssertFalse(driver.app.buttons["Section to the Right"].isEnabled, "the staircase ends here")
@@ -358,7 +357,10 @@ final class PuzzleWalkthroughTests: XCTestCase {
         let places = ["Names", "Icons"].map { driver.app.buttons[$0].firstMatch.frame }
         for labels in ["Icons", "Names"] {
             driver.tap(labels)
-            XCTAssertEqual(["Names", "Icons"].map { driver.app.buttons[$0].firstMatch.frame }, places, "they stay under the finger")
+            for (label, place) in zip(["Names", "Icons"], places) {
+                XCTAssertTrue(driver.app.buttons[label].firstMatch.frame.contains(CGPoint(x: place.midX, y: place.midY)),
+                              "\(label) stays under the finger")
+            }
             for control in ["Names", "Icons", "Clues", "Matches", "Notes", "Zoom in on People and Rooms", "Highlight", "What Taps Do"] {
                 let button = driver.app.buttons[control].firstMatch
                 XCTAssertTrue(button.isHittable, control)
@@ -366,10 +368,12 @@ final class PuzzleWalkthroughTests: XCTestCase {
                 XCTAssertLessThanOrEqual(frame.maxY, last.frame.maxY + 1, "\(control) is not under the grid")
                 XCTAssertTrue(frame.minX > last.frame.maxX || (frame.maxX < first.frame.minX && frame.maxY < first.frame.minY),
                               "\(control) is in a corner")
-                XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 40.9, control)
+                XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 39.9, control)
             }
         }
-        XCTAssertTrue(driver.app.buttons["Section to the Right"].exists || driver.app.buttons["Next Section"].exists)
+        for arrow in ["Section Above", "Section Below", "Section to the Left", "Section to the Right"] {
+            XCTAssertTrue(driver.app.buttons[arrow].exists, "all four arrows are there")
+        }
     }
 
     /// From the top: clue, grid, controls. The arrows are at the right, beside two rows of three.

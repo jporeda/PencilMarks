@@ -8,7 +8,7 @@ import CoreGraphics
 struct WholeGridRoom: Equatable {
     /// Where Names and Icons are.
     enum Place: Equatable {
-        /// With all the other buttons, in the corners the grid leaves empty. Nothing is under the grid.
+        /// With all the other buttons, filling the corner the grid leaves empty. Nothing is under the grid.
         case all(WholeGridCorner)
         /// In that corner by themselves, side by side or one over the other.
         case corner, stackedCorner

@@ -151,33 +151,55 @@ struct LabeledGridTests {
                         Issue.record("not in the corner: \(comment), sections of \(whole.grid.part)")
                         continue
                     }
-                    #expect(corner.side >= 41, comment)
-                    #expect(corner.hasArrows == (categories > 3) || names != nil, comment)
-                    #expect(Set(corner.slots.map(\.control)).count == (corner.hasArrows ? 8 : 9), comment)
-                    let part = whole.grid.part, columns = whole.grid.columns
-                    let beside = max(0, (whole.most.width - whole.grid.left - whole.grid.squares.width) / 2)
-                    let least = corner.size(of: .bottomRight)
-                    var corners = corner.slots.filter { $0.corner == .bottomRight }.map { slot -> CGPoint in
-                        let middle = corner.middle(of: slot)
-                        return CGPoint(x: least.width - middle.x + corner.side / 2,
-                                       y: least.height - middle.y + corner.side / 2)
-                    }
-                    let first = corner.size(of: .topLeft)
-                    #expect(first.width <= max(0, whole.grid.left - 3) && first.height <= max(0, whole.grid.head - 3), comment)
+                    #expect(Set(corner.slots.map(\.control)).count == WholeGridCorner.Control.allCases.count, comment)
+                    // A narrow phone, or a name of 20 letters, leaves less.
+                    let isUsual = width > 375 && names != Self.longest
+                    #expect(corner.slots.allSatisfy { min($0.frame.width, $0.frame.height) >= (isUsual ? 40 : 34) }, comment)
+                    #expect(min(corner.arrows.width, corner.arrows.height) >= (isUsual ? 80 : 68), comment)
                     let free = whole.most.height - whole.grid.head - whole.grid.squares.height
-                    #expect(free >= -0.5 && (free < CGFloat(items * columns) / 3 + 1 || whole.grid.row >= whole.grid.square * 2.4), "fills the height: \(free), \(comment)")
-                    if corner.hasArrows { corners.append(CGPoint(x: corner.arrows, y: corner.arrows)) }
-                    for point in corners {
-                        // How far up and left of the grid's bottom right the sections start there.
-                        let band = Int(((point.y + 2) / part.height).rounded(.up))
-                        #expect(point.x <= part.width * CGFloat(columns - band) + beside - 2, comment)
-                    }
+                    #expect(free >= -0.5 && (free < CGFloat(items * whole.grid.columns) / 3 + 1 || whole.grid.row >= whole.grid.square * 2.4),
+                            "fills the height: \(free), \(comment)")
+                    #expect(corner.firstSize.width <= whole.grid.left - 3 && corner.firstSize.height <= whole.grid.head - 3 || corner.firstSize == .zero, comment)
+                    #expect(corner.firstSize == .zero || names == Self.longest, "all in one corner: \(comment)")
+                    expectFilled(corner, part: whole.grid.part, steps: whole.grid.columns - 1, comment)
                 }
             }
         }
     }
 
-    /// Where Names and Icons are, from the grid's bottom right, whichever of them is on.
+    /// Every point of the empty corner is on a button, on the arrows, or in a narrow space
+    /// between them, and nothing is on a section.
+    private func expectFilled(_ corner: WholeGridCorner, part: CGSize, steps: Int, _ comment: Comment) {
+        let frames = corner.slots.filter { !$0.isFirst }.map(\.frame) + [corner.arrows]
+        for step in 0..<steps {
+            let box = CGRect(x: corner.size.width - part.width * CGFloat(step + 1), y: part.height * CGFloat(step),
+                             width: part.width * CGFloat(step + 1), height: part.height)
+            for x in stride(from: box.minX + 5, to: box.maxX - 1, by: 6) {
+                for y in stride(from: box.minY + 1, to: box.maxY - 5, by: 6) {
+                    let isNear = frames.contains { $0.insetBy(dx: -2.5, dy: -2.5).contains(CGPoint(x: x, y: y)) }
+                    #expect(isNear, "empty at \(x), \(y) of \(corner.size): \(comment)")
+                }
+            }
+            // At the left of this step are sections.
+            for frame in frames where frame.minY < box.maxY - 5 && frame.maxY > box.minY {
+                #expect(frame.minX >= box.minX - 0.5, "on a section: \(comment)")
+            }
+        }
+        for (index, frame) in frames.enumerated() {
+            #expect(!frames.dropFirst(index + 1).contains { $0.insetBy(dx: 1, dy: 1).intersects(frame) }, "over each other: \(comment)")
+        }
+    }
+
+    /// It is worked out when Names is tapped, so nobody may notice it.
+    @Test func theCornerIsWorkedOutQuickly() {
+        let rooms = [CGSize(width: 126, height: 126), CGSize(width: 92, height: 110), CGSize(width: 115, height: 122)]
+            .map { WholeGridCorner.Room(part: $0, columns: 3) }
+        #expect(WholeGridCorner(room: rooms[0], others: Array(rooms.dropFirst()), textScale: 1) != nil)
+        let time = ContinuousClock().measure { _ = WholeGridCorner(room: rooms[0], others: Array(rooms.dropFirst()), textScale: 1) }
+        #expect(time < .milliseconds(300), "\(time)")
+    }
+
+    /// Names and Icons stay under the finger, whichever of them is on.
     @Test func namesAndIconsStayWhereTheyAreWhenTapped() {
         for (categories, items) in [(3, 4), (3, 6), (4, 4), (4, 5), (4, 6), (5, 4), (5, 5)] {
             for width in [CGFloat(375), 390, 402, 440] {
@@ -186,34 +208,22 @@ struct LabeledGridTests {
                     let size = CGSize(width: width, height: width * 1.82)
                     let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true, textScale: 1, isLargestText: false)
                     let room = BoardTest.room(definition, size)
-                    let places = WholeGridLabels.allCases.compactMap { labels -> [CGPoint]? in
+                    let corners = WholeGridLabels.allCases.compactMap { labels -> WholeGridCorner? in
                         guard case let .all(corner) = WholeGridRoom(request: request, room: room, labels: labels).place else { return nil }
-                        let box = corner.size(of: .bottomRight)
-                        return [WholeGridCorner.Control.names, .icons].compactMap { control in
-                            corner.slots.first { $0.control == control && $0.corner == .bottomRight }.map {
-                                let middle = corner.middle(of: $0)
-                                return CGPoint(x: box.width - middle.x, y: box.height - middle.y)
-                            }
-                        }
+                        return corner
                     }
                     // The clue box gets what the grid leaves, so it is as high with each of them.
                     let heights = WholeGridLabels.allCases.map { WholeGridRoom(request: request, room: room, labels: $0) }
                         .filter { if case .all = $0.place { true } else { false } }
                         .map(\.most.height)
                     #expect(heights.allSatisfy { abs($0 - heights[0]) < 0.5 }, "\(categories)x\(items), \(width) wide: \(heights)")
-                    // Icons take little room: where no button is at the top left, they move none.
-                    let still = [WholeGridLabels.none, .icons].compactMap { labels -> WholeGridCorner? in
-                        guard case let .all(corner) = WholeGridRoom(request: request, room: room, labels: labels).place,
-                              corner.size(of: .topLeft) == .zero else { return nil }
-                        return corner
+                    for control in [WholeGridCorner.Control.names, .icons] {
+                        let frames = corners.map { $0.frameFromBottomRight(of: control) }
+                        let isSteady = frames.allSatisfy { one in
+                            frames.allSatisfy { $0.contains(CGPoint(x: one.midX, y: one.midY)) }
+                        }
+                        #expect(isSteady, "\(categories)x\(items), \(width) wide, \(names?.first ?? ""): \(control) moves, \(frames)")
                     }
-                    #expect(still.allSatisfy { $0 == still[0] }, "\(categories)x\(items), \(width) wide: Icons moves a button")
-                    if names == nil {
-                        let corners = WholeGridLabels.allCases.map { WholeGridRoom(request: request, room: room, labels: $0).place }
-                        #expect(corners.allSatisfy { $0 == corners[0] }, "with short names no button moves")
-                    }
-                    #expect(places.allSatisfy { $0.count == 2 && $0 == places[0] },
-                            "\(categories)x\(items), \(width) wide, \(names?.first ?? "")")
                 }
             }
         }
@@ -247,6 +257,12 @@ struct LabeledGridTests {
                 #expect(offset.x >= 0 && offset.y >= 0 && offset.x / part.width + offset.y / part.height <= 4.01)
             }
         }
+    }
+
+    @Test func aSlideEndsBetweenSquares() {
+        let layout = layout(6, 8, .icons)
+        let place = layout.wholeSquares(CGPoint(x: layout.square * 2.4, y: layout.row * 3.6))
+        #expect(abs(place.x - layout.square * 2) < 0.01 && abs(place.y - layout.row * 4) < 0.01)
     }
 
     /// Before sliding, no row or column is cut in half.

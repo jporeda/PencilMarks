@@ -125,6 +125,11 @@ struct LabeledGridLayout: Equatable {
         return CGPoint(x: x * part.width, y: (most - x) * part.height)
     }
 
+    /// The nearest place to slide to with no square cut in half at the names.
+    func wholeSquares(_ offset: CGPoint) -> CGPoint {
+        CGPoint(x: (offset.x / square).rounded() * square, y: (offset.y / row).rounded() * row)
+    }
+
     /// The middle of a title along its edge: the middle of the part of its
     /// section that is in view, but never outside the section.
     static func titleMiddle(at index: Int, part: CGFloat, length: CGFloat, offset: CGFloat, room: CGFloat) -> CGFloat {

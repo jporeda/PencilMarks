@@ -59,14 +59,6 @@ struct WholeGridControlButton: View {
         case .zoom: ZoomButton(session: session, action: onZoom)
         case .highlight: HighlightButton(session: session, isLarge: false)
         case .tool: ToolMenu(session: session, isLarge: false)
-        case .next:
-            Button { session.stepSection(by: 1) } label: {
-                ControlLabel(title: "Next", symbol: "arrow.forward.square", isLarge: false)
-                    .foregroundStyle(PageColor.link)
-                    .controlBackground(PageColor.card, isLarge: false)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Next Section")
         }
     }
 }
@@ -83,7 +75,7 @@ struct WholeGridPanel: View {
     let onZoom: () -> Void
 
     var body: some View {
-        let controls = WholeGridCorner.Control.allCases.filter { $0 != .next }
+        let controls = WholeGridCorner.Control.allCases
         HStack(spacing: ControlPanelMetrics.beforePad) {
             VStack(spacing: ControlPanelMetrics.gap) {
                 ForEach([Array(controls.prefix(4)), Array(controls.dropFirst(4))], id: \.self) { row in
@@ -95,7 +87,7 @@ struct WholeGridPanel: View {
                 }
             }
             .environment(\.smallControlSide, button)
-            SectionPad(definition: session.definition, from: session.place.section, side: height, onMove: session.open)
+            SectionPad(definition: session.definition, from: session.place.section, size: CGSize(width: height, height: height), onMove: session.open)
         }
         .frame(height: height)
         .padding(.horizontal, ControlPanelMetrics.margin)
@@ -139,7 +131,7 @@ struct WholeGridRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Zoom in on \(session.definition.sectionName(session.place.section))")
             }
-            SectionPad(definition: session.definition, from: session.place.section, side: WholeGridRoom.largeRow,
+            SectionPad(definition: session.definition, from: session.place.section, size: CGSize(width: WholeGridRoom.largeRow, height: WholeGridRoom.largeRow),
                        onMove: session.open)
         }
         .frame(height: WholeGridRoom.largeRow)

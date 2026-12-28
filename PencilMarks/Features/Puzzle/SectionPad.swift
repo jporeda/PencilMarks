@@ -4,13 +4,12 @@
 import SwiftUI
 
 /// Four arrows in a cross. Each answers touches in a quarter of the whole
-/// square, which is larger than the arrow looks.
+/// box, which is larger than the arrow looks.
 struct SectionPad: View {
     let definition: GridDefinition
     /// The section the arrows go on from.
     let from: GridBlock
-    /// The width and height of the cross.
-    let side: CGFloat
+    let size: CGSize
     let onMove: (GridBlock) -> Void
 
     var body: some View {
@@ -18,7 +17,7 @@ struct SectionPad: View {
             PadCross().fill(PageColor.card).accessibilityHidden(true)
             ForEach(SectionDirection.allCases, id: \.self, content: arrow)
         }
-        .frame(width: side, height: side)
+        .frame(width: size.width, height: size.height)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Other Sections")
     }
@@ -26,23 +25,23 @@ struct SectionPad: View {
     private func arrow(_ direction: SectionDirection) -> some View {
         let next = definition.section(direction, of: from)
         let isUpright = direction == .up || direction == .down
-        // From the middle of this half of the square to the middle of the cross's arm.
-        let shift = side / 4 - side / 3
+        // From the middle of this half of the box to the middle of the cross's arm.
+        let across = size.width / 4 - size.width / 3, along = size.height / 4 - size.height / 3
         return Button { if let next { onMove(next) } } label: {
             Image(systemName: direction.symbol)
                 .font(.system(size: 18, weight: .bold))
                 // A button that is off is drawn paler still.
                 .foregroundStyle(next == nil ? PageColor.quietText : PageColor.link)
-                .offset(x: direction == .left ? shift : direction == .right ? -shift : 0,
-                        y: direction == .up ? shift : direction == .down ? -shift : 0)
-                .frame(width: isUpright ? side : side / 2, height: isUpright ? side / 2 : side)
+                .offset(x: direction == .left ? across : direction == .right ? -across : 0,
+                        y: direction == .up ? along : direction == .down ? -along : 0)
+                .frame(width: isUpright ? size.width : size.width / 2, height: isUpright ? size.height / 2 : size.height)
                 .contentShape(Quarter(direction: direction))
         }
         .buttonStyle(.plain)
         .disabled(next == nil)
         .accessibilityLabel(direction.title)
         .accessibilityValue(next.map(definition.sectionName) ?? "")
-        .frame(width: side, height: side, alignment: direction.edge)
+        .frame(width: size.width, height: size.height, alignment: direction.edge)
     }
 }
 
@@ -101,7 +100,7 @@ private struct Quarter: Shape {
 private struct PadCross: Shape {
     func path(in rect: CGRect) -> Path {
         let third = CGSize(width: rect.width / 3, height: rect.height / 3)
-        let corner = CGSize(width: third.width / 4, height: third.width / 4)
+        let round = min(third.width, third.height) / 4, corner = CGSize(width: round, height: round)
         return Path(roundedRect: rect.insetBy(dx: third.width, dy: 0), cornerSize: corner)
             .union(Path(roundedRect: rect.insetBy(dx: 0, dy: third.height), cornerSize: corner))
     }

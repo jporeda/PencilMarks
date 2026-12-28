@@ -30,7 +30,7 @@ struct ControlPanel: View {
                 }
             }
             if !isWholeGrid {
-                SectionPad(definition: session.definition, from: session.place.section, side: height,
+                SectionPad(definition: session.definition, from: session.place.section, size: CGSize(width: height, height: height),
                            onMove: session.open)
             }
         }
