@@ -19,6 +19,8 @@ struct GridPuzzleScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var icons = PuzzleIconCache()
     @State private var page: PuzzlePage?
+    /// Whether a section of the whole grid is being chosen, which turns off the title bar's buttons too.
+    @State private var choice = SectionChoice()
     @State private var width: CGFloat = 390
     @State private var isEditingNames = false
     @State private var isSeriesShown = false
@@ -30,7 +32,7 @@ struct GridPuzzleScreen: View {
         VStack(spacing: 0) {
             // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
             if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
-            PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, opensNotes: opensNotes)
+            PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, choice: choice, opensNotes: opensNotes)
         }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -38,7 +40,7 @@ struct GridPuzzleScreen: View {
             .toolbarRole(.editor)
             .toolbar {
                 PuzzleToolbar(session: session, screenWidth: width, isLargestText: typeSize.isAccessibilitySize,
-                              isInSeries: puzzle.seriesID != nil,
+                              isInSeries: puzzle.seriesID != nil, choice: choice,
                               onHelp: { page = .help }, onEditNames: { isEditingNames = true },
                               onSeries: { isSeriesShown = true }, onOrganize: { isOrganizing = true },
                               onRestart: { isConfirmingRestart = true })
@@ -78,6 +80,7 @@ private struct PuzzleToolbar: ToolbarContent {
     /// The accessibility text sizes. A title bar doesn't pass these on to what is in it.
     let isLargestText: Bool
     let isInSeries: Bool
+    let choice: SectionChoice
     let onHelp: () -> Void
     let onEditNames: () -> Void
     let onSeries: () -> Void
@@ -93,10 +96,22 @@ private struct PuzzleToolbar: ToolbarContent {
             ToolbarItem(placement: .topBarLeading) { title }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: onHelp) { PuzzleHelpLabel(isLargestText: isLargestText) }.accessibilityLabel("Help")
+            Button { if choice.holdsTitleBar { choice.cancel() } else { onHelp() } } label: {
+                PuzzleHelpLabel(isLargestText: isLargestText, isOff: choice.isOn)
+            }
+            .accessibilityLabel("Help")
+            .accessibilityHint(choice.isOn ? "Cancels Zoom" : "")
         }
         if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-        ToolbarItem(placement: .topBarTrailing) { menu }
+        ToolbarItem(placement: .topBarTrailing) {
+            if choice.holdsTitleBar {
+                Button("More", systemImage: "ellipsis") { choice.cancel() }
+                    .tint(choice.isOn ? PageColor.off : nil)
+                    .accessibilityHint("Cancels Zoom")
+            } else {
+                menu
+            }
+        }
     }
 
     private var title: some View {
@@ -125,13 +140,14 @@ private struct PuzzleToolbar: ToolbarContent {
 /// "Help" with its light bulb; only the word at the largest text sizes.
 private struct PuzzleHelpLabel: View {
     let isLargestText: Bool
+    let isOff: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             if !isLargestText { Image(systemName: "lightbulb") }
             Text("Help").font(.system(size: isLargestText ? 22 : 17, weight: .semibold))
         }
-        .foregroundStyle(PageColor.link)
+        .foregroundStyle(isOff ? PageColor.off : PageColor.link)
         .fixedSize()
     }
 }
@@ -172,7 +188,7 @@ private struct PuzzleSheets: ViewModifier {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Every mark is cleared and every clue is set back to not done. Your notes are kept. "
-                    + "You can't undo this.")
+                    + "Undo brings them back.")
             }
             .saveErrorAlert(for: session, isCovered: isPageShown || isEditingNames || isSeriesShown || isOrganizing)
     }

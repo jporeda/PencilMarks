@@ -6,14 +6,14 @@ import CoreGraphics
 /// The whole grid's sizes. What happens is said over the clue box, so the
 /// grid has the room of the status row too.
 struct WholeGridRoom: Equatable {
-    /// Where Names and Icons are.
+    /// Where the buttons for names and icons are.
     enum Place: Equatable {
         /// With all the other buttons, filling the corner the grid leaves empty. Nothing is under the grid.
         case all(WholeGridCorner)
         /// In that corner by themselves, side by side or one over the other.
         case corner, stackedCorner
         /// With all the other buttons under a grid that slides, or whose empty corner is too small.
-        case panel
+        case panel(WholeGridPanel)
         /// In a row of their own, for larger text than two rows of four have room for.
         case strip
         /// Over the grid with Zoom and the arrows, at the largest text sizes.
@@ -21,11 +21,19 @@ struct WholeGridRoom: Equatable {
     }
 
     var place: Place
-    /// The size of each of the two buttons. In a row they share its width.
+    /// The size of Names and Icons where they are two buttons. In a row they share its width.
     var button: CGSize
     var grid: LabeledGridLayout
     /// The most room there is for the grid. The clue gets what the grid leaves.
     var most: CGSize
+
+    /// Larger text has arrows, and a Zoom that goes to the open section. Only there does it matter which that is.
+    var hasArrows: Bool {
+        switch place {
+        case .all, .panel: false
+        case .corner, .stackedCorner, .strip, .row: true
+        }
+    }
 
     static let margin: CGFloat = 8
     static let between: CGFloat = 4
@@ -76,20 +84,25 @@ struct WholeGridRoom: Equatable {
             return
         }
         let alone = sizes(buttons: 0, controls: 0)
-        if Self.isWhole(alone.grid, in: alone.most) {
-            // The grid with the other labels, so that changing them moves no button.
-            let others = WholeGridLabels.allCases.filter { $0 != labels }.map { layout($0, height: alone.most.height) }
-                .filter { Self.isWhole($0, in: alone.most) }
-            if let corner = WholeGridCorner(room: Self.room(beside: alone.grid, in: alone.most),
-                                            others: others.map { Self.room(beside: $0, in: alone.most) }, textScale: scale) {
-                place = .all(corner)
-                (most, grid) = alone
-                return
-            }
+        // The grid with each kind of labels, so that changing them moves no button.
+        let rooms = WholeGridLabels.allCases.compactMap { kind -> (labels: WholeGridLabels, room: WholeGridCorner.Room)? in
+            let grid = layout(kind, height: alone.most.height)
+            return Self.isWhole(grid, in: alone.most) ? (kind, Self.room(beside: grid, in: alone.most)) : nil
         }
+        func corner(with labels: WholeGridLabels) -> WholeGridCorner? {
+            guard let own = rooms.first(where: { $0.labels == labels }) else { return nil }
+            return WholeGridCorner(room: own.room, others: rooms.filter { $0.labels != labels }.map(\.room), textScale: scale)
+        }
+        if let corner = corner(with: labels) {
+            place = .all(corner)
+            (most, grid) = alone
+            return
+        }
+        // With other labels the buttons can be in the corner, where the place named for them is at the bottom right.
+        let isCornerUsed = WholeGridLabels.allCases.contains { $0 != labels && corner(with: $0) != nil }
         let whole = sizes(buttons: 0)
-        if scale <= 1.2, WholeGridPanel.button(width: min(request.size.width, PuzzleRoom.widest)) >= 44 {
-            place = .panel
+        if scale <= 1.2, WholeGridPanel.fits(width: width) {
+            place = .panel(WholeGridPanel(width: width, hasLabelsAtRight: isCornerUsed))
             (most, grid) = sizes(buttons: 0, controls: WholeGridPanel.height)
         } else if let corner = Self.corner(of: whole.grid, in: whole.most, button: button) {
             place = corner

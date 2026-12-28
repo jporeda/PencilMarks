@@ -98,7 +98,7 @@ struct BoardName: View, Equatable {
         .buttonStyle(.plain)
         .accessibilityLabel(text)
         .accessibilityValue(isMentioned ? "in the clue you're reading" : "")
-        .accessibilityHint("Lists the clues about it")
+        .accessibilityHint("Shows it with the others of its category")
     }
 
     private var name: some View {

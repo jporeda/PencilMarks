@@ -50,10 +50,15 @@ struct PuzzleWorkspace: View {
     let session: GridPuzzleSession
     let icons: PuzzleIcons
     @Binding var page: PuzzlePage?
+    let choice: SectionChoice
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cache = PuzzleRoomCache()
     @State private var touch = BoardTouch()
+    @State private var undone = UndoNotice()
+    /// How far the whole grid has slid, kept while one section shows.
+    @State private var wholeScroll = BoardScrollState()
+    @Environment(\.dismiss) private var dismiss
     @State private var tab: PuzzleTab
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
@@ -69,10 +74,11 @@ struct PuzzleWorkspace: View {
     /// The result to show on the "Not quite yet" card.
     @State private var card: CheckResult?
 
-    init(session: GridPuzzleSession, icons: PuzzleIcons, page: Binding<PuzzlePage?>, opensNotes: Bool = false) {
+    init(session: GridPuzzleSession, icons: PuzzleIcons, page: Binding<PuzzlePage?>, choice: SectionChoice, opensNotes: Bool = false) {
         self.session = session
         self.icons = icons
         _page = page
+        self.choice = choice
         // With no clues in the app, the matches are what there is to see.
         _tab = State(initialValue: opensNotes ? .notes : session.clues.isEmpty ? .matches : .clues)
         self.opensNotes = opensNotes
@@ -88,7 +94,11 @@ struct PuzzleWorkspace: View {
                    bottomInset: proxy.safeAreaInsets.bottom)
                 .frame(maxWidth: PuzzleRoom.widest)
                 .frame(maxWidth: .infinity)
+                .overlay { DoubleTapShield(choice: choice) }
+                .coordinateSpace(.named(SectionChoice.space))
         }
+        // VoiceOver's scrub leaves the puzzle, as everywhere, but first only the choosing of a section.
+        .accessibilityAction(.escape) { if choice.isOn { choice.cancel() } else { dismiss() } }
         // The keyboard must not change which form fits. Notes make room for it themselves.
         .ignoresSafeArea(.keyboard)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
@@ -105,7 +115,8 @@ struct PuzzleWorkspace: View {
         .sheet(isPresented: Binding { card != nil } set: { if !$0 { card = nil } }) {
             if let card { HelpCard(session: session, subject: .check(card)) { self.card = nil } }
         }
-        .modifier(SpokenChanges(session: session, isQuiet: page != nil))
+        .modifier(SpokenChanges(session: session, undone: undone, isQuiet: page != nil))
+        .modifier(HidesUndone(session: session, undone: undone, isChoosing: choice.isOn))
     }
 
     private func request(size: CGSize) -> PuzzleRoomRequest {
@@ -121,10 +132,13 @@ struct PuzzleWorkspace: View {
         let isTyping = room.form == .usual && tab == .notes && keyboardHeight > 0 && page == nil
         return VStack(spacing: 0) {
             clues(room)
+                .disabled(choice.isOn)
+                .environment(\.areControlsOff, choice.isOn)
+                .overlay { ChoiceCover(choice: choice) }
                 .frame(maxHeight: clueHeight)
                 .overlay(alignment: .bottom) {
                     if room.form == .usual, !isTyping {
-                        FloatingStatus(session: session, touch: whole == nil ? nil : touch)
+                        FloatingStatus(session: session, touch: whole == nil ? nil : touch, undone: undone)
                             .padding(.horizontal, 8)
                             // Over the clue's words, never its buttons.
                             .padding(.bottom, tab == .clues && !session.clues.isEmpty ? ClueBoxMetrics.button : 0)
@@ -158,12 +172,12 @@ struct PuzzleWorkspace: View {
     @ViewBuilder
     private func section(_ room: PuzzleRoom) -> some View {
         if !room.isWholeGrid {
-            SectionBar(session: session, room: room, onWholeGrid: { showsWholeGrid = true })
+            SectionBar(session: session, room: room, undone: undone, onWholeGrid: { showsWholeGrid = true })
                 .frame(height: room.sectionBar)
                 .padding(.bottom, PuzzleRoom.gap)
         }
         GridBoard(session: session, layout: board(room), icons: room.board.showsOnlyIcons ? icons.all : icons.own, letters: icons.letters, touch: touch,
-                  onName: { page = .clues(about: $0) })
+                  undone: undone, onName: open)
             .overlay(alignment: .topLeading) {
                 if room.form == .usual {
                     BoardCornerButtons(session: session, corner: room.board.corner, labels: sectionLabels)
@@ -181,10 +195,12 @@ struct PuzzleWorkspace: View {
                 WholeGridRow(session: session, labels: $labels, onZoom: { showsWholeGrid = false })
             }
             LabeledGrid(session: session, labels: labels, icons: icons.all, letters: icons.letters, layout: whole.grid, room: whole.most,
-                        touch: touch, onName: { page = .clues(about: $0) })
+                        outlinesOpen: whole.hasArrows,
+                        touch: touch, scroll: wholeScroll, choice: choice, undone: undone,
+                        onName: open, onTitle: { page = .category($0, first: nil) }, onZoom: zoom)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottomTrailing) {
-                    if case let .all(layout) = whole.place { controls(layout) }
+                    if case let .all(corner) = whole.place { controls(corner.slots, size: corner.size) }
                     if whole.place == .corner || whole.place == .stackedCorner {
                         WholeGridButtons(size: whole.button, isStacked: whole.place == .stackedCorner, labels: $labels)
                             .padding(.trailing, WholeGridRoom.margin)
@@ -199,9 +215,21 @@ struct PuzzleWorkspace: View {
         .padding(.bottom, PuzzleRoom.gap)
     }
 
-    private func controls(_ layout: WholeGridCorner) -> some View {
-        WholeGridControls(session: session, layout: layout, labels: $labels, tab: $tab, onCategory: { page = .category },
-                          onZoom: { showsWholeGrid = false })
+    /// Opens a name's category, with the name on top.
+    private func open(_ item: ItemRef) { page = .category(item.category, first: item.item) }
+
+    /// Leaves the whole grid for a section that was chosen.
+    private func zoom(to section: GridBlock) {
+        // The section that was open already is read out here, as only a change is otherwise.
+        if section == session.place.section {
+            AccessibilityNotification.Announcement(session.definition.sectionName(section)).post()
+        }
+        session.open(section)
+        showsWholeGrid = false
+    }
+
+    private func controls(_ slots: [WholeGridCorner.Slot], size: CGSize) -> some View {
+        WholeGridControls(session: session, slots: slots, size: size, choice: choice, undone: undone, labels: $labels, tab: $tab)
             .padding(.horizontal, WholeGridRoom.margin)
             .accessibilitySortPriority(1)
     }
@@ -212,14 +240,13 @@ struct PuzzleWorkspace: View {
         case .usual:
             if case .all = whole?.place {
                 EmptyView()
-            } else if whole?.place == .panel {
-                WholeGridPanel(session: session, labels: $labels, tab: $tab, onCategory: { page = .category },
-                               onZoom: { showsWholeGrid = false })
+            } else if case let .panel(panel) = whole?.place {
+                controls(panel.slots, size: panel.size)
             } else {
                 ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid,
                              isZoomShown: whole != nil,
-                             hasHighlight: whole != nil || !room.board.corner.holdsHighlight, tab: $tab,
-                             titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onCategory: { page = .category },
+                             hasHighlight: whole != nil || !room.board.corner.holdsHighlight, undone: undone, tab: $tab,
+                             titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil,
                              onWholeGrid: { showsWholeGrid.toggle() })
             }
         case .card:
@@ -275,19 +302,22 @@ enum PuzzleText {
 /// Reads out what changed: the section that opened and the status row.
 private struct SpokenChanges: ViewModifier {
     let session: GridPuzzleSession
+    let undone: UndoNotice
     /// While a page covers the screen, the page speaks for itself.
     let isQuiet: Bool
 
     private struct Heard: Equatable {
         var section: GridBlock
         var status: PuzzleStatus?
+        /// Two in a row can say the same.
+        var undone: Int
     }
 
     func body(content: Content) -> some View {
-        content.onChange(of: Heard(section: session.place.section, status: session.status)) { old, new in
+        content.onChange(of: Heard(section: session.place.section, status: session.status, undone: undone.count)) { old, new in
             var parts: [String] = []
             if old.section != new.section { parts.append(session.definition.sectionName(new.section) + ".") }
-            if old.status != new.status, let status = new.status {
+            if old.status != new.status || old.undone != new.undone, let status = new.status {
                 parts += [status.title, status.text, status.isShown ? status.offer.map { "Button: \($0.title)." } : nil].compactMap { $0 }
             }
             guard !isQuiet, !parts.isEmpty else { return }
@@ -295,6 +325,27 @@ private struct SpokenChanges: ViewModifier {
             // Not to be lost under the name of the button just pressed.
             words.accessibilitySpeechAnnouncementPriority = .high
             AccessibilityNotification.Announcement(words).post()
+        }
+    }
+}
+
+/// Takes what Undo changed off the screen as soon as the person goes on with something else.
+private struct HidesUndone: ViewModifier {
+    let session: GridPuzzleSession
+    let undone: UndoNotice
+    let isChoosing: Bool
+
+    private struct Work: Equatable {
+        var steps: Int
+        var undone: Int
+        var clue: Clue.ID?
+        var isChoosing: Bool
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: Work(steps: session.work.undoStack.count, undone: undone.count, clue: session.place.clueID,
+                                  isChoosing: isChoosing)) { old, new in
+            if old.undone == new.undone { undone.hide() }
         }
     }
 }

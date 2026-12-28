@@ -317,8 +317,7 @@ and `+Check`. The rules and all wording are in `Core/`.
 - **Marks.** `tap` does what the chosen `MarkTool` says: `everything` goes
   round cross, match and blank, the others do one thing until another is
   chosen. `slide` crosses out several squares. Every action sets `status` (`PuzzleStatus`), which
-  is read to a person using VoiceOver; `isShown` says which few show. `crossOutRuledOut` crosses out what all
-  the matches rule out, for `CrossOutButton`. What a match crosses out joins the match's own `GridChange`.
+  is read to a person using VoiceOver; `isShown` says which few show. What a match crosses out joins the match's own `GridChange`.
   Crosses that "came with" a match are not recorded: they are the crosses
   in its row and column that no other match explains (`MarkRules`).
 - **Restart** is a `GridChange` too, with the clue states and whether the
@@ -326,12 +325,14 @@ and `+Check`. The rules and all wording are in `Core/`.
 - **Clues.** `ClueState` is read from the two flags `Clue` stores.
   `ClueSubject` is the names in a clue and its places in the grid, from the
   made clue's data or else from its words (`NameFinder`).
-- **Partly done and undo have no controls.** `ClueState.partlyDone`, `undo()`
-  and `redo()` work and are saved, but screens show partly done as not done
-  (`ClueState.shown`) and offer no Undo. Restart and clearing wrong matches
-  (`OfferButton`) ask first.
-- **A name's page.** Tapping a name at the grid's edge, or "Find a Name" in
-  All Clues, opens `NamePage`: the name's properties from the series, or why
+- **Undo.** `UndoButton` calls `undo()` through `UndoNotice`, which keeps the
+  changed squares and the words while the screen shows them. `UndoOutlines` draws
+  the squares in both grids, and `FloatingStatus` shows the words. Restart and clearing wrong matches
+  (`OfferButton`) also ask first.
+- **Partly done and redo have no controls.** `ClueState.partlyDone` and `redo()`
+  work and are saved, but screens show partly done as not done (`ClueState.shown`).
+- **A name's page.** "Find a Name" in
+  All Clues opens `NamePage`: the name's properties from the series, or why
   there are none (`NameProperties`), then the clues with the name in their
   words.
 - **Highlight.** `isHighlighting` can clear the marks of the clue being read:
@@ -339,7 +340,7 @@ and `+Check`. The rules and all wording are in `Core/`.
   picture (`highlightedSections`), where sections in which two of them cross have another
   color (`crossingSections`). Reading a clue switches it on again.
 - **Moving between sections.** Four `SectionArrow` buttons at the bottom right,
-  placed like the arrows of a keyboard; on the whole grid they are cells of `WholeGridCorner`. The largest text sizes have `SectionPad`, a cross.
+  placed like the arrows of a keyboard, for one section only. The largest text sizes have `SectionPad`, a cross.
   `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
 - **Buttons.** The grid's size comes first; buttons are as large as what is left
@@ -354,14 +355,20 @@ and `+Check`. The rules and all wording are in `Core/`.
   `GridBoard`, with the same clue box. `WholeGridRoom` shares
   out the height: the grid takes all of it under the clue box, so its squares can be
   higher than wide. `WholeGridCorner` cuts the corner the staircase leaves empty into
-  one cell for each button and arrow, in the way whose smallest cell is largest.
-  A grid that slides has `WholeGridPanel` below, two rows of the least height, and
+  a block for Zoom and nine cells, in the way whose smallest cell is largest.
+  A grid that slides has the buttons of `WholeGridPanel` below, two rows of the least height, and
   `StaircaseCornerMap` is a map to tap in the empty corner.
   The largest text sizes keep the usual controls below. Both grids use `BoardSquares`, so marking
-  is the same. The open section follows the last marked square, and Zoom
-  goes back to it.
+  is the same. The open section follows the last marked square.
+- **Choosing a section.** `SectionChoice` is whether Zoom waits for a section.
+  `GridPuzzleScreen` owns it, since it turns off the title bar's buttons too, and it is never saved.
+  While it is on, `areControlsOff` in the environment draws controls grey, they are disabled, and a
+  `ChoiceCover` over each takes the tap that ends it. `SectionChooser` lies over the grid with a button
+  on each section, and `SectionTargets` says what a tap means, as pure maths. The grid under it stays as it is, so
+  its scroll position does too; a grid that slides is drawn again from `LabeledGridLayout.everySection`.
+  `BoardScrollState.returning` keeps where the whole grid was while one section shows.
 - **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
-  its edges, remembered for every puzzle. `LabeledGridLayout` picks sizes:
+  its edges, remembered for every puzzle; `WholeGridLabelsSelect` offers all three. `WholeGridPlaces.swift` says which button is in which place of `WholeGridCorner`. `LabeledGridLayout` picks sizes:
   the whole grid if it can be read at the page's width, with rows high
   enough to fill the height, or else larger squares that slide. `LabeledGrid` keeps titles and names in place.
   Names at the side wrap on two lines where the rows are high enough and the
@@ -373,11 +380,13 @@ and `+Check`. The rules and all wording are in `Core/`.
   `place.clueID` is nil once all are done. All Clues lists every clue, and one
   tapped there shows above the grid even if it is done.
 - **Category page.** `CategoryPage` shows one category's items with the values the
-  series has for them (`CategoryFacts`), starting at the people, with Return
+  series has for them (`CategoryFacts`). A name beside a grid opens it, with that name
+  on top and the others in the puzzle's order. With titles only on the whole grid, a title does, without one on top. Return is
   between the arrows to the other categories.
-  The items share the page's height, in the largest size whose words stay on one line. Tapping one opens `PuzzleItemBox`.
+  The items share the page's height, in the largest size whose words stay on one line. Only the pencil on a card opens `PuzzleItemBox`.
+  `NamePage`, with a name's clues, opens from All Clues.
 - **Messages.** Marks show none. `FloatingStatus` is a card over the clue box for what ends a
-  puzzle, a check that is running or failed, and on the whole grid the square under the finger.
+  puzzle, what Undo brought back, a check that is running or failed, and on the whole grid the square under the finger.
 - **Saving.** One thing the person does is one save: a method of
   `GridPuzzleSession` that changes several things does so inside `asOneSave`.
   Only the `PuzzleParts` that differ from the record are encoded, and a change

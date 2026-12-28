@@ -9,7 +9,12 @@ enum BoardTest {
     /// Every name is 20 characters, with words as long as real names have.
     static let longNames = ["Alexandra Montgomery", "Bartholomew Winthrop", "Christopher Kingsley",
                             "Dorothea Abernathy X", "Servants' Staircase.", "Mechanical Songbird.",
-                            "Grandmother's Locket", "Unfinished Symphony."]
+                            "Grandmother's Locket", "Unfinished Symphony.", "Marmalade Sandwiches",
+                            "Philadelphia Station"]
+
+    /// The puzzles the layouts are for. The app makes none with more than 8 items today.
+    static let categoryCounts = 3...6
+    static let itemCounts = 3...10
 
     /// The names of a puzzle of the largest size, as a person had it on a phone.
     static let weekend = GridDefinition(categories: [
@@ -36,7 +41,7 @@ enum BoardTest {
     ]
 
     static func definition(categories: Int, items: Int, names: [String]? = nil) -> GridDefinition {
-        let short = ["Ada", "Ben", "Cy", "Dot", "Eve", "Fay", "Gus", "Hal"]
+        let short = ["Ada", "Ben", "Cy", "Dot", "Eve", "Fay", "Gus", "Hal", "Ida", "Jo"]
         return GridDefinition(categories: (0..<categories).map { category in
             PuzzleCategory(name: "Group \(category)", items: Array((names ?? short).prefix(items)))
         })

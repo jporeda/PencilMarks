@@ -28,8 +28,8 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.app.buttons["Highlight"].firstMatch.isHittable)
         XCTAssertGreaterThan(driver.app.buttons["Highlight"].firstMatch.frame.minY, square.frame.maxY, "at the bottom now")
         driver.tap("Whole Grid")
-        XCTAssertFalse(driver.app.buttons["Icons"].firstMatch.isSelected, "the whole grid has its own choice")
-        driver.tap("Zoom in on People and Rooms")
+        XCTAssertTrue(driver.app.buttons["Titles"].waitForExistence(timeout: 10), "the whole grid has its own choice")
+        driver.zoom(to: "People and Rooms")
         XCTAssertTrue(labels.waitForExistence(timeout: 10))
         XCTAssertEqual(labels.value as? String, "Icons")
         labels.tap()
@@ -46,7 +46,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertFalse(titles.isSelected)
         XCTAssertLessThan(square.frame.minX, with.minX, "the titles' room goes to the squares")
         driver.tap("Whole Grid")
-        driver.tap("Zoom in on People and Rooms")
+        driver.zoom(to: "People and Rooms")
         XCTAssertTrue(titles.waitForExistence(timeout: 10))
         XCTAssertFalse(titles.isSelected, "the choice is kept")
         titles.tap()
@@ -66,15 +66,16 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(frame("Next Clue").midY, frame("Clue 3 done").midY, accuracy: 1, "one row under the clue")
         XCTAssertLessThan(frame("Clue 3 done").minX, 20, "at the left of it")
         let up = "Section Above", others = ["Section to the Left", "Section Below", "Section to the Right"]
-        let rows = [["Clues", "Matches", "Notes", "View Category", up, "Whole Grid"], ["What Taps Do", "Cross Out", "Category Titles"] + others].map { $0.map(frame) }
+        let rows = [["Clues", "Matches", "Notes", up, "Whole Grid"], ["What Taps Do", "Category Titles"] + others].map { $0.map(frame) }
         for row in rows {
             for (left, right) in zip(row, row.dropFirst()) {
                 XCTAssertLessThanOrEqual(left.maxX, right.minX + 0.5)
-                XCTAssertLessThanOrEqual(right.minX - left.maxX, 7, "no space is empty")
+                // One place in each row is empty.
+                XCTAssertLessThanOrEqual(right.minX - left.maxX, left.width + 12, "no more space is empty")
                 XCTAssertEqual(left.minY, right.minY, accuracy: 1)
             }
             for button in row { XCTAssertGreaterThanOrEqual(min(button.width, button.height), 43.9) }
-            XCTAssertEqual(row.last?.maxX ?? 0, rows[0][5].maxX, accuracy: 1)
+            XCTAssertEqual(row.last?.maxX ?? 0, rows[0][4].maxX, accuracy: 1)
             XCTAssertEqual(row[0].minX, rows[0][0].minX, accuracy: 1)
         }
         XCTAssertEqual(frame(up).midX, frame("Section Below").midX, accuracy: 1, "like the arrows of a keyboard")
@@ -83,7 +84,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         }
         XCTAssertGreaterThan(rows[0][0].minY, squares.maxY)
         XCTAssertLessThanOrEqual(rows[0][0].maxY, rows[1][0].minY + 0.5)
-        XCTAssertLessThanOrEqual(rows[1][4].maxX, driver.app.frame.maxX)
+        XCTAssertLessThanOrEqual(rows[1][3].maxX, driver.app.frame.maxX)
     }
 
     /// A column narrower than its word breaks the word inside.
@@ -122,7 +123,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
             driver.tap("Help")
             driver.tap("Back to Grid")
             driver.choose(isLargest ? "Edit Names" : "Restart Puzzle", from: "More")
-            if !isLargest { driver.checkSays("You can't undo this.") }
+            if !isLargest { driver.checkSays("Undo brings them back.") }
             driver.tap("Cancel")
         }
     }

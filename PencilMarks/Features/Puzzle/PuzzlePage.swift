@@ -10,10 +10,8 @@ enum PuzzlePage: Hashable {
     case typeClues
     /// One clue, with the buttons the largest text has no room for.
     case clue(Clue.ID)
-    /// A name's properties and the clues that mention it.
-    case clues(about: ItemRef)
-    /// The items of one category and their values, starting at the people.
-    case category
+    /// The items of a category and their values, with the one that was tapped first, if one was.
+    case category(Int, first: Int?)
     case solved(CheckResult)
 }
 
@@ -58,8 +56,7 @@ struct PuzzlePageView: View {
         case let .clue(id):
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
-        case let .clues(item): NamePage(session: session, item: item, onEdit: { edit(item, $0) }, onClose: close, onRead: close)
-        case .category: CategoryPage(session: session, onEdit: { edit($0, nil) }, onClose: close)
+        case let .category(category, first): CategoryPage(session: session, category: category, first: first, onEdit: { edit($0, nil) }, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,
                        onLeave: onLeave, onClose: close)

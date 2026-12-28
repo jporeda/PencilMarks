@@ -30,6 +30,12 @@ enum PageColor {
     /// A section where names of the clue being read cross.
     static let crossing = adaptive(light: 0xB3126B, dark: 0xFF7ABF)
 
+    /// Words and symbols of a control that is off for a moment, at least 5:1 on the two greys behind them.
+    static let off = adaptive(light: 0x57575C, dark: 0xB4B4BA)
+    /// Behind such a control, and behind one that is on.
+    static let offBack = adaptive(light: 0xE6E6EB, dark: 0x2C2C2E)
+    static let offShown = adaptive(light: 0xD6D6DC, dark: 0x3A3A3C)
+
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(UIColor { traits in
             let value = traits.userInterfaceStyle == .dark ? dark : light

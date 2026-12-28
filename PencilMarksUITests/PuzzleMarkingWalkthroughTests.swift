@@ -7,15 +7,33 @@ import XCTest
 final class PuzzleMarkingWalkthroughTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    func testATapGoesRoundAndThereIsNoUndo() throws {
+    func testATapGoesRoundAndUndoGoesBack() throws {
+        let driver = try AppDriver.open(.garden())
+        let undo = driver.app.buttons["Undo"]
+        XCTAssertFalse(undo.isEnabled, "there is nothing to undo yet")
+        let place = undo.frame, square = driver.square("Ada, Library").frame
+        for mark in ["cross", "match", "blank"] {
+            driver.tap("Ada, Library")
+            driver.check("Ada, Library", is: mark)
+        }
+        for mark in ["match", "cross", "blank"] {
+            driver.tap("Undo")
+            driver.check("Ada, Library", is: mark)
+        }
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertEqual(undo.frame, place)
+        XCTAssertEqual(driver.square("Ada, Library").frame, square, "what Undo says moves nothing")
+    }
+
+    /// Undo opens the section of what it takes back.
+    func testUndoGoesToAnotherSection() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Ada, Library")
-        driver.check("Ada, Library", is: "cross")
-        XCTAssertFalse(driver.app.buttons["Undo"].exists)
-        driver.tap("Ada, Library")
-        driver.check("Ada, Library", is: "match")
-        driver.tap("Ada, Library")
+        driver.tap("Section to the Right")
+        XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 10))
+        driver.tap("Undo")
         driver.check("Ada, Library", is: "blank")
+        driver.checkSays("Undone. Ada and Library is blank again.")
     }
 
     /// At the usual and the largest text size.
@@ -41,26 +59,6 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
             driver.tap("Ada, Library")
             driver.check("Ada, Library", is: "match")
         }
-    }
-
-    func testMatchThenCrossOutTheOthers() throws {
-        let driver = try AppDriver.open(.garden())
-        driver.choose("Match", from: "What Taps Do")
-        driver.tap("Ben, Kitchen")
-        driver.check("Ben, Kitchen", is: "match")
-        driver.check("Ben, Library", is: "blank")
-        driver.tap("Cross Out 6 Squares")
-        for names in ["Ben, Library", "Ben, Cellar", "Ada, Kitchen", "Alexandra Montgomery, Kitchen"] {
-            driver.check(names, is: "cross")
-        }
-        driver.check("Ada, Library", is: "blank")
-        XCTAssertFalse(driver.app.buttons["Cross Out"].isEnabled, "nothing is left to cross out")
-        // The whole grid has the button too, and no message takes the clue's place.
-        driver.tap("Ada, Library")
-        driver.tap("Whole Grid")
-        driver.tap("Cross Out 4 Squares")
-        driver.check("Ada, Attic", is: "cross")
-        XCTAssertTrue(driver.app.buttons["Next Clue"].isHittable)
     }
 
     /// Slides to the right from the first column too, where a swipe goes back elsewhere.
@@ -122,9 +120,9 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
         driver.tap(show, named: "Show the Wrong Matches")
         XCTAssertTrue(show.firstMatch.waitForNonExistence(timeout: 10))
         driver.check("Ada, Kitchen", is: "match, marked red")
-        // Clearing can't be taken back, so it asks first.
+        // Clearing takes away much at once, so it asks first.
         driver.tap("Clear Them")
-        driver.checkSays("You can't undo this.")
+        driver.checkSays("Undo brings them back.")
         driver.tap("Cancel")
         driver.check("Ada, Kitchen", is: "match, marked red")
         driver.tap("Clear Them")

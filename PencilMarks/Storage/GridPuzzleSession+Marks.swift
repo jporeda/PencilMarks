@@ -128,25 +128,6 @@ extension GridPuzzleSession {
         say(PuzzleStatus(PuzzleWording.full, offer: checkBlocker == nil ? .checkMarks : .markAsFinished))
     }
 
-    // MARK: Crossing out
-
-    /// The blank squares in the rows and columns of the person's matches.
-    var squaresRuledOut: [CellAddress] {
-        let ruled = Set(work.marks.filter { $0.value == .yes }.flatMap {
-            MarkRules.blankOthers(around: $0.key, in: evaluation, definition: definition)
-        })
-        return Array(ruled)
-    }
-
-    /// Crosses out every square the matches rule out, as one change.
-    func crossOutRuledOut() {
-        guard canChange() else { return }
-        let squares = squaresRuledOut
-        guard !squares.isEmpty else { return }
-        changeWork { $0.setMarks(.no, at: squares, as: .crossOut) }
-        report(PuzzleStatus(PuzzleWording.crossedOut(squares.count)))
-    }
-
     // MARK: The status row's button
 
     /// Does what the status row offered. `checkMarks` only starts the check.
@@ -220,12 +201,14 @@ extension GridPuzzleSession {
     // MARK: Undo
 
     /// Takes back the last whole change, opens its section and says what it was.
-    func undo() {
+    /// Returns the change, or nil when there was none to take back.
+    @discardableResult
+    func undo() -> GridChange? {
         asOneSave {
-            guard canChange(), work.canUndo else { return }
+            guard canChange(), work.canUndo else { return nil }
             var undone: GridChange?
             changeWork { undone = $0.undo() }
-            guard let undone else { return }
+            guard let undone else { return nil }
             if let before = undone.restarted {
                 changeClues { clues in
                     for index in clues.indices {
@@ -239,6 +222,7 @@ extension GridPuzzleSession {
             }
             follow(undone)
             say(PuzzleStatus(wording.undone(undone)))
+            return undone
         }
     }
 

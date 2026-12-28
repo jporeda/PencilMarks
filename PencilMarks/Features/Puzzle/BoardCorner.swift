@@ -49,7 +49,7 @@ struct BoardCornerButtons: View {
             }
             .frame(width: corner.button.width, height: corner.button.height)
         }
-        .environment(\.smallWords, SmallWords(buttons: (corner.holdsHighlight ? [.names, .icons, .highlight] : [.names, .icons])
+        .environment(\.smallWords, SmallWords(buttons: (corner.holdsHighlight ? [.labels, .highlight] : [.labels])
             .map { ($0, corner.button.width) }))
     }
 }

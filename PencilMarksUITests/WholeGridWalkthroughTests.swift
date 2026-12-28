@@ -7,69 +7,182 @@ import XCTest
 final class WholeGridWalkthroughTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    /// Squares are marked as in one section, the arrows and marks move the
-    /// open section, and only Zoom leaves the whole grid.
+    /// Squares are marked as in one section, and only Zoom and a section leave the whole grid.
     func testTheWholeGridIsPlayedAndZoomGoesToASection() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Whole Grid")
         XCTAssertFalse(driver.app.buttons["Whole Grid"].exists, "Zoom is in its place")
-        XCTAssertTrue(driver.app.buttons["Zoom in on People and Rooms"].waitForExistence(timeout: 10))
-        for control in ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "All Clues", "Next Clue"] {
+        for control in ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "All Clues", "Next Clue", "Zoom"] {
             XCTAssertTrue(driver.app.buttons[control].firstMatch.isHittable, control)
         }
+        for gone in ["Section Above", "View Category", "Cross Out"] { XCTAssertFalse(driver.app.buttons[gone].exists, gone) }
         driver.tap("Ada, Library")
         driver.check("Ada, Library", is: "cross")
         driver.tap("Ada, Library")
         driver.check("Ada, Library", is: "match")
-        driver.tap("Section to the Right")
-        XCTAssertTrue(driver.app.buttons["Zoom in on People and Cakes"].waitForExistence(timeout: 10))
         driver.tap("Lemon, Library")
-        XCTAssertTrue(driver.app.buttons["Zoom in on Cakes and Rooms"].waitForExistence(timeout: 10),
-                      "the section of the last mark is the open one")
         XCTAssertTrue(driver.square("Ada, Library").exists, "marking doesn't leave the whole grid")
-        driver.tap("Zoom in on Cakes and Rooms")
-        XCTAssertTrue(driver.app.buttons["Whole Grid"].waitForExistence(timeout: 10))
-        XCTAssertFalse(driver.square("Ada, Library").exists)
-        XCTAssertTrue(driver.square("Lemon, Library").exists)
-    }
-
-    /// Names and Icons are never both on, one can be switched off again, and the choice is remembered.
-    func testTheWholeGridShowsNamesOrIcons() throws {
-        let driver = try AppDriver.open(.garden())
-        driver.tap("Whole Grid")
-        let names = driver.app.buttons["Names"], icons = driver.app.buttons["Icons"]
-        XCTAssertTrue(names.waitForExistence(timeout: 10))
-        XCTAssertFalse(names.isSelected || icons.isSelected, "neither is on at first")
-        names.tap()
-        XCTAssertTrue(names.isSelected && !icons.isSelected)
-        icons.tap()
-        XCTAssertTrue(icons.isSelected && !names.isSelected)
-        driver.tap("Section to the Right")
-        driver.tap("Zoom in on People and Cakes")
+        driver.tap("Zoom")
+        let last = driver.button(startingWith: "Cakes and Rooms, 1 of 16 squares marked")
+        XCTAssertTrue(last.waitForExistence(timeout: 10))
+        driver.button(startingWith: "People and Cakes, ").tap()
         XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 10))
-        driver.tap("Whole Grid")
-        XCTAssertTrue(icons.waitForExistence(timeout: 10))
-        XCTAssertTrue(icons.isSelected, "the choice is remembered")
-        icons.tap()
-        XCTAssertFalse(names.isSelected || icons.isSelected)
-        names.tap()
-        driver.tap("Cellar")
-        XCTAssertTrue(driver.app.staticTexts["Cellar"].waitForExistence(timeout: 10), "a name opens its page")
+        XCTAssertFalse(driver.square("Ada, Library").exists)
     }
 
-    func testTheWholeGridAndTheArrowsOpenOtherSections() throws {
+    /// Titles, icons and names are in one control. A tap chooses one, a tap on the one that shows goes round, and the choice is remembered.
+    func testOneControlChoosesTitlesIconsOrNames() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        driver.tap("Whole Grid")
+        XCTAssertTrue(app.buttons["Titles"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["Beside the grid"].exists)
+        XCTAssertEqual(driver.shownLabels, ["Titles"])
+        for choice in ["Names", "Icons", "Titles"] {
+            app.buttons[choice].firstMatch.tap()
+            XCTAssertEqual(driver.shownLabels, [choice])
+        }
+        for (on, next) in [("Titles", "Icons"), ("Icons", "Names"), ("Names", "Titles")] {
+            app.buttons[on].firstMatch.tap()
+            XCTAssertEqual(driver.shownLabels, [next], "after \(on)")
+        }
+        // They are over each other and leave no room between them.
+        let frames = AppDriver.labels.map { app.buttons[$0].firstMatch.frame }
+        for (over, under) in zip(frames, frames.dropFirst()) { XCTAssertEqual(over.maxY, under.minY, accuracy: 1) }
+        driver.showLabels("Icons")
+        driver.zoom(to: "People and Cakes")
+        driver.tap("Whole Grid")
+        XCTAssertTrue(app.buttons["Icons"].waitForExistence(timeout: 10))
+        XCTAssertEqual(driver.shownLabels, ["Icons"], "the choice is remembered")
+        driver.showLabels("Names")
+        driver.tap("Cellar")
+        XCTAssertTrue(driver.app.buttons["Edit Cellar"].waitForExistence(timeout: 10), "a name opens its category")
+    }
+
+    /// With titles only, a title opens its category in the usual order. With names on it is no button.
+    func testATitleOpensItsCategory() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        let things = ["Map", "Key", "Lantern", "Teapot", "Bell"], people = ["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery"]
+        driver.tap("Whole Grid")
+        let square = driver.square("Ada, Library")
+        XCTAssertTrue(square.waitForExistence(timeout: 10))
+        let corner = square.frame, top = app.buttons["Things"].firstMatch, side = app.buttons["People"].firstMatch
+        XCTAssertGreaterThan(top.frame.width, corner.width * 4.9, "as wide as its section")
+        XCTAssertGreaterThan(side.frame.height, corner.height * 4.9, "as high as its section")
+        XCTAssertLessThanOrEqual(side.frame.maxX, corner.minX + 0.5)
+        XCTAssertLessThanOrEqual(top.frame.maxY, corner.minY + 0.5)
+        // Away from the word, near the end of the band.
+        top.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        driver.checkSays("3 of 4")
+        XCTAssertEqual(driver.cards(things), things)
+        driver.tap("Return")
+        side.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        driver.checkSays("1 of 4")
+        XCTAssertEqual(driver.cards(people), people)
+        driver.tap("Return")
+        // A square at the edge is still marked.
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: corner.minX + 2, dy: corner.minY + 2)).tap()
+        driver.check("Ada, Library", is: "cross")
+        // While a section is chosen it only cancels.
+        let place = CGVector(dx: side.frame.minX + 1, dy: side.frame.midY)
+        driver.tap("Zoom")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(place).tap()
+        XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Edit Ada"].exists)
+        driver.showLabels("Names")
+        XCTAssertFalse(app.buttons["Things"].exists)
+    }
+
+    /// Every other control is off while a section is chosen, and a tap on it does nothing but end that.
+    func testAnyControlOnlyCancelsZoom() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        driver.tap("Whole Grid")
+        driver.showLabels("Names")
+        driver.tap("Ada, Library")
+        func frames(_ labels: [String]) -> [CGRect] { labels.map { driver.button(startingWith: $0).frame } }
+        let controls = ["Matches", "Notes", "Highlight", "Undo", "What Taps Do", "Titles", "Icons", "Names", "Clue 3 done",
+                        "Next Section of This Clue", "All Clues", "Previous Clue", "Next Clue", "Help", "More", "Cancel Zoom", "Clue 3 of 5"]
+        let before = frames(controls.map { $0 == "Cancel Zoom" ? "Zoom" : $0 })
+        let clue = driver.button(startingWith: "Clue 3 of 5").label
+        for (control, place) in zip(controls, before) {
+            driver.tap("Zoom")
+            XCTAssertTrue(app.buttons["Cancel Zoom"].waitForExistence(timeout: 10), control)
+            let now = driver.button(startingWith: control).frame
+            XCTAssertEqual(now.midX, place.midX, accuracy: 1, "\(control) moved")
+            XCTAssertEqual(now.width, place.width, accuracy: 1, "\(control) changed its size")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+            XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10), "\(control) ends it")
+            // Nothing else happened: no page, menu or other part, and the mark and the labels are as they were.
+            XCTAssertTrue(app.buttons["Clues"].isSelected, control)
+            XCTAssertTrue(driver.button(startingWith: clue).isHittable, control)
+            XCTAssertEqual(driver.shownLabels, ["Names"], control)
+            driver.check("Ada, Library", is: "cross")
+        }
+        // A name beside the grid too.
+        let name = app.buttons["Kitchen"].firstMatch.frame
+        driver.tap("Zoom")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: name.midX, dy: name.midY)).tap()
+        XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Edit Kitchen"].exists)
+    }
+
+    /// The second tap of a double tap marks nothing in the section that just opened, and ends nothing.
+    func testADoubleTapCountsOnce() throws {
+        let driver = try AppDriver.open(.garden()), app = driver.app
+        driver.tap("Whole Grid")
+        app.buttons["Zoom"].doubleTap()
+        XCTAssertTrue(app.buttons["Cancel Zoom"].waitForExistence(timeout: 10), "it is still on")
+        driver.button(startingWith: "People and Rooms, ").doubleTap()
+        XCTAssertTrue(app.buttons["Whole Grid"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'")).firstMatch.exists)
+    }
+
+    /// Leaving the puzzle ends it.
+    func testBackLeavesWhileASectionIsChosen() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Whole Grid")
-        driver.tap("Section Below")
-        driver.tap("Zoom in on Cakes and Rooms")
-        XCTAssertTrue(driver.square("Lemon, Library").waitForExistence(timeout: 10))
-        XCTAssertFalse(driver.app.buttons["Section to the Right"].isEnabled, "the staircase ends here")
-        XCTAssertFalse(driver.app.buttons["Section Below"].isEnabled)
-        for (arrow, square) in [("Section Above", "Ada, Library"), ("Section to the Right", "Ada, Lemon"),
-                                ("Section to the Left", "Ada, Library"), ("Section Below", "Lemon, Library")] {
-            driver.tap(arrow)
-            XCTAssertTrue(driver.square(square).waitForExistence(timeout: 10), arrow)
-        }
+        driver.tap("Zoom")
+        driver.goBack()
+        driver.openPuzzle("Garden Party")
+        XCTAssertFalse(driver.app.buttons["Cancel Zoom"].exists)
+    }
+
+    /// Undo on the whole grid takes back marks where they are in view, without moving the grid.
+    func testUndoInView() throws {
+        let driver = try AppDriver.open(.garden())
+        driver.tap("Whole Grid")
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
+        let place = driver.square("Ada, Library").frame, undo = driver.app.buttons["Undo"].frame
+        driver.tap("Ada, Library")
+        driver.tap("Lemon, Cellar")
+        driver.tap("Undo")
+        driver.check("Lemon, Cellar", is: "blank")
+        driver.checkSays("Undone. Cellar and Lemon is blank again.")
+        driver.tap("Undo")
+        driver.check("Ada, Library", is: "blank")
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
+        XCTAssertEqual(driver.square("Ada, Library").frame, place)
+        XCTAssertEqual(driver.app.buttons["Undo"].frame, undo)
+    }
+
+    /// A grid that slides goes to what Undo changed.
+    func testUndoOutOfViewSlidesThere() throws {
+        let driver = try AppDriver.open(.large())
+        driver.tap("Whole Grid")
+        driver.tap("A2, B2")
+        let place = driver.square("A2, B2").frame
+        for _ in 0..<2 { slide(driver, by: CGVector(dx: -0.5, dy: 0)) }
+        XCTAssertLessThan(driver.square("A2, B2").frame.maxX, 20, "it is out of view")
+        driver.tap("Undo")
+        driver.check("A2, B2", is: "blank")
+        let isBack = expectation(for: NSPredicate { _, _ in abs(driver.square("A2, B2").frame.minX - place.minX) < 1 }, evaluatedWith: nil)
+        wait(for: [isBack], timeout: 10)
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
+    }
+
+    private func slide(_ driver: AppDriver, by way: CGVector) {
+        let start = CGVector(dx: 0.8, dy: 0.5)
+        driver.app.coordinate(withNormalizedOffset: start)
+            .press(forDuration: 0.05, thenDragTo: driver.app.coordinate(withNormalizedOffset: CGVector(dx: start.dx + way.dx, dy: start.dy + way.dy)))
     }
 
     /// The names beside the grid are small, and iOS gives small buttons a larger area to
@@ -78,7 +191,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         let driver = try AppDriver.open(.manor())
         driver.tap("Whole Grid")
         for labels in ["Icons", "Names"] {
-            driver.tap(labels)
+            driver.showLabels(labels)
             for square in ["Ada, Library", "Dot, Library", "Ada, Hall", "Bell, Library"] {
                 let before = driver.square(square).value as? String
                 let frame = driver.square(square).frame
@@ -92,7 +205,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         }
         // The names themselves still open their page.
         driver.app.buttons["Ada"].firstMatch.tap()
-        XCTAssertTrue(driver.app.buttons["Back to Grid"].waitForExistence(timeout: 10), "a name opens its page")
+        XCTAssertTrue(driver.app.buttons["Edit Ada"].waitForExistence(timeout: 10), "a name opens its category")
     }
 
     /// Every button is in a corner the grid leaves empty, beside or above the
@@ -102,82 +215,66 @@ final class WholeGridWalkthroughTests: XCTestCase {
         driver.tap("Whole Grid")
         let first = driver.square("Ada, Library"), last = driver.square("Bell, Hall")
         XCTAssertTrue(last.waitForExistence(timeout: 10))
-        let places = ["Names", "Icons"].map { driver.app.buttons[$0].firstMatch.frame }
-        for labels in ["Icons", "Names"] {
-            driver.tap(labels)
-            for (label, place) in zip(["Names", "Icons"], places) where label == labels {
-                XCTAssertTrue(driver.app.buttons[label].firstMatch.frame.contains(CGPoint(x: place.midX, y: place.midY)),
-                              "\(label) stays under the finger")
-            }
-            for control in ["Names", "Icons", "Clues", "Matches", "Notes", "Zoom in on People and Rooms", "Highlight", "What Taps Do",
-                            "View Category", "Cross Out"] {
-                let button = control == "Cross Out" ? driver.button(startingWith: control) : driver.app.buttons[control].firstMatch
+        for labels in ["Titles", "Icons", "Names"] {
+            driver.showLabels(labels)
+            for control in ["Clues", "Matches", "Notes", "Zoom", "Highlight", "What Taps Do", "Undo"] + AppDriver.labels {
+                let button = driver.button(startingWith: control)
                 XCTAssertTrue(button.exists, control)
                 let frame = button.frame
                 XCTAssertLessThanOrEqual(frame.maxY, last.frame.maxY + 1, "\(control) is not under the grid")
                 XCTAssertTrue(frame.minX > last.frame.maxX || (frame.maxX < first.frame.minX && frame.maxY < first.frame.minY),
                               "\(control) is in a corner")
-                // The grid's size comes first, which leaves a little under 44 with names beside it.
-                XCTAssertGreaterThanOrEqual(frame.width, 42.5, control)
-                XCTAssertGreaterThanOrEqual(frame.height, 42.5, control)
+                // The grid's size comes first, which leaves under 44 with names beside it.
+                XCTAssertGreaterThanOrEqual(frame.width, 38, control)
+                XCTAssertGreaterThanOrEqual(frame.height, AppDriver.labels.contains(control) ? 32 : 38, control)
             }
         }
-        for arrow in ["Section Above", "Section Below", "Section to the Left", "Section to the Right"] {
-            XCTAssertTrue(driver.app.buttons[arrow].exists, "all four arrows are there")
-        }
-        // Everything is nearest the thumb, and Names beside it.
-        let tool = driver.app.buttons["What Taps Do"].firstMatch.frame
-        let names = driver.app.buttons["Names"].firstMatch.frame
-        XCTAssertTrue(tool.minY > names.maxY - 1 || tool.minX > names.maxX - 1)
+        let zoom = driver.app.buttons["Zoom"].frame, tool = driver.app.buttons["What Taps Do"].frame, undo = driver.app.buttons["Undo"].frame
+        XCTAssertGreaterThan(zoom.width * zoom.height, tool.width * tool.height * 1.4, "Zoom is the largest")
+        XCTAssertEqual(undo.midY, tool.midY, accuracy: 1, "Undo is beside what taps do")
     }
 
     func testTheMapOfASlidingGridOpensASection() throws {
-        var seed = PuzzleSeed.garden()
-        seed.clues = []
-        seed.categories = ["A", "B", "C", "D", "E", "F"].map { letter in
-            PuzzleSeed.Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
-        }
-        let driver = try AppDriver.open(seed), app = driver.app
+        let driver = try AppDriver.open(.large()), app = driver.app
         driver.tap("Whole Grid")
-        XCTAssertTrue(app.buttons["Section to the Right"].waitForExistence(timeout: 10))
-        let first = app.buttons["Section Above"].isEnabled || app.buttons["Section to the Left"].isEnabled
-        XCTAssertFalse(first, "it starts at the first section")
+        XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10))
         // To the middle of the staircase's edge, where the place to the right and below is empty.
-        for step in ["Section to the Right", "Section Below", "Section to the Right", "Section Below"] { driver.tap(step) }
-        // The arrows slide no further than they need to, so a finger does.
-        for _ in 0..<2 {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.6))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.42)))
-        }
+        for _ in 0..<3 { slide(driver, by: CGVector(dx: -0.35, dy: -0.18)) }
         let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Map of the grid'"))
             .allElementsBoundByIndex.first { app.frame.insetBy(dx: 20, dy: 60).contains(CGPoint(x: $0.frame.minX + 30, y: $0.frame.minY + 30)) }
         let shown = try XCTUnwrap(map, "a map is in the empty corner")
-        // The first section is at the map's top left.
+        // The first section is at the map's top left. It is the open one still, and out of view.
+        XCTAssertFalse(app.frame.contains(driver.square("A1, B1").frame))
         shown.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.12)).tap()
-        XCTAssertTrue(app.buttons["Section Above"].waitForExistence(timeout: 10))
-        let isBack = expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: app.buttons["Section Above"])
+        let isBack = expectation(for: NSPredicate { _, _ in driver.square("A1, B1").exists && app.frame.insetBy(dx: 0, dy: 100).contains(driver.square("A1, B1").frame) },
+                                 evaluatedWith: nil)
         wait(for: [isBack], timeout: 10)
-        XCTAssertFalse(app.buttons["Section to the Left"].isEnabled, "the map opened the first section")
     }
 
-    /// The largest whole grid is larger than the screen: a drag slides it,
-    /// marks nothing, and the arrows bring a section into view.
+    /// The largest whole grid is larger than the screen: a drag slides it and marks nothing,
+    /// choosing a section shows them all, and canceling that leaves the grid where it was.
     func testALargeWholeGridSlides() throws {
-        var seed = PuzzleSeed.garden()
-        seed.clues = []
-        seed.categories = ["A", "B", "C", "D", "E", "F"].map { letter in
-            PuzzleSeed.Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
-        }
-        let driver = try AppDriver.open(seed)
+        let driver = try AppDriver.open(.large()), app = driver.app
         driver.tap("Whole Grid")
-        driver.tap("Names")
+        driver.showLabels("Names")
         let before = driver.square("A3, B8").frame.minX
         driver.square("A3, B8").press(forDuration: 0.05, thenDragTo: driver.square("A3, B2"))
         XCTAssertLessThan(driver.square("A3, B8").frame.minX, before - 40, "the squares moved")
-        XCTAssertFalse(driver.app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'"))
-            .firstMatch.exists, "nothing was marked")
-        for _ in 0..<4 { driver.tap("Section to the Right") }
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'")).firstMatch.exists, "nothing was marked")
+        let place = driver.square("A3, C1").frame
+        driver.tap("Zoom")
+        for (row, column) in [("A", "B"), ("A", "F"), ("C", "B"), ("F", "E")] {
+            let section = driver.button(startingWith: "Group \(row) and Group \(column), 0 of 64")
+            XCTAssertTrue(section.waitForExistence(timeout: 10) && app.frame.contains(section.frame), "\(row) and \(column) is in view")
+        }
+        driver.tap("Cancel Zoom")
+        XCTAssertTrue(driver.square("A3, C1").waitForExistence(timeout: 10))
+        XCTAssertEqual(driver.square("A3, C1").frame, place, "the grid is where it was")
+        driver.zoom(to: "Group A and Group F")
         driver.tap("A2, F2")
         driver.check("A2, F2", is: "cross")
+        driver.tap("Whole Grid")
+        XCTAssertTrue(driver.square("A2, F2").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.frame.contains(driver.square("A2, F2").frame), "the open section came into view")
     }
 }

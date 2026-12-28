@@ -20,6 +20,8 @@ struct BoardPicture {
 enum BoardPainter {
     static let thinLine: CGFloat = 1
     static let thickLine: CGFloat = 2
+    /// Below this the lines are thinner, so that the marks stand out.
+    private static let smallSquare: CGFloat = 12
     private static let outlineLine: CGFloat = 2.5
 
     static func draw(_ geometry: BoardGeometry, _ picture: BoardPicture, in context: inout GraphicsContext) {
@@ -30,7 +32,8 @@ enum BoardPainter {
                 if picture.isWrong(address) { drawWrong(in: square, context: &context) }
                 drawMark(picture.evaluation.mark(at: address), in: square, context: &context)
             }
-            context.stroke(lines(in: frame, geometry), with: .color(BoardColor.line), lineWidth: thinLine)
+            context.stroke(lines(in: frame, geometry), with: .color(BoardColor.line),
+                           lineWidth: min(geometry.square.width, geometry.square.height) < smallSquare ? thinLine / 2 : thinLine)
         }
         for block in geometry.blocks {
             guard let frame = geometry.frame(of: block) else { continue }

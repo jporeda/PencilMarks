@@ -28,22 +28,6 @@ struct PlaceTests {
         #expect(try puzzle.open(now: thursday).status == PuzzleStatus("Last mark: Hall and Plum, cross."))
     }
 
-    @Test func oneTapCrossesOutWhatEveryMatchRulesOut() throws {
-        let session = try OpenPuzzle().open()
-        session.setHelp(HelpSettings(fillCrosses: false))
-        #expect(session.squaresRuledOut.isEmpty)
-        session.choose(.match)
-        session.tap(cell(0, 0, 1, 0))
-        session.tap(cell(0, 1, 2, 1))
-        let squares = session.squaresRuledOut
-        #expect(!squares.isEmpty && Set(squares).count == squares.count)
-        session.crossOutRuledOut()
-        #expect(session.squaresRuledOut.isEmpty && squares.allSatisfy { session.mark(at: $0).mark == .no })
-        #expect(session.mark(at: cell(0, 0, 1, 0)).mark == .yes)
-        session.undo()
-        #expect(Set(session.squaresRuledOut) == Set(squares), "one change")
-    }
-
     @Test func sectionsWhereAHighlightCrossesAreAmongTheHighlighted() throws {
         let session = try OpenPuzzle().open()
         for clue in session.clues {

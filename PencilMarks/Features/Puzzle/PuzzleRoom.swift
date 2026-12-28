@@ -141,7 +141,7 @@ private struct RoomFitting {
         let square = board.geometry.square
         let forSquares = max(0, square.width - square.height) * CGFloat(request.definition.itemCount)
         let height = least.height + min(least.height, max(0, free - forSquares))
-        let width = request.size.width - SectionBarMetrics.around(bar: height)
+        let width = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.undoRoom
         let names = request.definition.blocks.map(request.definition.sectionName)
         // As large as fits without breaking a word.
         let size = [24, 22, 20, 17, 15].map { $0 * buttonScale }.first { size in
@@ -200,7 +200,15 @@ private struct RoomFitting {
         // A little smaller when that keeps every name on one line.
         let size = [usual, 20, 17, 15].first { $0 <= usual && lines($0, width) == 1 } ?? min(usual, 17)
         let words = CGFloat(lines(size, width)) * measurer(size).lineHeight
-        return SectionBarSize(height: max(isTight ? 32 : 44, (words + (isTight ? 8 : 14)).rounded(.up)), font: size)
+        let height = max(isTight ? 32 : 44, (words + (isTight ? 8 : 14)).rounded(.up))
+        // Undo takes its room from the name and never from the grid: the bar is as high as without it.
+        let beside = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.undoRoom
+        let fitting = stride(from: size, through: SectionBarMetrics.leastFont, by: -1).first { size in
+            let text = measurer(size)
+            return names.flatMap(BoardTextFitting.words).allSatisfy { text.wordWidth($0) <= beside }
+                && CGFloat(lines(size, beside)) * text.lineHeight + 2 <= height
+        }
+        return SectionBarSize(height: height, font: fitting ?? SectionBarMetrics.leastFont)
     }
 }
 
@@ -208,6 +216,14 @@ private struct RoomFitting {
 enum SectionBarMetrics {
     static let gap: CGFloat = 8
     static let padding: CGFloat = 12
+    /// Undo at the right of the bar, and the space beside it.
+    static let undo: CGFloat = 58
+    static let undoHeight: CGFloat = 44
+    static let besideUndo: CGFloat = 2
+    /// What Undo takes from the name. The bar's own space at the right becomes the space before it.
+    static let undoRoom = undo + besideUndo
+    /// The smallest a section's name gets.
+    static let leastFont: CGFloat = 11
     /// The "Whole Grid" button at the largest text sizes.
     static let largeButton: CGFloat = 138
 

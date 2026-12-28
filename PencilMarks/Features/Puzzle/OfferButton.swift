@@ -25,7 +25,7 @@ struct OfferButton: View {
             Button("Clear Them", role: .destructive) { session.accept(offer) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The crosses that came with them are cleared too. You can't undo this.")
+            Text("The crosses that came with them are cleared too. Undo brings them back.")
         }
     }
 }

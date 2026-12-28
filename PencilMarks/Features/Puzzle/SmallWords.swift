@@ -3,7 +3,7 @@
 import SwiftUI
 import UIKit
 
-/// One size and one width of letters for all the buttons that show together.
+/// One size and one width of letters for buttons that show together.
 struct SmallWords: Equatable {
     var size: CGFloat
     /// Narrower letters, so that they can be larger.
@@ -17,38 +17,58 @@ struct SmallWords: Equatable {
     /// Below this the letters become narrow.
     private static let leastWide: CGFloat = 12
 
-    /// The largest size at which every word fits its button.
-    init(buttons: [(control: WholeGridCorner.Control, width: CGFloat)]) {
+    /// The words of each of the whole grid's buttons. Most share one size. Long words in what can be a
+    /// narrow place have their own, so that they make no others smaller: what taps do, and Highlight.
+    static func each(of buttons: [WholeGridCorner.Slot]) -> [WholeGridCorner.Control: SmallWords] {
+        let alike = buttons.filter { ![.zoom, .tool, .highlight, .labels].contains($0.control) }
+        let shared = SmallWords(buttons: alike.map { ($0.control, $0.frame.width) })
+        return Dictionary(uniqueKeysWithValues: buttons.map { button in
+            switch button.control {
+            case .tool: (.tool, own(.tool, width: button.frame.width))
+            case .highlight: (.highlight, own(.highlight, width: button.frame.width, most: shared.isSymbolsOnly ? usual : shared.size))
+            default: (button.control, shared)
+            }
+        })
+    }
+
+    /// The words of one button by itself. Smaller than others they are still read.
+    static func own(_ control: WholeGridCorner.Control, width: CGFloat, most: CGFloat = usual) -> SmallWords {
+        SmallWords(buttons: [(control, width)], most: most, leastRead: least)
+    }
+
+    /// The largest size, up to `most`, at which every word fits its button. Below `leastRead` there are only symbols.
+    init(buttons: [(control: WholeGridCorner.Control, width: CGFloat)], most: CGFloat = usual, leastRead: CGFloat = Self.leastRead) {
         // Each size is measured, since small letters stand further apart.
-        func largest(_ width: UIFont.Width) -> CGFloat {
-            stride(from: Self.usual, to: Self.least, by: -0.5).first { size in
+        func largest(_ width: UIFont.Width) -> CGFloat? {
+            stride(from: most, through: Self.least, by: -0.5).first { size in
                 let font = UIFont.systemFont(ofSize: size, weight: .semibold, width: width)
                 return buttons.allSatisfy { button in
-                    (button.control.longestWord as NSString).size(withAttributes: [.font: font]).width <= button.width - 4
+                    button.control.words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= button.width - 4 }
                 }
-            } ?? Self.least
+            }
         }
-        let wide = largest(.standard)
+        let wide = largest(.standard) ?? 0
         isNarrow = wide < Self.leastWide
-        size = isNarrow ? min(Self.leastWide, largest(.condensed)) : wide
-        isSymbolsOnly = size < Self.leastRead
+        let fitting = isNarrow ? min(Self.leastWide, largest(.condensed) ?? 0) : wide
+        size = max(Self.least, fitting)
+        isSymbolsOnly = fitting < leastRead
     }
 }
 
 extension WholeGridCorner.Control {
-    /// The longest word its button can show.
-    var longestWord: String {
+    /// The words its button can show that could be the longest.
+    var words: [String] {
         switch self {
-        case .names: "Names"
-        case .icons: "Icons"
-        case .zoom: "Zoom"
-        case .clues: PuzzleTab.clues.rawValue
-        case .matches: PuzzleTab.matches.rawValue
-        case .notes: PuzzleTab.notes.rawValue
-        case .category: "Category"
-        case .highlight: "Highlight"
-        case .crossOut: "Cross Out"
-        case .tool: "Everything"
+        case .labels: WholeGridLabels.allCases.map(\.word)
+        case .zoom: ["Zoom"]
+        case .clues: [PuzzleTab.clues.rawValue]
+        case .matches: [PuzzleTab.matches.rawValue]
+        case .notes: [PuzzleTab.notes.rawValue]
+        case .category: ["Category"]
+        case .highlight: ["Highlight"]
+        case .crossOut: ["Cross Out"]
+        case .undo: ["Undo"]
+        case .tool: ["Everything"]
         }
     }
 }

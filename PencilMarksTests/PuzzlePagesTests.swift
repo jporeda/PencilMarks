@@ -126,9 +126,9 @@ struct PuzzlePagesHostedTests {
             AnyView(AllCluesPage(session: session, onEdit: { _, _ in }, onClose: {})),
             AnyView(AllCluesPage(session: session, tab: .matches, onEdit: { _, _ in }, onClose: {})),
             AnyView(AllCluesPage(session: session, tab: .notes, onEdit: { _, _ in }, onClose: {})),
-            AnyView(NamePage(session: session, item: item, onEdit: { _ in }, onClose: {}, onRead: {})),
+            AnyView(NamePage(session: session, item: item, backTitle: "All Clues", onEdit: { _ in }, onClose: {}, onRead: {})),
             AnyView(ClueDetailPage(session: session, clueID: id, onClose: {}, onOpenAllClues: { _ in })),
-            AnyView(CategoryPage(session: session, onEdit: { _ in }, onClose: {})),
+            AnyView(CategoryPage(session: session, category: 0, first: 0, onEdit: { _ in }, onClose: {})),
             AnyView(PuzzleItemBox(session: session, request: PuzzleItemRequest(item: item)) {})
         ]
         for page in pages {

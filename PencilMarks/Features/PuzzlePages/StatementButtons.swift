@@ -10,6 +10,7 @@ struct StatementButtons: View {
     let number: Int
     /// The room at each side of the words, less in the clue box.
     var aroundWords: CGFloat = 14
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         HStack(spacing: 6) {
@@ -27,16 +28,16 @@ struct StatementButtons: View {
             Text(truth.word)
                 .font(.subheadline.weight(.semibold))
                 .fixedSize()
-                .foregroundStyle(isChosen ? Color.white : PageColor.link)
+                .foregroundStyle(isOff ? PageColor.off : isChosen ? Color.white : PageColor.link)
                 .padding(.horizontal, aroundWords)
                 .frame(minWidth: 44)
                 .frame(height: 36)
-                .background(isChosen ? PageColor.solid : PageColor.soft, in: .rect(cornerRadius: 12))
+                .background(isOff ? (isChosen ? PageColor.offShown : PageColor.offBack) : isChosen ? PageColor.solid : PageColor.soft, in: .rect(cornerRadius: 12))
                 .frame(height: 44)
                 .contentShape(Rectangle())
         }
         // Keeps a tap in a list from pressing the whole row.
-        .buttonStyle(.borderless)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityLabel("Statement \(number) is \(truth.word.lowercased())")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }

@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// Every section, marked the same way as one. It slides only when it is
-/// larger than its room. The open section has a blue outline.
+/// larger than its room.
 struct LabeledGrid: View {
     let session: GridPuzzleSession
     let labels: WholeGridLabels
@@ -14,14 +14,26 @@ struct LabeledGrid: View {
     let layout: LabeledGridLayout
     /// The most room there is.
     let room: CGSize
+    /// The open section has a blue outline.
+    let outlinesOpen: Bool
     let touch: BoardTouch
+    /// How far the squares have slid, kept while one section shows.
+    let scroll: BoardScrollState
+    let choice: SectionChoice
+    let undone: UndoNotice
     /// Called with a name the person tapped.
     let onName: (ItemRef) -> Void
+    /// Called with a category whose title the person tapped, which they can when there are no names or icons.
+    let onTitle: (Int) -> Void
+    /// Called with the section chosen to zoom in on.
+    let onZoom: (GridBlock) -> Void
 
-    @State private var scroll = BoardScrollState()
     @State private var position = ScrollPosition()
     /// The open section is about to change because of a tap in it, which must not move the squares.
     @State private var isFollowingTap = false
+    /// The square at the top left when the labels last changed, and how far that slid the
+    /// squares. The way round through all labels ends where it began.
+    @State private var kept: (first: CGPoint, offset: CGPoint)?
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     /// The room for the squares.
@@ -34,7 +46,17 @@ struct LabeledGrid: View {
         return axes
     }
 
+    /// What moves the open section or square, together, since one Undo changes several.
+    private struct Place: Equatable {
+        var section: GridBlock
+        var square: CellAddress?
+        var undone: Int
+    }
+
     var body: some View {
+        // While a section is chosen the grid stays as it is, under the buttons, so it is
+        // where it was when that is canceled.
+        let isRedrawn = choice.isOn && !axes.isEmpty
         VStack(alignment: .leading, spacing: 0) {
             band(.top).padding(.leading, layout.left)
             HStack(alignment: .top, spacing: 0) {
@@ -42,18 +64,36 @@ struct LabeledGrid: View {
                 squares
             }
         }
-        .onAppear { reveal(isAnimated: false) }
-        .onChange(of: session.place.square) { _, square in follow(square) }
-        .onChange(of: session.place.section) {
-            if !isFollowingTap { reveal(isAnimated: !reducesMotion) }
-            isFollowingTap = false
+        .opacity(isRedrawn ? 0 : 1)
+        .allowsHitTesting(!choice.isOn)
+        // Not hidden as a whole: that would make it one element, which also covers the buttons in its empty corner.
+        .environment(\.areControlsOff, choice.isOn)
+        .overlay(alignment: .topLeading) {
+            if choice.isOn {
+                SectionChooser(session: session, layout: isRedrawn ? everySection : layout, isRedrawn: isRedrawn,
+                               hasNames: labels != .none && !isRedrawn, hasTitleButtons: labels == .none, choice: choice, onOpen: onZoom)
+            }
         }
-        .onChange(of: layout) { reveal(isAnimated: false) }
+        .onAppear { reveal(from: scroll.returning, isAnimated: false, isNew: true) }
+        .onDisappear { scroll.returning = scroll.offset }
+        .onChange(of: Place(section: session.place.section, square: session.place.square, undone: undone.count)) { old, new in
+            if old.undone != new.undone { showUndone() } else if old.square != new.square { follow(new.square) } else {
+                if !isFollowingTap { reveal(from: scroll.offset, isAnimated: !reducesMotion) }
+                isFollowingTap = false
+            }
+        }
+        .onChange(of: layout) { old, _ in keepFirstSquare(of: old) }
+    }
+
+    /// The grid with all of it in view, in the room this one takes.
+    private var everySection: LabeledGridLayout {
+        .everySection(of: session.definition, page: CGSize(width: layout.left + view.width, height: layout.head + view.height))
     }
 
     private func band(_ edge: BoardNames.Edge) -> some View {
         LabeledGridBand(session: session, edge: edge, labels: labels, icons: icons, letters: letters, layout: layout,
-                        length: edge == .top ? view.width : view.height, scroll: scroll, touch: touch, onName: onName)
+                        length: edge == .top ? view.width : view.height, scroll: scroll, touch: touch,
+                        lit: choice.pressed.map { [$0.rowCategory, $0.columnCategory] } ?? [], onName: onName, onTitle: onTitle)
     }
 
     // MARK: Squares
@@ -64,7 +104,7 @@ struct LabeledGrid: View {
         let geometry = layout.geometry(of: session.definition)
         let content = BoardSquares(session: session, geometry: geometry, touch: touch, scrolling: axes)
             .overlay(alignment: .topLeading) {
-                if let frame = geometry.frame(of: session.place.section) {
+                if outlinesOpen, let frame = geometry.frame(of: session.place.section) {
                     Rectangle().stroke(PageColor.link, lineWidth: 3)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
@@ -72,12 +112,14 @@ struct LabeledGrid: View {
                         .accessibilityHidden(true)
                 }
             }
+            .overlay { UndoOutlines(geometry: geometry, undone: undone) }
         if axes.isEmpty {
             content
         } else {
             ScrollView(axes) {
                 content.overlay(alignment: .topLeading) {
-                    StaircaseCornerMap(session: session, layout: layout, view: view, scroll: scroll)
+                    StaircaseCornerMap(session: session, layout: layout, view: view, scroll: scroll, onChoose: show)
+                        .accessibilityHidden(choice.isOn)
                 }
             }
             .scrollPosition($position)
@@ -92,7 +134,7 @@ struct LabeledGrid: View {
         }
     }
 
-    /// Makes the section of the square last marked the open one, so Zoom goes to it.
+    /// Makes the section of the square last marked the open one, so that it stays open when Zoom leaves the whole grid.
     private func follow(_ square: CellAddress?) {
         guard let square, let section = session.definition.section(of: square) else { return }
         if section != session.place.section {
@@ -104,20 +146,42 @@ struct LabeledGrid: View {
         slide(to: geometry.offset(revealing: hit, in: view, from: scroll.offset), isAnimated: !reducesMotion)
     }
 
-    /// Slides so that the open section is in view.
-    private func reveal(isAnimated: Bool) {
-        guard let frame = layout.geometry(of: session.definition).frame(of: session.place.section) else { return }
-        slide(to: LabeledGridLayout.offset(revealing: frame, in: view, of: layout.squares, from: scroll.offset),
-              isAnimated: isAnimated)
+    /// Goes to a section chosen on the map, also when it was open and has slid out of view.
+    private func show(_ section: GridBlock) {
+        if section == session.place.section { reveal(from: scroll.offset, isAnimated: !reducesMotion) } else { session.open(section) }
     }
 
-    private func slide(to target: CGPoint, isAnimated: Bool) {
+    /// Slides so that the open section is in view, unless at least half of it is.
+    private func reveal(from offset: CGPoint, isAnimated: Bool, isNew: Bool = false) {
+        guard let frame = layout.geometry(of: session.definition).frame(of: session.place.section) else { return }
+        slide(to: LabeledGridLayout.offset(returningTo: frame, in: view, of: layout.squares, from: offset),
+              isAnimated: isAnimated, isNew: isNew)
+    }
+
+    /// Slides to what Undo changed in the section it opened, unless all of that is in view.
+    private func showUndone() {
+        let geometry = layout.geometry(of: session.definition), section = session.place.section
+        let frames = undone.squares.filter(section.contains).compactMap { geometry.hit(for: $0).flatMap(geometry.frame(of:)) }
+        slide(to: LabeledGridLayout.offset(showing: frames, of: geometry.frame(of: section), in: view, of: layout.squares, from: scroll.offset),
+              isAnimated: !reducesMotion)
+    }
+
+    /// Keeps the same square at the top left when the squares get another size.
+    private func keepFirstSquare(of old: LabeledGridLayout) {
+        let first = kept.flatMap { $0.offset == scroll.offset ? $0.first : nil } ?? old.firstSquare(at: scroll.offset)
+        let offset = layout.offset(ofFirst: first, view: view)
+        kept = (first, offset)
+        slide(to: offset, isAnimated: false)
+    }
+
+    /// `isNew` is for squares that just came on screen, whose place isn't known yet.
+    private func slide(to target: CGPoint, isAnimated: Bool, isNew: Bool = false) {
         guard !axes.isEmpty else {
             scroll.offset = .zero
             return
         }
         let target = layout.wholeSquares(target)
-        guard target != scroll.offset else { return }
+        guard isNew || target != scroll.offset else { return }
         withAnimation(isAnimated ? .default : nil) { position.scrollTo(point: target) }
     }
 }
@@ -133,7 +197,7 @@ private struct StaysOnSections: ScrollTargetBehavior {
 }
 
 /// The titles and the names of one edge, moved along with the squares.
-private struct LabeledGridBand: View {
+struct LabeledGridBand: View {
     let session: GridPuzzleSession
     let edge: BoardNames.Edge
     let labels: WholeGridLabels
@@ -144,7 +208,11 @@ private struct LabeledGridBand: View {
     let length: CGFloat
     let scroll: BoardScrollState
     let touch: BoardTouch
+    /// The categories whose titles are lit, because their section is under the finger.
+    var lit: Set<Int> = []
     let onName: (ItemRef) -> Void
+    let onTitle: (Int) -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     private var definition: GridDefinition { session.definition }
     private var isTop: Bool { edge == .top }
@@ -160,7 +228,9 @@ private struct LabeledGridBand: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(categories.enumerated()), id: \.element) { index, category in
                 title(category, at: index, slid: slid)
-                if labels != .none {
+                if labels == .none {
+                    titleButton(category, at: index, slid: slid)
+                } else {
                     ForEach(0..<definition.itemCount, id: \.self) { item in
                         let start = part * CGFloat(index) + square * CGFloat(item) - slid
                         if start > -square, start < length {
@@ -190,6 +260,8 @@ private struct LabeledGridBand: View {
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.6)
             .frame(width: width, height: layout.titleBand)
+            .foregroundStyle(lit.contains(category) ? PageColor.card : .primary)
+            .background { if lit.contains(category) { RoundedRectangle(cornerRadius: 6).fill(PageColor.link) } }
             .rotationEffect(.degrees(isTop ? 0 : -90))
             .frame(width: isTop ? width : layout.titleBand, height: isTop ? layout.titleBand : width)
             // A title is never cut off: it goes when its section has nearly gone.
@@ -197,6 +269,21 @@ private struct LabeledGridBand: View {
             .position(x: isTop ? middle : layout.titleBand / 2, y: isTop ? layout.titleBand / 2 : middle)
             // Each square already says its section and its names.
             .accessibilityHidden(true)
+    }
+
+    /// Opens a category from anywhere along the band beside its sections, as the band is thin.
+    @ViewBuilder
+    private func titleButton(_ category: Int, at index: Int, slid: CGFloat) -> some View {
+        if let target = LabeledGridLayout.titleTarget(at: index, part: part, offset: slid, room: length) {
+            let long = target.end - target.start, middle = (target.start + target.end) / 2
+            Button { onTitle(category) } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(TitleButtonStyle())
+                .frame(width: isTop ? long : layout.left, height: isTop ? layout.head : long)
+                .position(x: isTop ? middle : layout.left / 2, y: isTop ? layout.head / 2 : middle)
+                .accessibilityLabel(definition.categories[category].name)
+                .accessibilityHint("Shows this category")
+                .accessibilityHidden(isOff)
+        }
     }
 
     private func label(_ item: ItemRef) -> some View {
@@ -218,7 +305,8 @@ private struct LabeledGridBand: View {
         .buttonStyle(.plain)
         .accessibilityLabel(name)
         .accessibilityValue(isMentioned ? "in the clue you're reading" : "")
-        .accessibilityHint("Lists the clues about it")
+        .accessibilityHint("Shows it with the others of its category")
+        .accessibilityHidden(isOff)
     }
 
     private func tile(_ item: ItemRef, _ name: String, isOutlined: Bool) -> some View {
@@ -239,5 +327,12 @@ private struct LabeledGridBand: View {
             .padding(.horizontal, 4)
             .frame(width: band, height: square, alignment: isTop ? .leading : .trailing)
             .rotationEffect(.degrees(isTop ? -90 : 0))
+    }
+}
+
+/// Tints the band beside a section while its title is pressed.
+private struct TitleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background(PageColor.link.opacity(configuration.isPressed ? 0.25 : 0), in: .rect(cornerRadius: 6))
     }
 }

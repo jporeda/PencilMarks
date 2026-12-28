@@ -8,6 +8,8 @@ struct FloatingStatus: View {
     let session: GridPuzzleSession
     /// Names the square under the finger, for a grid that may have no names beside it.
     let touch: BoardTouch?
+    /// What Undo just brought back.
+    let undone: UndoNotice
 
     private static let height: CGFloat = 48
 
@@ -19,15 +21,13 @@ struct FloatingStatus: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if touch?.press != nil || message != nil || isWaiting || hasFailed {
-                HStack(spacing: 0) {
+            if touch?.press == nil, let text = undone.text {
+                card { UndoneWords(text: text) }.allowsHitTesting(false)
+            } else if touch?.press != nil || message != nil || isWaiting || hasFailed {
+                card {
                     StatusRow(session: session, touch: touch)
                     if touch?.press == nil, message != nil || hasFailed { close }
                 }
-                .frame(minHeight: Self.height)
-                .background(PageColor.card, in: .rect(cornerRadius: 16))
-                .overlay { RoundedRectangle(cornerRadius: 16).stroke(PageColor.link.opacity(0.35)) }
-                .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
                 // Under a finger that slides over the squares it is only words.
                 .allowsHitTesting(touch?.press == nil)
             }
@@ -48,6 +48,14 @@ struct FloatingStatus: View {
         }
     }
 
+    private func card(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 0, content: content)
+            .frame(minHeight: Self.height)
+            .background(PageColor.card, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(PageColor.link.opacity(0.35)) }
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+    }
+
     private var close: some View {
         Button { (message, hasFailed) = (nil, false) } label: {
             Image(systemName: "xmark")
@@ -58,5 +66,19 @@ struct FloatingStatus: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hide Message")
+    }
+}
+
+/// What Undo brought back, in as many lines as it needs.
+private struct UndoneWords: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 15))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

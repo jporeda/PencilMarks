@@ -1,4 +1,4 @@
-// The bar above the grid: which section is open. The arrows to the other
+// The bar above the grid: which section is open, and Undo. The arrows to the other
 // sections and the way to the whole grid are in `ControlPanel`.
 
 import SwiftUI
@@ -7,6 +7,7 @@ import SwiftUI
 struct SectionBar: View {
     let session: GridPuzzleSession
     let room: PuzzleRoom
+    let undone: UndoNotice
     let onWholeGrid: () -> Void
 
     var body: some View {
@@ -16,6 +17,20 @@ struct SectionBar: View {
     private var name: String { session.definition.sectionName(session.place.section) }
 
     private var usual: some View {
+        HStack(spacing: 0) {
+            heading
+            UndoButton(session: session, undone: undone)
+                .frame(width: SectionBarMetrics.undo)
+                .frame(maxHeight: SectionBarMetrics.undoHeight)
+                .environment(\.smallWords, SmallWords(buttons: [(.undo, SectionBarMetrics.undo)], most: 13))
+                .padding(.trailing, SectionBarMetrics.besideUndo)
+        }
+        .frame(maxHeight: .infinity)
+        .background(PageColor.card, in: .rect(cornerRadius: 12))
+        .padding(.horizontal, SectionBarMetrics.gap)
+    }
+
+    private var heading: some View {
         HStack(spacing: SectionBarMetrics.padding) {
             let side = SectionBarMetrics.picture(bar: room.sectionBar)
             StaircasePicture(definition: session.definition, open: session.place.section,
@@ -26,13 +41,10 @@ struct SectionBar: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, SectionBarMetrics.padding)
-        .frame(maxHeight: .infinity)
-        .background(PageColor.card, in: .rect(cornerRadius: 12))
+        .padding(.leading, SectionBarMetrics.padding)
         .accessibilityElement()
         .accessibilityLabel(name)
         .accessibilityAddTraits(.isHeader)
-        .padding(.horizontal, SectionBarMetrics.gap)
     }
 
     private var large: some View {

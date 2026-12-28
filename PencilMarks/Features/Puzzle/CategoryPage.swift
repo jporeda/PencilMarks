@@ -3,9 +3,14 @@
 
 import SwiftUI
 
-/// Opens at the people, or at the first category in a puzzle without any.
+/// Opens from a name beside the grid, which is then first in its category, or from the category's title.
+/// The others follow in the puzzle's order.
 struct CategoryPage: View {
     let session: GridPuzzleSession
+    /// The category the page opens at.
+    let category: Int
+    /// The item of it that was tapped, if one was.
+    let first: Int?
     /// Opens an item to change it.
     let onEdit: (ItemRef) -> Void
     let onClose: () -> Void
@@ -16,11 +21,13 @@ struct CategoryPage: View {
     @State private var series: PuzzleSeries?
     @State private var isUnreadable = false
 
-    init(session: GridPuzzleSession, onEdit: @escaping (ItemRef) -> Void, onClose: @escaping () -> Void) {
+    init(session: GridPuzzleSession, category: Int, first: Int?, onEdit: @escaping (ItemRef) -> Void, onClose: @escaping () -> Void) {
         self.session = session
+        self.category = category
+        self.first = first
         self.onEdit = onEdit
         self.onClose = onClose
-        _index = State(initialValue: CategoryFacts.opening(in: session.definition.categories))
+        _index = State(initialValue: category)
     }
 
     private var categories: [PuzzleCategory] { session.definition.categories }
@@ -52,6 +59,11 @@ struct CategoryPage: View {
         .onAppear(perform: load)
     }
 
+    private let iconSide: CGFloat = 34
+    private static let padding: CGFloat = 12
+    /// The width of the pencil's place, enough for a finger.
+    private static let pencil: CGFloat = 44
+
     /// How much larger than usual the words can be, largest first.
     private static let scales: [CGFloat] = [1.8, 1.6, 1.45, 1.3, 1.15]
 
@@ -60,12 +72,9 @@ struct CategoryPage: View {
         let facts = CategoryFacts.list(of: category, in: session.list(ofCategory: index, in: series), puzzleFrom: session.record.createdAt)
         let icons = LetterColors.icons(for: session.definition, known: session.icons(in: series))
         return VStack(spacing: 8) {
-            ForEach(Array(facts.enumerated()), id: \.offset) { item, facts in
+            ForEach(CategoryFacts.order(count: facts.count, first: index == self.category ? first : nil), id: \.self) { item in
                 let ref = ItemRef(category: index, item: item)
-                Button { onEdit(ref) } label: { card(facts, icon: icons[ref] ?? .suggested(for: facts.item), scale: scale) }
-                    .buttonStyle(.plain)
-                    .changesPuzzle(session)
-                    .accessibilityHint("Changes it in this puzzle")
+                card(facts[item], of: ref, icon: icons[ref] ?? .suggested(for: facts[item].item), scale: scale)
             }
         }
         .padding(.horizontal, 16)
@@ -87,9 +96,9 @@ struct CategoryPage: View {
         .padding(.vertical, 12)
     }
 
-    private func card(_ facts: CategoryFacts, icon: ItemIcon, scale: CGFloat) -> some View {
-        let size = wordSize * scale, side = 34 * scale
-        return HStack(alignment: .top, spacing: 12) {
+    private func card(_ facts: CategoryFacts, of item: ItemRef, icon: ItemIcon, scale: CGFloat) -> some View {
+        let size = wordSize * scale, side = iconSide * scale
+        let words = HStack(alignment: .top, spacing: 12) {
             ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: 9 * scale).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(facts.item).font(.system(size: size, weight: .semibold)).fixedSize(horizontal: false, vertical: true).frame(minHeight: side)
@@ -103,14 +112,31 @@ struct CategoryPage: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "pencil").foregroundStyle(PageColor.link).frame(minHeight: side).accessibilityHidden(true)
         }
-        .padding(12)
+        .padding([.vertical, .leading], Self.padding)
+        .accessibilityElement(children: .combine)
+        return HStack(alignment: .top, spacing: 0) {
+            words
+            editButton(item, name: facts.item, height: side + Self.padding * 2)
+        }
         .frame(maxHeight: .infinity)
         .foregroundStyle(Color.primary)
         .background(PageColor.card, in: .rect(cornerRadius: 16))
-        .contentShape(.rect(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
+    }
+
+    /// The pencil at a card's right end, as high as its first line with the space around it, so the card is no higher for it.
+    private func editButton(_ item: ItemRef, name: String, height: CGFloat) -> some View {
+        Button { onEdit(item) } label: {
+            Image(systemName: "pencil")
+                .foregroundStyle(PageColor.link)
+                .frame(width: Self.pencil, height: height)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .changesPuzzle(session)
+        .accessibilityLabel("Edit \(name)")
+        .accessibilityInputLabels(["Edit \(name)", "Edit"])
+        .accessibilityHint("Changes it in this puzzle")
     }
 
     /// Why no values show, when there are none.

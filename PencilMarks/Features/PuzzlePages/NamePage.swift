@@ -8,7 +8,7 @@ import SwiftUI
 struct NamePage: View {
     let session: GridPuzzleSession
     let item: ItemRef
-    var backTitle = "Back to Grid"
+    let backTitle: String
     /// Opens the item to change it, at one of its values or at its name.
     let onEdit: (ItemProperty.ID?) -> Void
     let onClose: () -> Void

@@ -63,6 +63,16 @@ struct PuzzleSeed: Encodable {
         return seed
     }
 
+    /// Six categories of eight, whose whole grid is larger than the screen.
+    static func large() -> PuzzleSeed {
+        var seed = garden()
+        seed.clues = []
+        seed.categories = ["A", "B", "C", "D", "E", "F"].map { letter in
+            Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
+        }
+        return seed
+    }
+
     /// The manor, whose people have an age and an eye color.
     static func manorWithProperties() -> PuzzleSeed {
         var seed = manor()

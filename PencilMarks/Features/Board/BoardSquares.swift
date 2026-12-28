@@ -11,6 +11,7 @@ struct BoardSquares: View {
     let touch: BoardTouch
     /// The ways the squares scroll.
     let scrolling: Axis.Set
+    @Environment(\.areControlsOff) private var isOff
 
     /// Extra canvas around the squares, for the half of the thick outer
     /// lines and of the blue outline that lies outside them.
@@ -33,10 +34,10 @@ struct BoardSquares: View {
                                     touch: touch, onLift: lift))
         // iOS gives a tap to a small button near it unless the place tapped takes taps
         // itself, and it doesn't count the gesture above. Without this, taps on the
-        // squares beside small names open the names' pages.
+        // squares beside small names open their categories.
         .simultaneousGesture(TapGesture())
         .accessibilityHidden(true)
-        .overlay { BoardElements(session: session, geometry: geometry, picture: picture) }
+        .overlay { if !isOff { BoardElements(session: session, geometry: geometry, picture: picture) } }
     }
 
     private func lift(_ outcome: BoardTouchTracker.Outcome) {

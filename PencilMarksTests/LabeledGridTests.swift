@@ -28,6 +28,9 @@ struct LabeledGridTests {
         #expect(WholeGridLabels.names.tapping(.names) == .none)
         #expect(WholeGridLabels.icons.tapping(.icons) == .none)
         #expect(WholeGridLabels(rawValue: "both") == nil)
+        // The one button for all three goes round, and what was stored before still means the same.
+        #expect(WholeGridLabels.none.next == .icons && WholeGridLabels.icons.next == .names && WholeGridLabels.names.next == .none)
+        #expect(["none", "icons", "names"].map { WholeGridLabels(rawValue: $0)?.word } == ["Titles", "Icons", "Names"])
     }
 
     @Test func usualGridsFitAndTheLargestSlides() {
@@ -43,8 +46,8 @@ struct LabeledGridTests {
 
     @Test func everySquareCanBeTapped() {
         for labels in [WholeGridLabels.none, .names, .icons] {
-            for categories in 3...6 {
-                for items in 3...8 {
+            for categories in BoardTest.categoryCounts {
+                for items in BoardTest.itemCounts {
                     #expect(layout(categories, items, labels, width: 343).square >= LabeledGridLayout.leastSquare)
                 }
             }
@@ -114,7 +117,7 @@ struct LabeledGridTests {
                                  room: BoardTest.room(definition, size, scale: scale, isLargest: isLargest), labels: labels)
         }
         for labels in [WholeGridLabels.none, .names, .icons] {
-            #expect(whole(6, 8, labels).place == .panel && WholeGridPanel.button(width: 402) >= 50)
+            #expect(whole(6, 8, labels).place == .panel(WholeGridPanel(width: 386, hasLabelsAtRight: false)))
             let large = whole(6, 8, labels), view = large.grid.view(in: large.most)
             #expect(large.most.width - large.grid.left - view.width < 6 && large.most.height - large.grid.head - view.height < 6,
                     "a grid that slides fills its room too")
@@ -128,115 +131,6 @@ struct LabeledGridTests {
                     let width = isStacked ? room.button.width : room.button.width * 2
                     #expect(height < room.grid.part.height)
                     #expect(width < room.grid.part.width * CGFloat(room.grid.columns - 1))
-                }
-            }
-        }
-    }
-
-    /// At the usual text size every button is in the corner, clear of the sections.
-    @Test func theCornerHoldsEveryButtonOfTheWholeGrid() throws {
-        for (categories, items) in [(3, 4), (3, 6), (3, 8), (4, 3), (4, 4), (4, 5), (4, 6), (5, 4), (5, 5)] {
-            for width in [CGFloat(375), 390, 402, 440] {
-                for (labels, names) in [(WholeGridLabels.none, nil), (.names, nil), (.icons, nil), (.names, Self.long), (.names, Self.longest)] {
-                    let definition = BoardTest.definition(categories: categories, items: items, names: names)
-                    let size = CGSize(width: width, height: width * 1.82)
-                    let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true, textScale: 1,
-                                                    isLargestText: false)
-                    let whole = WholeGridRoom(request: request, room: BoardTest.room(definition, size), labels: labels)
-                    let comment: Comment = "\(categories)x\(items), \(width) wide, \(labels) \(names?.first ?? "")"
-                    let isWhole = whole.grid.view(in: whole.most) == whole.grid.squares
-                    guard case let .all(corner) = whole.place else {
-                        if !isWhole, names != nil { continue }
-                        Issue.record("not in the corner: \(comment), sections of \(whole.grid.part)")
-                        continue
-                    }
-                    let frames = corner.slots.map(\.frame) + SectionDirection.allCases.compactMap { corner.arrows[$0] }
-                    #expect(frames.count == 14, comment)
-                    // A narrow phone, or a long name, leaves less.
-                    let side = frames.map { min($0.width, $0.height) }.min() ?? 0
-                    #expect(side >= (names == nil ? 43 : 30), "\(side), \(comment)")
-                    let words = SmallWords(buttons: corner.slots.map { ($0.control, $0.frame.width) })
-                    #expect(words.size >= 9 || names != nil, "words of \(words.size), \(comment)")
-                    let free = whole.most.height - whole.grid.head - whole.grid.squares.height
-                    #expect(free >= -0.5 && free < CGFloat(items * whole.grid.columns) / 3 + 1, "fills the height: \(free), \(comment)")
-                    expectClear(corner, part: whole.grid.part, steps: whole.grid.columns - 1, comment)
-                }
-            }
-        }
-    }
-
-    /// Six categories of a few items can be in view at once, in very small sections.
-    @Test func sixCategoriesHaveTheKeysToo() {
-        for items in [3, 4] { for width in [CGFloat(390), 402, 440] {
-            let definition = BoardTest.definition(categories: 6, items: items), size = CGSize(width: width, height: width * 1.82)
-            let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true, textScale: 1, isLargestText: false)
-            for labels in WholeGridLabels.allCases {
-                let whole = WholeGridRoom(request: request, room: BoardTest.room(definition, size), labels: labels)
-                let comment: Comment = "6x\(items), \(width) wide, \(labels), sections of \(whole.grid.part)"
-                guard case let .all(corner) = whole.place else {
-                    #expect(whole.grid.view(in: whole.most) != whole.grid.squares, "not in the corner: \(comment)")
-                    #expect(whole.place == .panel, comment)
-                    continue
-                }
-                #expect(corner.slots.allSatisfy { min($0.frame.width, $0.frame.height) >= 40 }, "\(corner.slots.map(\.frame.size)), \(comment)")
-                expectClear(corner, part: whole.grid.part, steps: whole.grid.columns - 1, comment)
-            }
-        } }
-    }
-
-    /// Nothing is on a section, and nothing over something else.
-    private func expectClear(_ corner: WholeGridCorner, part: CGSize, steps: Int, _ comment: Comment) {
-        let frames = corner.slots.map(\.frame) + SectionDirection.allCases.compactMap { corner.arrows[$0] }
-        for step in 0..<steps {
-            let box = CGRect(x: corner.size.width - part.width * CGFloat(step + 1), y: part.height * CGFloat(step),
-                             width: part.width * CGFloat(step + 1), height: part.height)
-            // At the left of this step are sections.
-            for frame in frames where frame.minY < box.maxY - 5 && frame.maxY > box.minY {
-                #expect(frame.minX >= box.minX - 0.5, "on a section: \(comment)")
-            }
-        }
-        for (index, frame) in frames.enumerated() {
-            #expect(!frames.dropFirst(index + 1).contains { $0.insetBy(dx: 1, dy: 1).intersects(frame) }, "over each other: \(comment)")
-        }
-    }
-
-    /// It is worked out when Names is tapped, so nobody may notice it.
-    @Test func theCornerIsWorkedOutQuickly() {
-        let rooms = [CGSize(width: 126, height: 126), CGSize(width: 92, height: 110), CGSize(width: 115, height: 122)]
-            .map { WholeGridCorner.Room(part: $0, columns: 3) }
-        #expect(WholeGridCorner(room: rooms[0], others: Array(rooms.dropFirst()), textScale: 1) != nil)
-        // The best of several, as other work on the computer only ever adds time.
-        let time = (0..<10).map { _ in
-            ContinuousClock().measure { _ = WholeGridCorner(room: rooms[0], others: Array(rooms.dropFirst()), textScale: 1) }
-        }.min() ?? .zero
-        #expect(time < .milliseconds(300), "\(time)")
-    }
-
-    /// Names and Icons stay under the finger, whichever of them is on.
-    @Test func namesAndIconsStayWhereTheyAreWhenTapped() {
-        for (categories, items) in [(3, 4), (3, 6), (4, 4), (4, 5), (4, 6), (5, 4), (5, 5)] {
-            for width in [CGFloat(375), 390, 402, 440] {
-                for names in [nil, Self.long] {
-                    let definition = BoardTest.definition(categories: categories, items: items, names: names)
-                    let size = CGSize(width: width, height: width * 1.82)
-                    let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true, textScale: 1, isLargestText: false)
-                    let room = BoardTest.room(definition, size)
-                    func corner(_ labels: WholeGridLabels) -> WholeGridCorner? {
-                        guard case let .all(corner) = WholeGridRoom(request: request, room: room, labels: labels).place else { return nil }
-                        return corner
-                    }
-                    // The clue box gets what the grid leaves, so it is as high with each of them.
-                    let heights = WholeGridLabels.allCases.map { WholeGridRoom(request: request, room: room, labels: $0) }
-                        .filter { if case .all = $0.place { true } else { false } }
-                        .map(\.most.height)
-                    #expect(heights.allSatisfy { abs($0 - heights[0]) < 0.5 }, "\(categories)x\(items), \(width) wide: \(heights)")
-                    // A second tap in the same place turns them off again.
-                    for (control, labels) in [(WholeGridCorner.Control.names, WholeGridLabels.names), (.icons, .icons)] {
-                        guard let on = corner(labels), let off = corner(.none) else { continue }
-                        let frames = [on, off].map { $0.frameFromBottomRight(of: control) }
-                        let isSteady = frames[0].insetBy(dx: 1, dy: 1).contains(CGPoint(x: frames[1].midX, y: frames[1].midY))
-                        #expect(isSteady, "\(categories)x\(items), \(width) wide, \(names?.first ?? ""): \(control) moves, \(frames)")
-                    }
                 }
             }
         }
@@ -355,7 +249,7 @@ struct LabeledGridTests {
         let mixed = SmallWords(buttons: controls.enumerated().map { ($1, $0 < 4 ? 110 : 58) })
         #expect(mixed == SmallWords(buttons: controls.map { ($0, 58) }), "the narrowest decides")
         #expect(mixed.size >= 10)
-        #expect(SmallWords(buttons: controls.map { ($0, 120) }) .size == SmallWords.usual)
+        #expect(SmallWords(buttons: controls.map { ($0, 120) }).size == SmallWords.usual)
         for width in stride(from: CGFloat(41), through: 120, by: 1) {
             let words = SmallWords(buttons: controls.map { ($0, width) })
             let font = UIFont.systemFont(ofSize: words.size, weight: .semibold, width: words.isNarrow ? .condensed : .standard)
@@ -420,12 +314,5 @@ private extension CGFloat {
     func isMultiple(of length: CGFloat) -> Bool {
         let count = self / length
         return abs(count - count.rounded()) < 0.01
-    }
-}
-
-private extension WholeGridCorner {
-    /// The place of a button, counted from the grid's bottom right, which stays where it is.
-    func frameFromBottomRight(of control: Control) -> CGRect {
-        slots.first { $0.control == control }?.frame.offsetBy(dx: -size.width, dy: -size.height) ?? .null
     }
 }

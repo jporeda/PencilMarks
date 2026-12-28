@@ -84,20 +84,21 @@ private struct AllCluesDone: View {
 /// Goes to the page with every clue, done or not.
 private struct AllCluesButton: View {
     let action: () -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         Button(action: action) {
             Text("All Clues")
                 .font(.subheadline.weight(.semibold))
                 .fixedSize()
-                .foregroundStyle(PageColor.link)
+                .foregroundStyle(isOff ? PageColor.off : PageColor.link)
                 .padding(.horizontal, 14)
                 .frame(height: 36)
-                .background(PageColor.soft, in: .rect(cornerRadius: 12))
+                .background(isOff ? PageColor.offBack : PageColor.soft, in: .rect(cornerRadius: 12))
                 .frame(height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .padding(.trailing, 6)
     }
 }
@@ -106,6 +107,7 @@ private struct AllCluesButton: View {
 private struct ClueWays: View {
     let session: GridPuzzleSession
     let onAllClues: () -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         AllCluesButton(action: onAllClues)
@@ -118,11 +120,11 @@ private struct ClueWays: View {
         return Button { session.stepClue(by: step) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isPossible ? PageColor.link : PageColor.quietText)
+                .foregroundStyle(isOff ? PageColor.off : isPossible ? PageColor.link : PageColor.quietText)
                 .frame(width: ClueBoxMetrics.button, height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .disabled(!isPossible)
         .accessibilityLabel(label)
     }
@@ -138,6 +140,7 @@ private struct OneClue: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The end of the clue was asked for with the arrow beside it.
     @State private var isAtEnd = false
+    @Environment(\.areControlsOff) private var isOff
 
     private enum Part { case start, end }
 
@@ -198,11 +201,11 @@ private struct OneClue: View {
         } label: {
             Image(systemName: isAtEnd ? "chevron.up" : "chevron.down")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(PageColor.link)
+                .foregroundStyle(isOff ? PageColor.off : PageColor.link)
                 .frame(width: ClueBoxMetrics.circle, height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityLabel(isAtEnd ? "Start of the \(clue.kind.name)" : "Rest of the \(clue.kind.name)")
     }
 
@@ -223,7 +226,7 @@ private struct OneClue: View {
             .frame(maxWidth: .infinity, minHeight: ClueBoxMetrics.button, alignment: .topLeading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityLabel("\(clue.kind.name) \(number) of \(session.clues.count): \(clue.text)")
         .accessibilityValue([clue.stateWord, clue.note].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityHint("Opens its section of the grid")
@@ -235,6 +238,7 @@ private struct OneClue: View {
 private struct ClueSectionButton: View {
     let session: GridPuzzleSession
     let clue: Clue
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         let sections = session.sections(of: clue)
@@ -247,11 +251,11 @@ private struct ClueSectionButton: View {
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
                 }
-                .foregroundStyle(PageColor.link)
+                .foregroundStyle(isOff ? PageColor.off : PageColor.link)
                 .frame(width: ClueBoxMetrics.button, height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ControlButtonStyle())
             .accessibilityLabel("Next Section of This \(clue.kind.name)")
             .accessibilityValue(place.map { "\(session.definition.sectionName(sections[$0])), \($0 + 1) of \(sections.count)" }
                                 ?? "\(sections.count) sections")
@@ -265,6 +269,7 @@ private struct ClueCircle: View {
     let session: GridPuzzleSession
     let clue: Clue
     let number: Int
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         Button {
@@ -272,10 +277,11 @@ private struct ClueCircle: View {
         } label: {
             ClueStateSymbol(state: clue.state.shown)
                 .font(.title2)
+                .grayscale(isOff ? 1 : 0)
                 .frame(width: ClueBoxMetrics.circle, height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .changesPuzzle(session)
         .accessibilityLabel("Clue \(number) done")
         .accessibilityValue(clue.state.shown.word)

@@ -29,14 +29,15 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
 
     func testReturnIsAtTheBottomAndCluesAreAddedFromTheTop() throws {
         let driver = try AppDriver.open(.garden())
-        driver.tap("Ada")
-        let back = driver.app.buttons["Return"]
-        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        driver.openNamePage("Ada")
+        // All Clues is under this page, with a Return of its own in the same place.
+        driver.checkSays("Properties")
+        let back = driver.app.buttons.matching(identifier: "Return").allElementsBoundByIndex.first { $0.isHittable } ?? driver.app.buttons["Return"]
         XCTAssertGreaterThan(back.frame.minY, driver.app.frame.height * 0.8)
         XCTAssertGreaterThan(back.frame.width, driver.app.frame.width * 0.85)
-        XCTAssertFalse(driver.app.buttons["Add Clues or Statements"].exists)
+        XCTAssertFalse(driver.app.buttons["Add Clues or Statements"].isHittable)
         driver.tap("Return")
-        driver.tap("All Clues")
+        XCTAssertTrue(driver.app.buttons["Add Clues or Statements"].waitForExistence(timeout: 10))
         XCTAssertLessThan(driver.app.buttons["Add Clues or Statements"].frame.maxY, driver.app.frame.height * 0.2)
         XCTAssertFalse(driver.app.buttons["Type Clues"].exists)
         driver.choose("Type Clues", from: "Add Clues or Statements")

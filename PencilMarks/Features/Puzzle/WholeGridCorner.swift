@@ -3,19 +3,23 @@
 
 import CoreGraphics
 
-/// The ten buttons and four arrows in the empty corner, each as large as can
-/// be. Every step of the staircase is cut into rows of cells, and of all the
-/// ways to get fourteen cells the one whose smallest is largest is taken. The grid
-/// never gives way to them. The arrows are placed like those of a keyboard, at
-/// the bottom right by the thumb.
+/// Zoom and nine smaller places in the empty corner, each as large as can
+/// be. The lowest step of the staircase is cut into cells, of which Zoom takes a
+/// block, and the steps over it into rows. Of all the ways to get nine cells
+/// beside Zoom, the one whose smallest is largest is taken. The grid never
+/// gives way to them.
+///
+/// The bottom right is the only place that stays under the finger when the
+/// names change the size of the grid. `WholeGridPlaces.swift` says what is where.
 struct WholeGridCorner: Equatable {
+    /// The buttons, which also name the ten places: each by the button it is arranged for.
     enum Control: CaseIterable {
-        case clues, matches, notes, category, highlight, crossOut, tool, zoom, icons, names
+        case clues, matches, notes, category, highlight, crossOut, undo, tool, labels, zoom
     }
 
     struct Slot: Equatable, Identifiable {
         let control: Control
-        /// From the top left of the corner's `size`.
+        /// From the top left of the box around all buttons.
         let frame: CGRect
         var id: Control { control }
     }
@@ -29,18 +33,8 @@ struct WholeGridCorner: Equatable {
         var beside: CGFloat = 0
     }
 
-    /// How a step is cut: rows of one height, of which the lower can have one more cell.
-    private struct Cut {
-        var rows: Int
-        var cells: Int
-
-        func columns(in row: Int) -> Int { cells / rows + (row >= rows - cells % rows ? 1 : 0) }
-        /// The arrows need two rows with the same three columns.
-        var hasRoomForArrows: Bool { rows >= 2 && columns(in: rows - 1) >= 3 && columns(in: rows - 2) == columns(in: rows - 1) }
-    }
-
+    /// All ten places.
     let slots: [Slot]
-    let arrows: [SectionDirection: CGRect]
     /// The box around everything, at the grid's bottom right.
     let size: CGSize
 
@@ -49,39 +43,82 @@ struct WholeGridCorner: Equatable {
     static let clear: CGFloat = 4
     /// Where a button would be narrower or lower, they are all under the grid.
     private static let least: CGFloat = 30
-    private static let cells = Control.allCases.count + SectionDirection.allCases.count
+    /// What a finger needs. Smaller buttons count for less.
+    private static let finger: CGFloat = 44
+    /// Zoom is at least so many times as large as any other button.
+    private static let zoomShare: CGFloat = 1.5
 
     /// Nil when the buttons would be too small to hit.
     ///
     /// `others` are the rooms with the other labels on. All of them get the same
-    /// arrangement, so Names and Icons move as little as can be.
+    /// arrangement, so the buttons move as little as can be.
     init?(room: Room, others: [Room] = [], textScale: CGFloat) {
         let count = room.columns - 1
         guard (1...4).contains(count), room.part.width > 0, room.part.height > 0 else { return nil }
         let all = ([room] + others).map(Self.steps)
-        guard let best = Self.arrangements(steps: count).max(by: { Self.smallest($0, in: all) < Self.smallest($1, in: all) }),
-              Self.smallest(best, in: all) >= Self.least * max(1, textScale) else { return nil }
-        let steps = Self.steps(room)
-        size = CGSize(width: steps[count - 1].width, height: steps[count - 1].maxY)
-        // The arrows, with Icons and Zoom at both sides of the upper one.
-        let bottom = best[count - 1], low = bottom.rows - 1, right = bottom.columns(in: low) - 1
-        func cell(_ row: Int, _ column: Int) -> CGRect { Self.cell(row: row, column: column, of: bottom, in: steps[count - 1]) }
-        arrows = [.up: cell(low - 1, right - 1), .left: cell(low, right - 2), .down: cell(low, right - 1), .right: cell(low, right)]
-        // The rest from the thumb upwards: row by row, each from the right.
-        var free: [CGRect] = []
-        for step in (0..<count).reversed() {
-            for row in (0..<best[step].rows).reversed() {
-                for column in (0..<best[step].columns(in: row)).reversed() where step < count - 1 || row < low - 1 || column < right - 2 {
-                    free.append(Self.cell(row: row, column: column, of: best[step], in: steps[step]))
-                }
-            }
-        }
-        slots = [Slot(control: .zoom, frame: cell(low - 1, right)), Slot(control: .icons, frame: cell(low - 1, right - 2))]
-            + zip([Control.tool, .names, .crossOut, .highlight, .category, .notes, .matches, .clues], free).map { Slot(control: $0, frame: $1) }
+        guard let best = Self.best(in: all, steps: count) else { return nil }
+        let cells = Self.cells(best, in: Self.steps(room))
+        guard all.allSatisfy({ steps in
+            Self.cells(best, in: steps).free.allSatisfy { min($0.width, $0.height) >= Self.least * max(1, textScale) }
+        }) else { return nil }
+        let lowest = Self.steps(room)[count - 1]
+        size = CGSize(width: lowest.width, height: lowest.maxY)
+        slots = [Slot(control: .zoom, frame: cells.zoom)] + Self.placed(cells.free)
     }
 
+    /// Gives each cell its button, from the thumb upwards. Undo is beside what taps do.
+    private static func placed(_ cells: [CGRect]) -> [Slot] {
+        guard cells.count == Control.allCases.count - 1 else { return [] }
+        let tool = cells[1]
+        var rest = Array(cells.dropFirst(2))
+        let undo = rest.remove(at: rest.firstIndex { touches($0, tool) } ?? 0)
+        return [Slot(control: .labels, frame: cells[0]), Slot(control: .tool, frame: tool), Slot(control: .undo, frame: undo)]
+            + zip([Control.crossOut, .highlight, .category, .notes, .matches, .clues], rest).map { Slot(control: $0, frame: $1) }
+    }
+
+    /// Whether two cells are side by side or one over the other.
+    static func touches(_ one: CGRect, _ other: CGRect) -> Bool {
+        let shared = one.insetBy(dx: -between, dy: -between).intersection(other.insetBy(dx: -between, dy: -between))
+        return !shared.isNull && max(shared.width, shared.height) > between * 2 + 1
+    }
+}
+
+// MARK: - The arrangements
+
+private extension WholeGridCorner {
+    /// How a step over the lowest is cut: rows of one height, of which the lower can have one more cell.
+    struct Cut {
+        var rows: Int
+        var cells: Int
+
+        func columns(in row: Int) -> Int { cells / rows + (row >= rows - cells % rows ? 1 : 0) }
+    }
+
+    /// How the lowest step is cut: cells of one size, of which Zoom takes a block.
+    struct Base {
+        var rows: Int
+        var columns: Int
+        var zoomRows: Int
+        var zoomColumns: Int
+        /// Zoom fills the step's left side. Otherwise it is at the right, over the bottom row.
+        var isZoomLeft = false
+
+        var free: Int { rows * columns - zoomRows * zoomColumns }
+
+        func isZoom(_ row: Int, _ column: Int) -> Bool {
+            isZoomLeft ? column < zoomColumns
+                : row < rows - 1 && row >= rows - 1 - zoomRows && column >= columns - zoomColumns
+        }
+
+        /// How much this shape is liked: Zoom over a row for the thumb, and of four cells or more,
+        /// unless another makes the small buttons clearly larger.
+        var liking: CGFloat { isZoomLeft ? 0.87 : zoomRows * zoomColumns < 4 ? 0.85 : 1 }
+    }
+
+    typealias Arrangement = (upper: [Cut], base: Base)
+
     /// The boxes of the staircase's steps, from the top. Each is a section wider than the one over it.
-    private static func steps(_ room: Room) -> [CGRect] {
+    static func steps(_ room: Room) -> [CGRect] {
         let part = room.part, count = room.columns - 1
         let width = part.width * CGFloat(count) + room.beside - clear
         return (0..<count).map { step in
@@ -90,40 +127,87 @@ struct WholeGridCorner: Equatable {
         }
     }
 
-    /// Every way to cut the steps into as many cells as there are buttons. The
-    /// lowest step has room for the arrows; one over it can stay empty.
-    private static func arrangements(steps: Int) -> [[Cut]] {
-        func cuts(_ step: Int, _ left: Int) -> [[Cut]] {
-            if step < 0 { return left == 0 ? [[]] : [] }
-            let isLowest = step == steps - 1
-            var found: [[Cut]] = isLowest ? [] : cuts(step - 1, left).map { $0 + [Cut(rows: 0, cells: 0)] }
-            for rows in 1...5 where rows <= left {
-                for own in rows...left {
-                    let cut = Cut(rows: rows, cells: own)
-                    if own > rows * 6 || isLowest && !cut.hasRoomForArrows { continue }
-                    found += cuts(step - 1, left - own).map { $0 + [cut] }
+    /// The arrangement whose smallest button is largest, in the room that has the least for it.
+    static func best(in rooms: [[CGRect]], steps: Int) -> Arrangement? {
+        let small = Control.allCases.count - 1
+        var best: (arrangement: Arrangement, score: CGFloat)?
+        for base in bases where base.free <= small {
+            // Without buttons above, only the lowest step counts: no arrangement with this one can be better.
+            guard score(([], base), in: rooms.map { [$0[steps - 1]] }) > best?.score ?? 0 else { continue }
+            for upper in cuts(steps - 2, small - base.free) {
+                let score = score((upper, base), in: rooms)
+                if score > best?.score ?? 0 { best = ((upper, base), score) }
+            }
+        }
+        return best?.arrangement
+    }
+
+    /// Every way to cut the lowest step that leaves room beside Zoom for the thumb's
+    /// buttons: three in the bottom row, or two at the right.
+    static let bases: [Base] = (2...7).flatMap { rows in
+        (3...7).flatMap { columns -> [Base] in
+            var found: [Base] = []
+            for zoomColumns in 2...columns {
+                for zoomRows in 1..<rows where zoomRows * zoomColumns >= 3 {
+                    found.append(Base(rows: rows, columns: columns, zoomRows: zoomRows, zoomColumns: zoomColumns))
+                }
+                if zoomColumns <= columns - 2 {
+                    found.append(Base(rows: rows, columns: columns, zoomRows: rows, zoomColumns: zoomColumns, isZoomLeft: true))
                 }
             }
             return found
         }
-        return cuts(steps - 1, cells)
     }
 
-    /// The size of the smallest button, in the room that has the least for it: the
-    /// side of a square as large as it is, but not much more than its shorter side.
-    private static func smallest(_ cuts: [Cut], in rooms: [[CGRect]]) -> CGFloat {
-        var least = CGFloat.infinity
-        for steps in rooms {
-            for (cut, step) in zip(cuts, steps) where cut.cells > 0 {
-                let size = cell(row: cut.rows - 1, column: 0, of: cut, in: step).size
-                least = min(least, (size.width * size.height).squareRoot(), min(size.width, size.height) * 1.2)
+    /// Every way to cut the steps from the top down to `step` into so many cells. One can stay empty.
+    static func cuts(_ step: Int, _ left: Int) -> [[Cut]] {
+        if step < 0 { return left == 0 ? [[]] : [] }
+        var found = cuts(step - 1, left).map { $0 + [Cut(rows: 0, cells: 0)] }
+        guard left > 0 else { return found }
+        for rows in 1...min(5, left) {
+            for own in rows...left where own <= rows * 6 {
+                found += cuts(step - 1, left - own).map { $0 + [Cut(rows: rows, cells: own)] }
             }
         }
-        return least
+        return found
     }
 
-    private static func cell(row: Int, column: Int, of cut: Cut, in step: CGRect) -> CGRect {
-        let width = (step.width + between) / CGFloat(cut.columns(in: row)), height = (step.height + between) / CGFloat(cut.rows)
+    /// The size of the smallest button: the side of a square as large as it is, but not much
+    /// more than its shorter side, and less for one too small for a finger. 0 where Zoom isn't clearly the largest.
+    static func score(_ arrangement: Arrangement, in rooms: [[CGRect]]) -> CGFloat {
+        var least = CGFloat.infinity
+        for steps in rooms {
+            let cells = cells(arrangement, in: steps), zoom = cells.zoom.width * cells.zoom.height
+            for cell in cells.free {
+                let area = cell.width * cell.height, side = min(cell.width, cell.height)
+                guard side > 0, zoom >= area * zoomShare else { return 0 }
+                least = min(least, min(area.squareRoot(), side * 1.2) * min(1, side / finger))
+            }
+        }
+        return least * arrangement.base.liking
+    }
+
+    /// Zoom's block and the other cells, those from the thumb upwards: row by row, each from the right.
+    static func cells(_ arrangement: Arrangement, in steps: [CGRect]) -> (zoom: CGRect, free: [CGRect]) {
+        let base = arrangement.base
+        var zoom = CGRect.null, free: [CGRect] = []
+        for row in (0..<base.rows).reversed() {
+            for column in (0..<base.columns).reversed() {
+                let frame = cell(row: row, column: column, rows: base.rows, columns: base.columns, in: steps[steps.count - 1])
+                if base.isZoom(row, column) { zoom = zoom.union(frame) } else { free.append(frame) }
+            }
+        }
+        for (cut, step) in zip(arrangement.upper, steps).reversed() {
+            for row in (0..<cut.rows).reversed() {
+                let columns = cut.columns(in: row)
+                free += (0..<columns).reversed().map { cell(row: row, column: $0, rows: cut.rows, columns: columns, in: step) }
+            }
+        }
+        return (zoom, free)
+    }
+
+    static func cell(row: Int, column: Int, rows: Int, columns: Int, in step: CGRect) -> CGRect {
+        let width = (step.width + between) / CGFloat(columns), height = (step.height + between) / CGFloat(rows)
         return CGRect(x: step.minX + width * CGFloat(column), y: step.minY + height * CGFloat(row),
                       width: width - between, height: height - between)
     }

@@ -177,6 +177,44 @@ struct AppDriver {
         checkRunning("pasting into \(label)", file: file, line: line)
     }
 
+    /// The page about one name, by way of All Clues.
+    func openNamePage(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap("All Clues", file: file, line: line)
+        tap("Find a Name", file: file, line: line)
+        tap(name, file: file, line: line)
+    }
+
+    /// An item's card on the Category page, which says its values after its name.
+    func card(_ item: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", item, item + ", ")).firstMatch
+    }
+
+    /// Items in the order their cards are in, from the top.
+    func cards(_ items: [String]) -> [String] {
+        XCTAssertTrue(items.first.map { card($0).waitForExistence(timeout: 10) } ?? false, onScreen)
+        return items.sorted { card($0).frame.minY < card($1).frame.minY }
+    }
+
+    /// On the whole grid: chooses a section to zoom in on.
+    func zoom(to section: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap("Zoom", file: file, line: line)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", section + ", ")), named: section, file: file, line: line)
+        XCTAssertTrue(app.buttons["Whole Grid"].waitForExistence(timeout: 10), "\(section) didn't open. \(onScreen)", file: file, line: line)
+    }
+
+    /// The three choices of what is beside the whole grid, in their order.
+    static let labels = ["Titles", "Icons", "Names"]
+
+    /// Which of them is on.
+    var shownLabels: [String] { Self.labels.filter { app.buttons[$0].firstMatch.isSelected } }
+
+    /// Chooses what is beside the whole grid. A tap on the one that is on would go to the next.
+    func showLabels(_ wanted: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.buttons[wanted].firstMatch.waitForExistence(timeout: 10), file: file, line: line)
+        if shownLabels != [wanted] { app.buttons[wanted].firstMatch.tap() }
+        XCTAssertEqual(shownLabels, [wanted], file: file, line: line)
+    }
+
     /// The first button whose label starts this way.
     func button(startingWith label: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch

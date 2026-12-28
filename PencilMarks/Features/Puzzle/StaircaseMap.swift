@@ -35,12 +35,12 @@ struct StaircaseBoxes {
     }
 }
 
-/// The grid's sections as small boxes: the open one filled in, those with a
+/// The grid's sections as small boxes: the open one, if it is given, filled in, those with a
 /// name of the clue being read outlined in orange, and those where its names
 /// cross in pink, which are also tinted so that it doesn't depend on the color.
 struct StaircasePicture: View {
     let definition: GridDefinition
-    let open: GridBlock
+    let open: GridBlock?
     let highlighted: Set<GridBlock>
     let crossing: Set<GridBlock>
     /// Boxes as wide and high as there is room for, rather than square ones.
@@ -75,13 +75,14 @@ struct StaircasePicture: View {
 }
 
 /// The map in the empty corner of a sliding grid, in the part of it most in
-/// view: tapping a section there opens it.
+/// view: tapping a section there goes to it.
 struct StaircaseCornerMap: View {
     let session: GridPuzzleSession
     let layout: LabeledGridLayout
     /// How much of the squares shows, and how far they have slid.
     let view: CGSize
     let scroll: BoardScrollState
+    let onChoose: (GridBlock) -> Void
 
     /// The space between the map and the sections beside it.
     private static let clear = WholeGridCorner.clear
@@ -98,18 +99,17 @@ struct StaircaseCornerMap: View {
     private var map: some View {
         GeometryReader { proxy in
             let definition = session.definition
-            StaircasePicture(definition: definition, open: session.place.section, highlighted: session.highlightedSections,
+            StaircasePicture(definition: definition, open: nil, highlighted: session.highlightedSections,
                              crossing: session.crossingSections, fills: true)
                 .contentShape(.rect)
                 .onTapGesture { point in
                     let boxes = StaircaseBoxes(definition: definition, filling: proxy.size)
-                    if let section = boxes.section(at: point) { session.open(section) }
+                    if let section = boxes.section(at: point) { onChoose(section) }
                 }
         }
         .padding(8)
         .background(PageColor.card, in: .rect(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Map of the grid")
-        .accessibilityValue("\(session.definition.sectionName(session.place.section)) is open")
     }
 }

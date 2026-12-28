@@ -14,6 +14,39 @@ enum WholeGridLabels: String, CaseIterable {
     /// Where it is remembered whether one section shows its categories' names.
     static let titlesKey = "sectionShowsTitles"
 
+    /// All three in the order they are offered, with the least beside the grid first.
+    static let round: [WholeGridLabels] = [.none, .icons, .names]
+
+    /// What tapping one of the three leaves on: that one, or the next when it was on already.
+    func choosing(_ choice: WholeGridLabels) -> WholeGridLabels { self == choice ? next : choice }
+
+    /// The next of the three, and after names titles only again.
+    var next: WholeGridLabels {
+        switch self {
+        case .none: .icons
+        case .icons: .names
+        case .names: .none
+        }
+    }
+
+    /// What shows, on its button.
+    var word: String {
+        switch self {
+        case .none: "Titles"
+        case .icons: "Icons"
+        case .names: "Names"
+        }
+    }
+
+    /// What shows, for VoiceOver.
+    var spoken: String {
+        switch self {
+        case .none: "Titles only"
+        case .icons: "Titles and icons"
+        case .names: "Titles and names"
+        }
+    }
+
     /// What tapping a button leaves on: the other one goes off, and the one that is on goes off.
     func tapping(_ button: WholeGridLabels) -> WholeGridLabels { self == button ? .none : button }
 }
@@ -78,6 +111,11 @@ struct LabeledGridLayout: Equatable {
         if left + squares.width > page.width + 0.5 { square = max(square, filling(page.width - left)) }
     }
 
+    /// The same grid with every section in view, however small its squares, and only titles beside it.
+    static func everySection(of definition: GridDefinition, page: CGSize) -> LabeledGridLayout {
+        Sizes(definition: definition, labels: .none, textScale: 1).everySection(in: page)
+    }
+
     /// Rounded down to a pixel of the sharpest screens.
     private static func down(_ length: CGFloat) -> CGFloat { (length * 3).rounded(.down) / 3 }
 
@@ -105,10 +143,19 @@ struct LabeledGridLayout: Equatable {
     /// at the edge is cut in half before the squares slide.
     func view(in room: CGSize) -> CGSize {
         func whole(_ length: CGFloat, _ square: CGFloat, _ all: CGFloat) -> CGFloat {
-            max(0, min(all, (length / square + 0.001).rounded(.down) * square))
+            let squares = (length / square + 0.001).rounded(.down) * square
+            // All of them, though sums of measured sizes differ in their last digits.
+            return squares > all - 0.5 ? all : max(0, squares)
         }
         return CGSize(width: whole(room.width - left, square, squares.width),
                       height: whole(room.height - head, row, squares.height))
+    }
+
+    /// The part of a section's edge that is in view, from `start` to `end`: all of it opens the section's
+    /// category when there are only titles. Nil when none is.
+    static func titleTarget(at index: Int, part: CGFloat, offset: CGFloat, room: CGFloat) -> (start: CGFloat, end: CGFloat)? {
+        let start = max(0, part * CGFloat(index) - offset), end = min(room, part * CGFloat(index + 1) - offset)
+        return end - start >= 1 ? (start, end) : nil
     }
 
     /// Whether a title shows: not while less of its section is in view than the title needs.
@@ -175,6 +222,47 @@ struct LabeledGridLayout: Equatable {
                        y: moved(now.y, frame.minY, frame.maxY, room.height, whole.height))
     }
 
+    /// How much of a frame is in view, from 0 to 1.
+    static func share(of frame: CGRect, shownAt offset: CGPoint, in room: CGSize) -> CGFloat {
+        let seen = frame.intersection(CGRect(origin: offset, size: room))
+        return seen.isNull || frame.isEmpty ? 0 : seen.width * seen.height / (frame.width * frame.height)
+    }
+
+    /// Where to slide to for the open section: nowhere while half of it or more is in view.
+    static func offset(returningTo frame: CGRect, in room: CGSize, of whole: CGSize, from now: CGPoint) -> CGPoint {
+        share(of: frame, shownAt: now, in: room) >= 0.5 ? now : offset(revealing: frame, in: room, of: whole, from: now)
+    }
+
+    /// Where to slide to for squares of one section: nowhere while they are all in view, or else to the
+    /// section, and as far as the first of them where the section is larger than the room.
+    static func offset(showing squares: [CGRect], of section: CGRect?, in room: CGSize, of whole: CGSize, from now: CGPoint) -> CGPoint {
+        guard let first = squares.first, let section, squares.contains(where: { share(of: $0, shownAt: now, in: room) < 0.98 }) else { return now }
+        let offset = offset(revealing: section, in: room, of: whole, from: now)
+        return share(of: first, shownAt: offset, in: room) < 0.98 ? self.offset(revealing: first, in: room, of: whole, from: offset) : offset
+    }
+
+    /// The square at the top left of what is in view, counted from the first.
+    func firstSquare(at offset: CGPoint) -> CGPoint {
+        CGPoint(x: (offset.x / square).rounded(), y: (offset.y / row).rounded())
+    }
+
+    /// Where a square is at the top left, or as near to it as the squares go.
+    func offset(ofFirst first: CGPoint, view: CGSize) -> CGPoint {
+        CGPoint(x: min(first.x * square, max(0, squares.width - view.width)), y: min(first.y * row, max(0, squares.height - view.height)))
+    }
+
+    /// The largest size at which names fit a width on one line, or else on two; the smallest
+    /// on as many as they need when neither fits.
+    static func fitting(_ names: [String], width: CGFloat) -> (size: CGFloat, lines: Int) {
+        for lines in 1...2 {
+            for size in stride(from: usualFont, through: leastFont, by: -1)
+            where BoardTextFitting.minimalWidth(for: names, lines: lines, text: BoardFonts.measurer(size: size)) <= width {
+                return (size, lines)
+            }
+        }
+        return (leastFont, 2)
+    }
+
     // MARK: Sizes
 
     /// Tries sizes for one puzzle.
@@ -219,6 +307,19 @@ struct LabeledGridLayout: Equatable {
             let wrapped = fonts.lazy.compactMap { layout(font: $0, sideLines: 2) }.first
             guard let wrapped, wrapped.square > (plain?.square ?? 0) * 1.1 else { return plain }
             return wrapped
+        }
+
+        /// Every section in the page.
+        func everySection(in page: CGSize) -> LabeledGridLayout {
+            let names = definition.categories.map(\.name)
+            // The room beside a title of two lines, the most it can take.
+            let most = title(lines: 2, size: titleSize).band
+            let title = LabeledGridLayout.fitting(names, width: (page.width - most) / CGFloat(columns) - 4)
+            var layout = LabeledGridLayout(square: 0, fontSize: 0, band: Bands(side: 0, top: 0),
+                                           title: self.title(lines: title.lines, size: title.size), itemCount: items, columns: columns)
+            layout.square = max(1, (page.width - layout.left) / CGFloat(items * columns))
+            layout.row = max(1, (page.height - layout.head) / CGFloat(items * columns))
+            return layout
         }
 
         /// Comfortable sizes, for a grid that is larger than the page.

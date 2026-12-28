@@ -10,6 +10,8 @@ import SwiftUI
 @Observable
 final class BoardScrollState {
     var offset: CGPoint = .zero
+    /// Where the squares were when they left the screen, to come back to.
+    @ObservationIgnored var returning: CGPoint = .zero
 }
 
 /// One section of a puzzle's grid, or the whole of the smallest grids.
@@ -19,6 +21,8 @@ struct GridBoard: View {
     let icons: [ItemRef: ItemIcon]
     var letters: [ItemRef: String] = [:]
     let touch: BoardTouch
+    /// What Undo changed, to outline it.
+    let undone: UndoNotice
     /// Called with a name the person tapped.
     let onName: (ItemRef) -> Void
 
@@ -44,6 +48,7 @@ struct GridBoard: View {
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .onChange(of: session.place.section) { reveal(animated: false, fromTop: true) }
         .onChange(of: session.place.square) { reveal(animated: true, fromTop: false) }
+        .onChange(of: undone.count) { reveal(animated: true, fromTop: false) }
         .onAppear { reveal(animated: false, fromTop: false) }
     }
 
@@ -51,6 +56,7 @@ struct GridBoard: View {
     private var squares: some View {
         let axes = layout.scrolling
         let content = BoardSquares(session: session, geometry: layout.geometry, touch: touch, scrolling: axes)
+            .overlay { UndoOutlines(geometry: layout.geometry, undone: undone) }
         if axes.isEmpty {
             content
         } else {

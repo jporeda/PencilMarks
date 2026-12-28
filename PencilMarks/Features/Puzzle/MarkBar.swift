@@ -47,7 +47,7 @@ struct ToolMenu: View {
                 .controlBackground(PageColor.solid, isLarge: isLarge)
         }
         .menuOrder(.fixed)
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .changesPuzzle(session)
         .accessibilityLabel("What Taps Do")
         .accessibilityValue(chosen.title)
@@ -69,7 +69,7 @@ struct HighlightButton: View {
                 .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)
                 .controlBackground(isOn ? PageColor.shown : PageColor.card, isLarge: isLarge)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityHint(isOn ? "Clears the highlight of the names in the clue" : "Highlights the names in the clue")
     }
@@ -85,6 +85,7 @@ struct ControlLabel: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.smallWords) private var small
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         let scale = PuzzleRoom.buttonScale(textScale: PuzzleText.scale(typeSize))
@@ -102,6 +103,7 @@ struct ControlLabel: View {
         }
         .padding(.horizontal, small == nil ? 3 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(GreyWhenOff(isOff: isOff))
     }
 
     private func content(scale: CGFloat, isAlone: Bool) -> some View {
@@ -130,6 +132,16 @@ struct ControlLabel: View {
     }
 }
 
+/// Draws a control's words and symbol grey while it is off, and otherwise in the button's own color.
+private struct GreyWhenOff: ViewModifier {
+    let isOff: Bool
+
+    func body(content: Content) -> some View {
+        // Not one style for both: `.foreground` would be black, whatever the button chose.
+        if isOff { content.foregroundStyle(PageColor.off) } else { content }
+    }
+}
+
 extension View {
     /// The rounded shape of a button at the bottom of the screen.
     func controlBackground(_ color: Color, isLarge: Bool) -> some View {
@@ -141,10 +153,12 @@ private struct ControlBackground: ViewModifier {
     let color: Color
     let isLarge: Bool
     @Environment(\.smallWords) private var small
+    @Environment(\.areControlsOff) private var isOff
 
     func body(content: Content) -> some View {
         let round: CGFloat = isLarge ? 20 : small == nil ? 14 : 10
-        return content.background(color, in: .rect(cornerRadius: round))
+        let shown = !isOff ? color : color == PageColor.shown ? PageColor.offShown : PageColor.offBack
+        return content.background(shown, in: .rect(cornerRadius: round))
             .contentShape(Rectangle())
     }
 }

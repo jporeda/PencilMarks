@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The buttons and the arrows in two rows, which is the largest they can be.
 /// The arrows are placed like those of a keyboard; a puzzle played whole has
-/// none, and nothing to zoom out to. What is used least is in the grid's corner.
+/// none, and nothing to zoom out to. What is used least is in the grid's corner. One
+/// place in each row is empty, and keeps its size, until the owner gives it a use.
 struct ControlPanel: View {
     let session: GridPuzzleSession
     let height: CGFloat
@@ -14,10 +15,10 @@ struct ControlPanel: View {
     let isZoomShown: Bool
     /// Highlight is here where the grid's corner has no room for it.
     let hasHighlight: Bool
+    let undone: UndoNotice
     @Binding var tab: PuzzleTab
     /// The section's category names; nil for a whole grid, which always has them.
     let titles: TitlesButton.Titles?
-    let onCategory: () -> Void
     /// Goes to the whole grid, or from it to the open section.
     let onWholeGrid: () -> Void
 
@@ -31,7 +32,7 @@ struct ControlPanel: View {
                         PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
                         PartButton(part: .matches, symbol: "tablecells", tab: $tab)
                         PartButton(part: .notes, symbol: "note.text", tab: $tab)
-                        CategoryButton(action: onCategory)
+                        empty
                         if !isWholeGrid {
                             arrow(.up)
                             if isZoomShown { ZoomButton(session: session, action: onWholeGrid) } else { wholeGrid }
@@ -53,12 +54,14 @@ struct ControlPanel: View {
     /// What marks the grid and what shows in it, sharing the row beside the arrows.
     private var marking: some View {
         GeometryReader { proxy in
-            let count = 2 + (titles == nil ? 0 : 1) + (hasHighlight ? 1 : 0)
+            let count = 2 + (titles == nil ? 0 : 1) + (hasHighlight ? 1 : 0) + (isWholeGrid ? 1 : 0)
             let place = ControlPanelMetrics.place(width: proxy.size.width, columns: count)
             HStack(spacing: ControlPanelMetrics.gap) {
                 Group {
                     ToolMenu(session: session, isLarge: false)
-                    CrossOutButton(session: session)
+                    // With sections it is in their bar.
+                    if isWholeGrid { UndoButton(session: session, undone: undone) }
+                    empty
                     if let titles { TitlesButton(titles: titles) }
                     if hasHighlight { HighlightButton(session: session, isLarge: false) }
                 }
@@ -67,6 +70,9 @@ struct ControlPanel: View {
             .environment(\.smallWords, SmallWords(buttons: WholeGridCorner.Control.allCases.map { ($0, place) }))
         }
     }
+
+    /// A place without a button.
+    private var empty: some View { Color.clear.accessibilityHidden(true) }
 
     private func arrow(_ direction: SectionDirection) -> some View {
         SectionArrow(direction: direction, definition: session.definition, from: session.place.section, onMove: session.open)
@@ -78,7 +84,7 @@ struct ControlPanel: View {
                 .foregroundStyle(PageColor.link)
                 .controlBackground(PageColor.card, isLarge: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityHint("Shows every section")
     }
 }
@@ -100,7 +106,7 @@ struct TitlesButton: View {
                 .foregroundStyle(titles.areShown ? PageColor.shownText : titles.haveRoom ? PageColor.link : PageColor.quietText)
                 .controlBackground(titles.areShown ? PageColor.shown : PageColor.card, isLarge: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .disabled(!titles.haveRoom)
         .accessibilityLabel("Category Titles")
         .accessibilityInputLabels(["Titles", "Category Titles"])
@@ -109,7 +115,7 @@ struct TitlesButton: View {
     }
 }
 
-/// Goes from the whole grid to the open section.
+/// Goes from the whole grid to the open section, where larger text leaves no room to choose one.
 struct ZoomButton: View {
     let session: GridPuzzleSession
     let action: () -> Void
@@ -120,7 +126,7 @@ struct ZoomButton: View {
                 .foregroundStyle(PageColor.link)
                 .controlBackground(PageColor.card, isLarge: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityLabel("Zoom in on \(session.definition.sectionName(session.place.section))")
         .accessibilityInputLabels(["Zoom"])
         .accessibilityHint("Shows only this section")
@@ -141,7 +147,7 @@ struct PartButton: View {
                 .foregroundStyle(isShown ? PageColor.shownText : PageColor.link)
                 .controlBackground(isShown ? PageColor.shown : PageColor.card, isLarge: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlButtonStyle())
         .accessibilityAddTraits(isShown ? .isSelected : [])
         .accessibilityHint("Shows them above the grid")
     }
