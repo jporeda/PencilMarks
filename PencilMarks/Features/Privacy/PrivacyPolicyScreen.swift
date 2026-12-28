@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// The words of `PrivacyPolicy.md` with a Done button.
+/// The words of `PrivacyPolicy.md`, a link to the published copy, and a Done button.
 struct PrivacyPolicyScreen: View {
     let onClose: () -> Void
     private let policy = PolicyText.bundled()
@@ -15,13 +15,18 @@ struct PrivacyPolicyScreen: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             ForEach(Array(policy.blocks.enumerated()), id: \.offset) { PolicyBlock(block: $1) }
+                            webLink
                         }
                         .padding()
                         .frame(maxWidth: 680, alignment: .leading)
                         .frame(maxWidth: .infinity)
                     }
                 } else {
-                    ContentUnavailableView("The privacy policy couldn't be opened", systemImage: "exclamationmark.triangle")
+                    ContentUnavailableView {
+                        Label("The privacy policy couldn't be opened", systemImage: "exclamationmark.triangle")
+                    } actions: {
+                        webLink
+                    }
                 }
             }
             .navigationTitle("Privacy Policy")
@@ -30,6 +35,12 @@ struct PrivacyPolicyScreen: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: onClose) }
             }
         }
+    }
+
+    /// Opens the published copy in the browser. The App Store asks for a link in the app.
+    private var webLink: some View {
+        Link("View on the Web", destination: PolicyText.webAddress)
+            .frame(minHeight: 44)
     }
 }
 

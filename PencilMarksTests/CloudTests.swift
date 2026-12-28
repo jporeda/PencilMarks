@@ -117,6 +117,11 @@ struct CloudTests {
         #expect(policy.blocks.contains(.heading("Contact")))
     }
 
+    @Test func thePolicyLinksToThePublishedCopy() {
+        #expect(PolicyText.webAddress.absoluteString
+            == "https://github.com/jporeda/privacy-policies/blob/main/Pencil-Marks-Privacy.md")
+    }
+
     @Test func thePolicySaysWhatWaitsOnTheDeviceWhileAPuzzleIsPhotographed() throws {
         let policy = try #require(PolicyText.bundled())
         let about = "It does not keep the picture of the page. When you photograph a puzzle step by step, a photo you have taken waits on your device until the app has read it, and is deleted then. A small picture of a word the app couldn't read is kept until you have checked that page. These are not put in iCloud or in backups."

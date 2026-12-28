@@ -11,6 +11,9 @@ struct PolicyText: Equatable, Sendable {
         case bullet(String)
     }
 
+    /// Where the same policy is published, for reading it in a browser.
+    static let webAddress = URL(string: "https://github.com/jporeda/privacy-policies/blob/main/Pencil-Marks-Privacy.md")!
+
     /// The first heading.
     private(set) var title = ""
     private(set) var blocks: [Block] = []
