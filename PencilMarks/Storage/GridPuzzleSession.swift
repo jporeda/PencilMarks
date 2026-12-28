@@ -75,6 +75,9 @@ final class GridPuzzleSession {
     /// While it is set nothing changes here and nothing is saved.
     private(set) var lock: PuzzleLock?
 
+    /// This puzzle's own changes to its items, over what its series says.
+    private(set) var itemEdits: PuzzleItemEdits
+
     /// What taps do, until the person chooses something else.
     private(set) var tool: MarkTool = .everything
     /// Whether what the clue being read names is highlighted. Reading a
@@ -113,11 +116,13 @@ final class GridPuzzleSession {
         let loadedWork: GridWork
         let loadedHelp: HelpSettings
         let loadedClues: [Clue]
+        let loadedEdits: PuzzleItemEdits
         do {
             loadedDefinition = try decoder.decode(GridDefinition.self, from: record.definitionData)
             loadedWork = try decoder.decode(GridWork.self, from: record.workData)
             loadedHelp = try decoder.decode(HelpSettings.self, from: record.helpData)
             loadedClues = try decoder.decode([Clue].self, from: record.cluesData)
+            loadedEdits = try record.itemEditsData.map { try decoder.decode(PuzzleItemEdits.self, from: $0) } ?? PuzzleItemEdits()
         } catch {
             throw PuzzleStoreError(message: isNewer ? StoredFormat.cannotOpenMessage : "This puzzle's saved data couldn't be read.")
         }
@@ -134,6 +139,7 @@ final class GridPuzzleSession {
         work = loadedWork
         help = loadedHelp
         clues = loadedClues
+        itemEdits = loadedEdits
         title = record.title
         notes = record.notes
         isFinished = record.isFinished
@@ -257,13 +263,12 @@ final class GridPuzzleSession {
     /// Replaces the puzzle's name and its category and item names with
     /// those in an edited draft. The grid keeps its size, so every mark,
     /// clue and note stays as it is. Returns false, changing nothing, when
-    /// the draft has problems or is a different size. When the puzzle is in
-    /// a series, the series takes the changes in (`PuzzleStore.namesChanged`);
-    /// if that fails the names still count as saved and `saveError` says so.
+    /// the draft has problems or is a different size. The names change in
+    /// this puzzle only; its series keeps its own.
     @discardableResult
     func setNames(from draft: PuzzleDraft) -> Bool {
         guard canChange(), let renamed = definition.renamed(from: draft) else { return false }
-        let old = definition.categories
+        itemEdits.noteNewNames(from: definition.categories, to: renamed.categories)
         definition = renamed
         title = draft.cleaned.title
         readSubjects()
@@ -271,18 +276,14 @@ final class GridPuzzleSession {
         forgetCheck()
         status = nil
         save()
-        // The puzzle's own names are saved by now, so the edit stands. A
-        // series that could not take the change is reported like any other
-        // failed save, so the person can correct the name in the series.
-        if saveError == nil {
-            do {
-                try PuzzleStore(context: context).namesChanged(in: record, from: old)
-            } catch {
-                saveError = "The puzzle's names were saved, but its series couldn't be updated. "
-                    + "You can change the name in the series yourself. \(error.localizedDescription)"
-            }
-        }
         return true
+    }
+
+    /// Changes what this puzzle says about its items.
+    func setItemEdits(_ edits: PuzzleItemEdits) {
+        guard canChange(), edits != itemEdits else { return }
+        itemEdits = edits
+        save()
     }
 
     // MARK: Changes from another device
@@ -312,6 +313,7 @@ final class GridPuzzleSession {
         work = new.work
         help = new.help
         clues = new.clues
+        itemEdits = new.itemEdits
         notes = new.notes
         isFinished = new.isFinished
         evaluation = new.evaluation
@@ -352,6 +354,7 @@ final class GridPuzzleSession {
             record.workData = try encoder.encode(work)
             record.helpData = try encoder.encode(help)
             record.cluesData = try encoder.encode(clues)
+            record.itemEditsData = itemEdits.isEmpty ? nil : try encoder.encode(itemEdits)
             record.placeData = try encoder.encode(place)
             record.title = title
             record.notes = notes

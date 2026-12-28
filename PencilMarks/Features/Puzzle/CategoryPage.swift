@@ -6,14 +6,17 @@ import SwiftUI
 /// Opens at the people, or at the first category in a puzzle without any.
 struct CategoryPage: View {
     let session: GridPuzzleSession
+    /// Opens an item to change it.
+    let onEdit: (ItemRef) -> Void
     let onClose: () -> Void
 
     @State private var index: Int
     @State private var series: PuzzleSeries?
     @State private var isUnreadable = false
 
-    init(session: GridPuzzleSession, onClose: @escaping () -> Void) {
+    init(session: GridPuzzleSession, onEdit: @escaping (ItemRef) -> Void, onClose: @escaping () -> Void) {
         self.session = session
+        self.onEdit = onEdit
         self.onClose = onClose
         _index = State(initialValue: CategoryFacts.opening(in: session.definition.categories))
     }
@@ -21,17 +24,21 @@ struct CategoryPage: View {
     private var categories: [PuzzleCategory] { session.definition.categories }
 
     var body: some View {
-        let category = categories[index], list = series?.list(named: category.name)
+        let category = categories[index], list = session.list(ofCategory: index, in: series)
         let facts = CategoryFacts.list(of: category, in: list, puzzleFrom: session.record.createdAt)
-        let icons = LetterColors.icons(for: session.definition, known: icons)
+        let icons = LetterColors.icons(for: session.definition, known: session.icons(in: series))
         VStack(spacing: 0) {
             heading(category.name)
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(Array(facts.enumerated()), id: \.offset) { item, facts in
-                        card(facts, icon: icons[ItemRef(category: index, item: item)] ?? .suggested(for: facts.item))
+                        let ref = ItemRef(category: index, item: item)
+                        Button { onEdit(ref) } label: { card(facts, icon: icons[ref] ?? .suggested(for: facts.item)) }
+                            .buttonStyle(.plain)
+                            .changesPuzzle(session)
+                            .accessibilityHint("Changes it in this puzzle")
                     }
-                    if let note = note(for: category, in: list) { Text(note).quietText().frame(maxWidth: .infinity, alignment: .leading) }
+                    if let note = note(for: category) { Text(note).quietText().frame(maxWidth: .infinity, alignment: .leading) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -75,17 +82,20 @@ struct CategoryPage: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "pencil").foregroundStyle(PageColor.link).frame(minHeight: 34).accessibilityHidden(true)
         }
         .padding(12)
+        .foregroundStyle(Color.primary)
         .background(PageColor.card, in: .rect(cornerRadius: 16))
+        .contentShape(.rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
 
     /// Why no values show, when there are none.
-    private func note(for category: PuzzleCategory, in list: SeriesList?) -> String? {
+    private func note(for category: PuzzleCategory) -> String? {
         if isUnreadable { return NameProperties.unreadable.text }
-        guard let item = category.items.first else { return nil }
-        switch NameProperties(item: item, category: category.name, series: series, puzzleFrom: session.record.createdAt) {
+        guard !category.items.isEmpty else { return nil }
+        switch session.properties(of: ItemRef(category: index, item: 0), in: series) {
         case .noItem, .shown: return nil
         case let other: return other.text
         }
@@ -111,16 +121,7 @@ struct CategoryPage: View {
             .accessibilityValue(categories[next].name)
     }
 
-    private var icons: [ItemRef: ItemIcon] {
-        var icons: [ItemRef: ItemIcon] = [:]
-        for (place, category) in categories.enumerated() {
-            guard let list = series?.list(named: category.name) else { continue }
-            for (item, name) in category.items.enumerated() { icons[ItemRef(category: place, item: item)] = list.icon(for: name) }
-        }
-        return icons
-    }
-
     private func load() {
-        do { series = try PuzzleStore(context: session.context).series(for: session.record)?.series() } catch { isUnreadable = true }
+        do { series = try session.readSeries() } catch { isUnreadable = true }
     }
 }

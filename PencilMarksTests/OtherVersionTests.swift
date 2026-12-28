@@ -211,7 +211,7 @@ struct OtherVersionTests {
         var draft = PuzzleDraft(title: session.title, definition: session.definition)
         draft.categories[1].items[2] = "Scullery"
         #expect(session.setNames(from: draft))
-        #expect(session.saveError?.contains(StoredFormat.seriesMessage) == true)
+        #expect(session.saveError == nil, "nothing is said, as the series has no part in it")
         #expect(try RecordFields.savedSeries(series.id, in: container) == saved)
         #expect(try other.session(record.id).definition.categories[1].items[2] == "Scullery", "the puzzle's own names are saved")
     }

@@ -9,14 +9,14 @@ struct NamePage: View {
     let session: GridPuzzleSession
     let item: ItemRef
     var backTitle = "Back to Grid"
+    /// Opens the item to change it, at one of its values or at its name.
+    let onEdit: (ItemProperty.ID?) -> Void
     let onClose: () -> Void
     /// Goes to the grid, where the clue that was tapped is open.
     let onRead: () -> Void
 
-    @State private var editor: ListEditor?
-    @State private var state: NameProperties = .noSeries
-    @State private var filling: ItemProperty?
-    @State private var isAddingProperties = false
+    @State private var series: PuzzleSeries?
+    @State private var isUnreadable = false
     @State private var edit: ClueEdit?
     /// The heights where the properties can end with a row cut in half.
     @State private var rowMiddles: [ItemProperty.ID: CGFloat] = [:]
@@ -27,12 +27,12 @@ struct NamePage: View {
     private var name: String { session.definition.name(of: item) }
 
     var body: some View {
-        PuzzlePageFrame(title: name, isTyping: focus != nil || filling != nil, hasReturn: true, backTitle: backTitle, onClose: onClose) {
+        PuzzlePageFrame(title: name, isTyping: focus != nil, hasReturn: true, backTitle: backTitle, onClose: onClose) {
             Group {
                 if typeSize.isAccessibilitySize {
                     List {
                         Group {
-                            heading("Properties")
+                            propertiesHeading
                             properties
                             heading(cluesTitle)
                         }
@@ -53,28 +53,11 @@ struct NamePage: View {
             // Every change is already saved; this only closes the editor.
             if case let .editing(id, part) = old, new != old, edit?.id == id, edit?.part == part { edit = nil }
         }
-        .fullScreenCover(item: $filling) { property in
-            if let editor {
-                PropertyFillBox(editor: editor, walk: FillWalk([name], in: editor.list),
-                                note: "Changes here apply to every puzzle in \(editor.series.name).",
-                                opensAt: property.id) { filling = nil }
-                    .presentationBackground(.clear)
-            }
-        }
-        // The box appears in place; a full-screen cover would slide up.
-        .transaction(value: filling) { $0.disablesAnimations = true }
-        .sheet(isPresented: $isAddingProperties, onDismiss: load) {
-            if let editor {
-                NavigationStack {
-                    PropertiesPage(editor: editor)
-                }
-            }
-        }
     }
 
     private func halves(_ room: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading("Properties").padding(.horizontal, 16)
+            propertiesHeading.padding(.horizontal, 16)
             ScrollView {
                 properties
                     .padding(.horizontal, 16)
@@ -107,17 +90,23 @@ struct NamePage: View {
 
     // MARK: Properties
 
+    private var propertiesHeading: some View {
+        HStack {
+            heading("Properties")
+            Button("Edit Item", systemImage: "pencil") { onEdit(nil) }
+                .foregroundStyle(PageColor.link)
+                .frame(minHeight: 44)
+                .fixedSize()
+                .changesPuzzle(session)
+        }
+    }
+
     @ViewBuilder private var properties: some View {
+        let state = isUnreadable ? .unreadable : session.properties(of: item, in: series)
         if let text = state.text {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(text).quietText()
-                if case .empty = state {
-                    Button("Add Properties") { isAddingProperties = true }
-                        .buttonStyle(PageButtonStyle(kind: .soft))
-                }
-            }
-            .pageCard()
-        } else if let editor, let list = editor.list {
+            Text(text).quietText().pageCard()
+        } else {
+            let list = session.list(ofCategory: item.category, in: series)
             VStack(alignment: .leading, spacing: 8) {
                 VStack(spacing: 0) {
                     ForEach(list.properties) { property in
@@ -131,7 +120,7 @@ struct NamePage: View {
                     }
                 }
                 .background(PageColor.card, in: .rect(cornerRadius: 16))
-                Text("Kept in the series \(editor.series.name). These are not clues.").quietText()
+                Text("Changes stay in this puzzle. These are not clues.").quietText()
             }
         }
     }
@@ -139,7 +128,7 @@ struct NamePage: View {
     private func row(_ property: ItemProperty, value: String?) -> some View {
         let words = Text(value ?? ItemProperty.notFilledIn)
             .foregroundStyle(value == nil ? PageColor.quietText : Color.primary)
-        return Button { filling = property } label: {
+        return Button { onEdit(property.id) } label: {
             HStack(spacing: 12) {
                 nameAndValue(property.name, words)
                 Image(systemName: "pencil").foregroundStyle(PageColor.link)
@@ -149,7 +138,8 @@ struct NamePage: View {
         .buttonStyle(.plain)
         .accessibilityLabel(property.name)
         .accessibilityValue(value ?? ItemProperty.notFilledIn)
-        .accessibilityHint("Fills in or changes it")
+        .changesPuzzle(session)
+        .accessibilityHint("Fills in or changes it in this puzzle")
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.scrolled)).midY
         } action: { rowMiddles[property.id] = $0 }
     }
@@ -181,19 +171,8 @@ struct NamePage: View {
         }
     }
 
-    /// Reads the name's properties from the puzzle's series.
     private func load() {
-        let store = PuzzleStore(context: session.context)
-        let category = session.definition.categories[item.category].name
-        do {
-            let series = try store.series(for: session.record)?.series()
-            state = NameProperties(item: name, category: category, series: series, puzzleFrom: session.record.createdAt)
-            guard let series else { return }
-            editor = ListEditor(editor: SeriesEditor(context: session.context), series: series,
-                                listID: series.list(named: category)?.id)
-        } catch {
-            state = .unreadable
-        }
+        do { series = try session.readSeries() } catch { isUnreadable = true }
     }
 
     // MARK: Clues

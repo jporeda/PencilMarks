@@ -73,9 +73,9 @@ struct SeriesStorageTests {
         var names = PuzzleDraft(title: session.title, definition: session.definition)
         names.categories[0].items[0] = "Zed"
         #expect(session.setNames(from: names))
-        #expect(try series.series().lists[0].items == ["Zed", "Ben", "Cy"], "no other puzzle used the old name")
+        #expect(try series.series().lists[0].items == ["Ada", "Ben", "Cy"], "a name changed in a puzzle stays there")
         try store.add(puzzle, to: series)
-        #expect(try series.series().lists[0].items == ["Zed", "Ben", "Cy"], "adding again changes nothing")
+        #expect(try series.series().lists[0].items == ["Ada", "Ben", "Cy"], "adding again changes nothing")
 
         try store.removeFromSeries(puzzle)
         #expect(puzzle.seriesID == nil)

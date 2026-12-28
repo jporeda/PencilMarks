@@ -14,6 +14,8 @@ enum AllCluesTab: String, CaseIterable, Identifiable {
 /// Every clue of a puzzle, with its matches and notes one tap away.
 struct AllCluesPage: View {
     let session: GridPuzzleSession
+    /// Opens an item to change it, at one of its values or at its name.
+    let onEdit: (ItemRef, ItemProperty.ID?) -> Void
     /// Goes back to the grid. A clue or a match that was tapped is already open there.
     let onClose: () -> Void
 
@@ -28,8 +30,9 @@ struct AllCluesPage: View {
 
     /// Opens at `tab`. `isTypingClues` opens the field for typing clues at once.
     init(session: GridPuzzleSession, tab: AllCluesTab = .clues,
-         isTypingClues: Bool = false, onClose: @escaping () -> Void) {
+         isTypingClues: Bool = false, onEdit: @escaping (ItemRef, ItemProperty.ID?) -> Void, onClose: @escaping () -> Void) {
         self.session = session
+        self.onEdit = onEdit
         self.onClose = onClose
         _tab = State(initialValue: tab)
         _isTypingClues = State(initialValue: isTypingClues)
@@ -40,8 +43,8 @@ struct AllCluesPage: View {
         ZStack {
             page.accessibilityHidden(name != nil)
             if let name {
-                NamePage(session: session, item: name, backTitle: "All Clues", onClose: { self.name = nil },
-                         onRead: onClose)
+                NamePage(session: session, item: name, backTitle: "All Clues", onEdit: { onEdit(name, $0) },
+                         onClose: { self.name = nil }, onRead: onClose)
             }
         }
     }

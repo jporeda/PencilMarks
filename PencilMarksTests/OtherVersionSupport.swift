@@ -45,7 +45,7 @@ enum RecordFields {
         "cluesData": { $0.cluesData }, "definitionData": { $0.definitionData }, "workData": { $0.workData },
         "helpData": { $0.helpData }, "madeCluesData": { $0.madeCluesData }, "placeData": { $0.placeData },
         "summary": { $0.summary }, "seriesID": { $0.seriesID }, "folderID": { $0.folderID }, "tagIDs": { $0.tagIDs },
-        "archivedAt": { $0.archivedAt }, "formatVersion": { $0.formatVersion },
+        "archivedAt": { $0.archivedAt }, "formatVersion": { $0.formatVersion }, "itemEditsData": { $0.itemEditsData },
     ]
     /// The fields that put a puzzle in a folder, under tags or in the Archive.
     static let organizing: Set = ["folderID", "tagIDs", "archivedAt"]

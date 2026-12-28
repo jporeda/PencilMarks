@@ -130,7 +130,7 @@ to the home screen, whose Undo bar takes it back.
 `SeriesList`, or nothing, which screens call "Not filled in". The app
 offers names (`PropertySuggestions`), less those the person has removed
 (`RemovedSuggestions`, for every series), but never a value. Puzzles keep
-no copy; they show the series' current values. A property is archived
+no copy; they show the series' current values, with the puzzle's own changes over them. A property is archived
 rather than deleted (`ArchivedProperty`): its values stay in the
 `SeriesList`, and puzzles made before the archiving still show them
 (`SeriesList.archivedProperties(for:inPuzzleFrom:)`). The category sheet opens
@@ -164,15 +164,16 @@ box. `SeriesPuzzleForm.draft(withClues:)` starts the form from
 chosen series to `PuzzleStore.createGridPuzzle(from:in:)` through
 `RootView`. With a series chosen, two categories may not share a name.
 
-Editing a saved puzzle's names (`GridPuzzleSession.setNames`) calls
-`PuzzleStore.namesChanged`, which uses `PuzzleSeries.takeRenames`. Only
-names that changed, by position, reach the series: a corrected category
-or item name is corrected in the series too, unless another puzzle of the
-series still uses the old name, in which case the new name is added. A
-name left as it was does nothing, even when the series no longer has it,
-and a changed item whose category has no list does nothing. Names are
-never removed from a series this way. If the series can't be updated the
-puzzle's names are still saved and `saveError` says so.
+What is changed about an item from an open puzzle stays in that puzzle and
+never reaches its series. Names are the puzzle's own already
+(`GridPuzzleSession.setNames`); an icon and values are kept as
+`PuzzleItemEdits` in `PuzzleRecord.itemEditsData`, only where they differ,
+and laid over the series when the item is shown
+(`GridPuzzleSession.list(ofCategory:in:)`), so the rest still follows the
+series. The edits remember what the series calls a renamed item or
+category, which keeps its values. `PuzzleItemBox` is the box, opened from
+`CategoryPage` and `NamePage`; it can't delete, as the grid keeps its size.
+The edits are not in exported files.
 
 The stored shape changes only in ways SwiftData migrates by itself (a new
 optional field, a new record type). `SeriesMigrationTests` opens a store
@@ -533,7 +534,7 @@ included. Looking around still works, in memory only.
   and `removeFromSeries` refuse. The folder, tags and Archive are separate
   fields that are written one by one and never encoded with the rest, so
   organizing and deleting still work. For a series it covers the name and
-  lists: `updateSeries`, `namesChanged`, `merge` (when the puzzle would add a
+  lists: `updateSeries`, `merge` (when the puzzle would add a
   name) and the import refuse, with `StoredFormat.seriesMessage`. This
   version never sets the number. **The version of the app that first changes
   the format must raise `StoredFormat.current` and set the field to it

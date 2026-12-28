@@ -123,11 +123,13 @@ struct PuzzlePagesHostedTests {
         let item = ItemRef(category: 0, item: 0)
         let pages: [AnyView] = [
             AnyView(HelpPage(session: session, onClose: {})),
-            AnyView(AllCluesPage(session: session, onClose: {})),
-            AnyView(AllCluesPage(session: session, tab: .matches, onClose: {})),
-            AnyView(AllCluesPage(session: session, tab: .notes, onClose: {})),
-            AnyView(NamePage(session: session, item: item, onClose: {}, onRead: {})),
-            AnyView(ClueDetailPage(session: session, clueID: id, onClose: {}, onOpenAllClues: { _ in }))
+            AnyView(AllCluesPage(session: session, onEdit: { _, _ in }, onClose: {})),
+            AnyView(AllCluesPage(session: session, tab: .matches, onEdit: { _, _ in }, onClose: {})),
+            AnyView(AllCluesPage(session: session, tab: .notes, onEdit: { _, _ in }, onClose: {})),
+            AnyView(NamePage(session: session, item: item, onEdit: { _ in }, onClose: {}, onRead: {})),
+            AnyView(ClueDetailPage(session: session, clueID: id, onClose: {}, onOpenAllClues: { _ in })),
+            AnyView(CategoryPage(session: session, onEdit: { _ in }, onClose: {})),
+            AnyView(PuzzleItemBox(session: session, request: PuzzleItemRequest(item: item)) {})
         ]
         for page in pages {
             let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 568))

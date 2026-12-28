@@ -123,7 +123,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
             XCTAssertFalse(driver.app.buttons["Clue 1: Cy goes with Lantern."].exists)
             driver.value(of: "Age", is: "Not filled in")
             driver.tap("Eye color")
-            driver.checkSays("Changes here apply to every puzzle in Manor.")
+            driver.checkSays("Changes stay in this puzzle.")
             driver.type("Violet", into: "Eye color for Dot")
             driver.closeKeyboardIfLarge(isLargest)
             driver.tap("Save")
@@ -140,7 +140,7 @@ final class PuzzleWalkthroughTests: XCTestCase {
         }
     }
 
-    func testANameWithoutPropertiesSaysWhyAndCanGetSome() throws {
+    func testANameWithoutPropertiesSaysWhy() throws {
         let loose = try AppDriver.open(.garden())
         loose.tap("Ada")
         loose.checkSays("This puzzle is not in a series")
@@ -150,11 +150,11 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Ada")
         driver.checkSays("People has no properties yet.")
         driver.checkSays("No clues mention Ada")
-        driver.tap("Add Properties")
-        driver.tap("Add all 6 suggested properties")
-        driver.checkSays("Added 6 properties")
-        driver.tap("Save")
-        driver.value(of: "Left- or right-handed", is: "Not filled in")
+        XCTAssertFalse(driver.app.buttons["Add Properties"].exists, "properties are added in the series")
+        driver.tap("Edit Item")
+        XCTAssertFalse(driver.app.buttons["Delete Item"].exists)
+        driver.tap("Cancel")
+        driver.checkSays("No clues mention Ada")
     }
 
     /// "Find a Name" opens the same page, and goes back to All Clues.
@@ -215,6 +215,20 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.checkSays("1 of 4")
         driver.tap("Return")
         XCTAssertTrue(driver.square("Ada, Library").isHittable)
+    }
+
+    /// An item opens from the Category page, and what is saved shows there and on the grid.
+    func testAnItemIsEditedFromTheCategoryPage() throws {
+        let driver = try AppDriver.open(.manorWithProperties())
+        driver.tap("View Category")
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ada'")), named: "Ada")
+        driver.checkSays("Changes stay in this puzzle.")
+        XCTAssertFalse(driver.app.buttons["Delete Item"].exists)
+        driver.type("h", into: "Item name")
+        driver.tap("Save")
+        XCTAssertTrue(driver.button(startingWith: "Adah").waitForExistence(timeout: 4))
+        driver.tap("Return")
+        XCTAssertTrue(driver.square("Adah, Library").exists)
     }
 
     /// Slides to the right from the first column too, where a swipe goes back elsewhere.

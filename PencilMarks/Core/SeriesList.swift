@@ -28,6 +28,24 @@ struct SeriesList: Codable, Hashable, Identifiable, Sendable {
         giveMissingIcons()
     }
 
+    /// A puzzle's category as a list: its items, and for each what `list` has under
+    /// the name that `source` gives, with that item's changes over it.
+    init(of category: PuzzleCategory, from list: SeriesList?,
+         source: (Int, String) -> (name: String, edits: PuzzleItemEdits.Item?)) {
+        id = list?.id ?? UUID()
+        name = category.name
+        items = category.items
+        properties = list?.properties ?? []
+        archivedProperties = list?.archivedProperties ?? []
+        for (index, item) in category.items.enumerated() {
+            let (own, edits) = source(index, item)
+            icons[item.nameKey] = edits?.icon ?? list?.icons[own.nameKey]
+            let filled = (list?.values[own.nameKey] ?? [:]).merging(edits?.values ?? [:]) { $1 }.filter { !$0.value.isEmpty }
+            values[item.nameKey] = filled.isEmpty ? nil : filled
+        }
+        giveMissingIcons()
+    }
+
     /// Reads a saved list. Items saved without an icon get the
     /// one they would start with; one saved before properties has none.
     init(from decoder: Decoder) throws {

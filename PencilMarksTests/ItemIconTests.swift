@@ -44,16 +44,6 @@ struct ItemIconTests {
         #expect(list.icons.isEmpty)
     }
 
-    @Test func aNameCorrectedInAPuzzleKeepsItsIcon() throws {
-        var list = SeriesList(name: "People")
-        try list.addItem("Ada", icon: star)
-        var series = PuzzleSeries(name: "Manor", lists: [list])
-        series.takeRenames(from: [PuzzleCategory(name: "People", items: ["Ada"])],
-                           to: [PuzzleCategory(name: "People", items: ["Adah"])], otherPuzzles: [])
-        #expect(series.lists[0].items == ["Adah"])
-        #expect(series.lists[0].icon(for: "Adah") == star)
-    }
-
     @Test func iconsAreSavedAndListsFromBeforeIconsStillOpen() throws {
         var list = SeriesList(name: "People")
         try list.addItem("Ada", icon: star)

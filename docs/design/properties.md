@@ -31,9 +31,7 @@ Final design, by Rosie, after two rounds with the dream team. iPhone, portrait. 
 - Renaming a property keeps its values (id). Reordering keeps values. Archiving puts it away with its values; Undo, "Bring Back" or adding its name again brings back name, place and values.
 - Renaming an item moves its values with it, as with icons. `RemovedItem` also carries the values, so Undo restores them.
 - `merge`, pasted lists and new items start with nothing filled in.
-- `takeCategoryRename`, when another puzzle still uses the old category name and a new list is made: copy the old list's properties, and
-  the values of items with the same names. Otherwise a corrected name would make its properties vanish.
-- An item name added because another puzzle uses the old name (`takeItemRenames`) starts with nothing filled in.
+- A name, icon or value changed from an open puzzle stays in that puzzle (`PuzzleItemEdits`); the series keeps its own.
 - Deleting a category deletes its properties. It asks first when the category has items **or properties** (today: items only).
 
 ## 1. The category sheet (`CategorySheet`)
@@ -202,9 +200,9 @@ With no properties in the category the box is unchanged. With properties:
 **Frame.** `PuzzlePageFrame` as now, "Back to Grid" and the bottom "Return" both kept. Title is the item's name alone. **"Show All 12" is removed.**
 
 **Properties.** Header "Properties". Label at the left, value at the right of the same line, or under the label when they don't both fit. A pencil at the end. The whole row is the button.
-Last thing inside the scroll, quiet: "Kept in the series Manor. These are not clues."
-- Tap a row: the fill box (section 6) for this item over the page, scrolled to that property, with only a wide "Done", and under the name instead of the
-  counting line: "Changes here apply to every puzzle in Manor. Saved as you go." The cursor goes in the tapped box only if it has no buttons. Done returns to this page, showing the new values.
+Last thing inside the scroll, quiet: "Changes stay in this puzzle. These are not clues."
+- Tap a row, or Edit Item beside the header: the item box over the page, at that property or at the name, with "Changes stay in this puzzle." under its
+  heading and no Delete Item. Save returns to this page, showing the new values. An item on the Category page opens the same box.
 - VoiceOver: "Eye color", value "Brown" / "Not filled in", button, hint "Fills in or changes it".
 
 **Clues.** Header "2 clues mention Ada" / "1 clue mentions Ada" / "No clues mention Ada". These are `session.clues(about:)`: clues whose own words have the name.
@@ -220,7 +218,7 @@ At accessibility sizes: one scroll for the whole page, both sections in full.
 | Case | Words | Button |
 |---|---|---|
 | Puzzle in no series, or its series is gone | "This puzzle is not in a series, so its names have no properties." | none |
-| Category has no properties | "People has no properties yet." | "Add Properties": the Properties page (2) as a sheet; Done returns here |
+| Category has no properties | "People has no properties yet." | None: properties are added in the series |
 | Series has no category of that name | "The series Manor has no category called People." | none |
 | Category doesn't have the item | "Ada is not in People in the series Manor." | none |
 | The series can't be read | "The properties couldn't be read." | none |

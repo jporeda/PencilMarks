@@ -28,6 +28,9 @@ struct PuzzlePageView: View {
     /// Leaves the puzzle.
     let onLeave: () -> Void
 
+    /// The item whose box is open.
+    @State private var editing: PuzzleItemRequest?
+
     var body: some View {
         VStack(spacing: 0) {
             if let lock = session.lock { PuzzleLockLine(lock: lock) }
@@ -36,7 +39,12 @@ struct PuzzlePageView: View {
             .frame(maxWidth: PuzzleRoom.widest)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(PageColor.page.ignoresSafeArea())
-            .saveErrorAlert(for: session)
+            .fullScreenCover(item: $editing) { request in
+                PuzzleItemBox(session: session, request: request) { editing = nil }.presentationBackground(.clear)
+            }
+            // The box appears in place; a full-screen cover would slide up.
+            .transaction(value: editing) { $0.disablesAnimations = true }
+            .saveErrorAlert(for: session, isCovered: editing != nil)
     }
 
     @ViewBuilder
@@ -45,13 +53,13 @@ struct PuzzlePageView: View {
         case .help:
             // A check that solves the puzzle may have put the next page here already.
             HelpPage(session: session, onClose: { if page == .help { close() } })
-        case let .allClues(tab): AllCluesPage(session: session, tab: tab, onClose: close)
-        case .typeClues: AllCluesPage(session: session, isTypingClues: true, onClose: close)
+        case let .allClues(tab): AllCluesPage(session: session, tab: tab, onEdit: edit, onClose: close)
+        case .typeClues: AllCluesPage(session: session, isTypingClues: true, onEdit: edit, onClose: close)
         case let .clue(id):
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
-        case let .clues(item): NamePage(session: session, item: item, onClose: close, onRead: close)
-        case .category: CategoryPage(session: session, onClose: close)
+        case let .clues(item): NamePage(session: session, item: item, onEdit: { edit(item, $0) }, onClose: close, onRead: close)
+        case .category: CategoryPage(session: session, onEdit: { edit($0, nil) }, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,
                        onLeave: onLeave, onClose: close)
@@ -60,4 +68,8 @@ struct PuzzlePageView: View {
     }
 
     private func close() { page = nil }
+
+    private func edit(_ item: ItemRef, _ property: ItemProperty.ID?) {
+        if session.canChange() { editing = PuzzleItemRequest(item: item, property: property) }
+    }
 }

@@ -13,8 +13,13 @@ struct ItemPopup: View {
     let onSave: (String, String, ItemIcon, [ItemProperty.ID: String]) -> String?
     /// The item after the one at a place, as saved now; nil after the last.
     let onNext: (Int) -> ItemPopupRequest?
-    let onDelete: (String) -> Void
+    /// Nil where the item can't be deleted, as in a puzzle.
+    let onDelete: ((String) -> Void)?
     let onClose: () -> Void
+    /// A sentence over the name.
+    let note: String?
+    /// The value to type in first.
+    private let opensAt: ItemProperty.ID?
 
     @State private var entry: ItemEntry
     @State private var isChoosingIcon: Bool
@@ -24,7 +29,10 @@ struct ItemPopup: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(request: ItemPopupRequest, onSave: @escaping (String, String, ItemIcon, [ItemProperty.ID: String]) -> String?,
-         onNext: @escaping (Int) -> ItemPopupRequest?, onDelete: @escaping (String) -> Void, onClose: @escaping () -> Void) {
+         onNext: @escaping (Int) -> ItemPopupRequest?, onDelete: ((String) -> Void)?, onClose: @escaping () -> Void,
+         note: String? = nil, opensAt: ItemProperty.ID? = nil) {
+        self.note = note
+        self.opensAt = opensAt
         _request = State(initialValue: request)
         self.onSave = onSave
         self.onNext = onNext
@@ -38,7 +46,10 @@ struct ItemPopup: View {
         ScrollViewReader { scroller in
             box.onChange(of: value) { _, id in if let id { scroller.showRow(id) } }
         }
-        .onAppear { isTyping = !request.startsOnIcon && properties.isEmpty }
+        .onAppear {
+            isTyping = !request.startsOnIcon && properties.isEmpty
+            if let opensAt { value = opensAt.uuidString }
+        }
         .onChange(of: isTyping) { _, typing in if typing { isChoosingIcon = false } }
     }
 
@@ -67,6 +78,7 @@ struct ItemPopup: View {
     @ViewBuilder private var heading: some View {
         if !(isSearching && typeSize.isAccessibilitySize) {
             Text("Edit Item").font(.headline).accessibilityAddTraits(.isHeader)
+            if let note, !isSearching { Text(note).font(.subheadline).foregroundStyle(PageColor.quietText).fixedSize(horizontal: false, vertical: true) }
             nameLayout {
                 Button(action: toggleIcons) { ItemIconImage(icon: entry.icon, name: entry.text) }
                     .buttonStyle(.plain)
@@ -110,12 +122,14 @@ struct ItemPopup: View {
     private var properties: [ItemProperty] { request.list.properties }
     private var hasNext: Bool { !properties.isEmpty && !isChoosingIcon }
 
-    private var deleteButton: some View {
-        SeriesDestructiveButton(title: "Delete Item", systemImage: "trash") {
-            onClose()
-            onDelete(request.name)
+    @ViewBuilder private var deleteButton: some View {
+        if let onDelete {
+            SeriesDestructiveButton(title: "Delete Item", systemImage: "trash") {
+                onClose()
+                onDelete(request.name)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 
     /// The icon beside the name, or above it at the largest text sizes so

@@ -89,8 +89,10 @@ extension PuzzleStore {
             throw PuzzleStoreError(message: "This puzzle can't be added to a series.")
         }
         try checkCanMove(puzzle)
-        let definition = try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData)
-        try merge(definition.categories, into: series)
+        // In its own series again, the names changed in the puzzle stay out of the series.
+        if puzzle.seriesID != series.id {
+            try merge(try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData).categories, into: series)
+        }
         try markSetUp(seriesOf: puzzle)
         if puzzle.seriesID != series.id { puzzle.folderID = nil }
         puzzle.seriesID = series.id
@@ -109,34 +111,6 @@ extension PuzzleStore {
     /// Notes, without saving, that the series a puzzle is about to leave has had one.
     func markSetUp(seriesOf puzzle: PuzzleRecord) throws {
         try series(for: puzzle)?.isSetUp = true
-    }
-
-    /// Tells a puzzle's series that the puzzle's names were edited, so a
-    /// corrected name is corrected in the series too (see
-    /// `PuzzleSeries.takeRenames`). `old` holds the puzzle's categories
-    /// before the edit; the record holds them after. Only names that
-    /// changed reach the series. Does nothing for a puzzle in no series,
-    /// or when another puzzle of the series can't be read, since what that
-    /// puzzle uses is not known. Saved in one step.
-    func namesChanged(in puzzle: PuzzleRecord, from old: [PuzzleCategory]) throws {
-        guard let record = try series(for: puzzle) else { return }
-        let decoder = JSONDecoder()
-        let new = try decoder.decode(GridDefinition.self, from: puzzle.definitionData).categories
-        var others: [[PuzzleCategory]] = []
-        for other in try puzzles(in: record) where other.id != puzzle.id {
-            guard let definition = try? decoder.decode(GridDefinition.self, from: other.definitionData) else {
-                return
-            }
-            others.append(definition.categories)
-        }
-        var series = try record.series()
-        let before = series
-        series.takeRenames(from: old, to: new, otherPuzzles: others)
-        guard series != before else { return }
-        try checkCanChange(record)
-        record.listsData = try JSONEncoder().encode(series.lists)
-        record.updatedAt = Date()
-        try saveOrRollBack()
     }
 
     /// Adds the names of a puzzle joining a series to its lists, without

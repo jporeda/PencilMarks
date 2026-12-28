@@ -29,7 +29,7 @@ struct GridPuzzleScreen: View {
         VStack(spacing: 0) {
             // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
             if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
-            PuzzleWorkspace(session: session, icons: icons(from: series), page: $page, opensNotes: opensNotes)
+            PuzzleWorkspace(session: session, icons: session.icons(in: try? series?.series()), page: $page, opensNotes: opensNotes)
         }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -67,19 +67,6 @@ struct GridPuzzleScreen: View {
     private func leavePage(then next: @escaping () -> Void) {
         page = nil
         Task { next() }
-    }
-
-    /// The icons the puzzle's series has for its names. None without a series.
-    private func icons(from series: SeriesRecord?) -> [ItemRef: ItemIcon] {
-        guard let series = try? series?.series() else { return [:] }
-        var icons: [ItemRef: ItemIcon] = [:]
-        for (index, category) in session.definition.categories.enumerated() {
-            guard let list = series.list(named: category.name) else { continue }
-            for (item, name) in category.items.enumerated() {
-                icons[ItemRef(category: index, item: item)] = list.icon(for: name)
-            }
-        }
-        return icons
     }
 }
 

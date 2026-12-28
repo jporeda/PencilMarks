@@ -96,18 +96,6 @@ struct PropertyTests {
         #expect(list.value(of: age.id, for: "Adah") == "34")
     }
 
-    @Test func aCorrectedCategoryNameKeepsItsPropertiesInTheNewList() throws {
-        var list = people
-        try list.setValue("34", of: age.id, for: "Ada")
-        var series = PuzzleSeries(name: "Manor", lists: [list])
-        let old = PuzzleCategory(name: "People", items: ["Ada", "Ben", "Cy"])
-        let new = PuzzleCategory(name: "Guests", items: old.items)
-        series.takeRenames(from: [old], to: [new], otherPuzzles: [[old]])
-        let guests = try #require(series.list(named: "Guests"))
-        #expect(guests.properties == [age, eyes] && guests.value(of: age.id, for: "Ada") == "34")
-        #expect(series.list(named: "People")?.value(of: age.id, for: "Ada") == "34")
-    }
-
     // MARK: Suggestions and words
 
     @Test func suggestionsAreNamesOnlyForKnownCategories() {

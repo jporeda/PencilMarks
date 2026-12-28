@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, owner: Tapping an item on the Category page opens it to edit, and edits made from a puzzle are only in that puzzle. This replaces correcting a series' names from Edit Names. Lead: it goes for names, icons and values, wherever in the puzzle they are changed; what wasn't changed still follows the series; a puzzle can't add properties or delete an item; the edits are not in exported files.
 - 2026-12-28, owner: In the small picture, sections where highlighted names cross have a color of their own. Lead: pink with a tint, so it can be told from orange without seeing the color.
 - 2026-12-28, owner: One section shows its categories, with a switch for them. Lead: on at first; called Titles, as there is a Category button; left out where they would make the squares slide, since the grid's size comes first.
 - 2026-12-28, owner: Done clues are hidden above both grids and stay on All Clues. Lead: ticking the open clue goes on to the next; a done one tapped on All Clues still shows, as it was asked for.
