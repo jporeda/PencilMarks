@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, owner: The Names button on the whole grid may shift when it is tapped, for now. Since it changed places with Zoom it isn't beside the up arrow, and long names make the grid smaller. `namesAndIconsStayWhereTheyAreWhenTapped` fails for Names until this is settled; Icons stays put.
 - 2026-12-28, owner: Too much of the grid views was blank around the clues and statements. Rosie: The clue box is words over one row of buttons. One button that goes round a clue's sections replaces a button for each pair of names, the circle is at the bottom left, and messages cover the words. Why: one clue's pair buttons left up to 160 points blank under all the others. Lost: the names and marks on those buttons.
 - 2026-12-28, lead: Free height first makes the squares as high as wide, then doubles the section bar, then goes to the rows. Rosie proposed rows of one and a half times their width before the bar. Why: that would have taken away the doubled bar the owner asked for on 2026-12-27, and the owner wants squares.
 - 2026-12-28, lead: On the import page, Clues or Statements takes only what is under that heading, or all of the text when nothing is. Why: Clues put every statement into the last clue.
