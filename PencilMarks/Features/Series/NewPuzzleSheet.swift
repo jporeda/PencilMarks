@@ -3,17 +3,24 @@
 import SwiftData
 import SwiftUI
 
-/// Which folder the puzzle goes in, then three ways to start it. The app
+/// Which folder the puzzle goes in, then four ways to start it. The app
 /// can make one only when the series has enough categories and items; until
 /// then that row is off and says what is missing. Each way gets the folder chosen.
 /// The sheet has its full height from the start, as the one each way leads to
 /// has, so it doesn't grow on the way.
+///
+/// Putting a puzzle together from photos, step by step, is offered only here, for a
+/// series. With an unfinished one in this series the row goes on with it.
 struct NewPuzzleSheet: View {
     let series: PuzzleSeries
     let onMake: (UUID?) -> Void
     let onTypeIn: (UUID?) -> Void
+    /// Opens the guided photo import of this series.
+    let onPhotos: (UUID?) -> Void
     let onImport: (UUID?) -> Void
     let onCancel: () -> Void
+    /// What there is to continue with photos in this series, as it was when the sheet opened.
+    let photos: PhotosRow
 
     @Query private var folders: [FolderRecord]
     @State private var folderID: UUID?
@@ -21,12 +28,15 @@ struct NewPuzzleSheet: View {
 
     /// Opens set to `folderID`, the folder it was started from, or to none.
     init(series: PuzzleSeries, folderID: UUID? = nil, onMake: @escaping (UUID?) -> Void, onTypeIn: @escaping (UUID?) -> Void,
-         onImport: @escaping (UUID?) -> Void, onCancel: @escaping () -> Void) {
+         onPhotos: @escaping (UUID?) -> Void, onImport: @escaping (UUID?) -> Void, onCancel: @escaping () -> Void,
+         unfinishedPhotos: GuidedImportLoad) {
         self.series = series
         self.onMake = onMake
         self.onTypeIn = onTypeIn
+        self.onPhotos = onPhotos
         self.onImport = onImport
         self.onCancel = onCancel
+        photos = PhotosRow(unfinishedPhotos)
         _folderID = State(initialValue: folderID)
     }
 
@@ -48,6 +58,7 @@ struct NewPuzzleSheet: View {
                         .disabled(missing != nil)
                     NewPuzzleRow(title: "Type In My Own", symbol: "keyboard",
                                  detail: "You enter the clues.") { onTypeIn(folder?.id) }
+                    NewPuzzleRow(title: photos.title, symbol: "camera", detail: photos.detail) { onPhotos(folder?.id) }
                     NewPuzzleRow(title: "Scan or Import a Page", symbol: "doc.viewfinder",
                                  detail: "Reads a photo or a file, for you to check.") { onImport(folder?.id) }
                 }
@@ -59,6 +70,26 @@ struct NewPuzzleSheet: View {
             }
         }
         .nameBox($naming) { made in folderID = made.change.folders.first?.id }
+    }
+}
+
+/// The words of the row that puts a puzzle together from photos: a new one, or the unfinished one.
+struct PhotosRow: Equatable {
+    let title: String
+    let detail: String
+
+    init(_ unfinished: GuidedImportLoad) {
+        switch unfinished {
+        case .work(let work) where !work.isUntouched:
+            title = "Continue with Photos"
+            detail = work.progressText
+        case .unreadable:
+            title = "Continue with Photos"
+            detail = "What was kept can't be opened. Tap to see what can be done."
+        case .none, .work:
+            title = "Photograph Step by Step"
+            detail = "Photos or saved categories, then the clues."
+        }
     }
 }
 

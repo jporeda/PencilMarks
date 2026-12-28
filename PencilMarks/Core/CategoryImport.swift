@@ -236,7 +236,8 @@ struct ValueConflict: Hashable, Identifiable, Sendable {
     let property: String
     let old: String
     let new: String
-    var replaces = false
+    /// Whether the value on the page replaces the one the item has; nil until the person chooses.
+    var replaces: Bool?
     var id: [String] { [existing, property] }
 }
 
@@ -279,8 +280,15 @@ struct CategoryImportPlan: Hashable, Sendable {
 
     var hasConflicts: Bool { !names.conflicts.isEmpty || !values.isEmpty }
 
+    /// How many conflicts still have no choice. A value of an item that is added as another has none to make.
+    var openCount: Int {
+        names.conflicts.count { $0.choice == nil } + values.count { isOpen($0) && $0.replaces == nil }
+    }
+
     /// Adds the items and fills in their values. A value the item has stays unless it was chosen to change.
+    /// Throws `ImportChoiceProblem.notChosen`, and changes nothing, while a conflict has no choice.
     func apply(to list: inout SeriesList) throws {
+        guard openCount == 0 else { throw ImportChoiceProblem.notChosen }
         let before = Set(list.items.map(\.nameKey))
         try names.apply(to: &list)
         for item in source.items {

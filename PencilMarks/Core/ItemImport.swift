@@ -13,7 +13,8 @@ struct ItemConflict: Hashable, Identifiable, Sendable {
     let existing: String
     /// An import has every name once.
     var id: String { name }
-    var choice = Choice.keep
+    /// What the person chose; nil until they choose. Nothing is chosen for them.
+    var choice: Choice?
 
     /// Two names that differ only in capitals can't both be in a category.
     var choices: [Choice] { name.nameKey == existing.nameKey ? [.keep, .change] : [.keep, .change, .addBoth] }
@@ -25,6 +26,14 @@ struct ItemConflict: Hashable, Identifiable, Sendable {
         case .addBoth: "Add \(name) as another item"
         }
     }
+}
+
+/// Why an import can't be added yet.
+enum ImportChoiceProblem: LocalizedError, Hashable, Sendable {
+    /// A name or value that differs from the category's has no choice yet.
+    case notChosen
+
+    var errorDescription: String? { "Choose what to do with each difference first." }
 }
 
 /// What importing a list of names into a category does.
@@ -58,8 +67,10 @@ struct ItemImport: Hashable, Sendable {
     }
 
     /// Adds the new names and does what was chosen for each conflict. A changed item keeps
-    /// its icon and what is filled in.
+    /// its icon and what is filled in. Throws `ImportChoiceProblem.notChosen`, and changes
+    /// nothing, while a conflict has no choice.
     func apply(to list: inout SeriesList) throws {
+        guard conflicts.allSatisfy({ $0.choice != nil }) else { throw ImportChoiceProblem.notChosen }
         for conflict in conflicts where conflict.choice != .keep {
             if conflict.choice == .change, let index = list.index(ofItem: conflict.existing) {
                 try list.changeItem(at: index, to: conflict.name)

@@ -58,6 +58,8 @@ final class GuidedImportModel {
     private(set) var seriesName = ""
     private(set) var lists: [SeriesList] = []
     private(set) var lastPuzzle: LastPuzzleChoices?
+    /// The name of the folder the puzzle goes in; nil for none, or for one that is gone or archived.
+    private(set) var folderName: String?
     /// The name of the puzzle saved just before this one, after Save and Next Puzzle.
     private(set) var savedTitle: String?
     /// Called when no photo waits any more.
@@ -139,6 +141,17 @@ final class GuidedImportModel {
         seriesName = series.name
         lists = series.lists
         lastPuzzle = try? store.lastPuzzleChoices(inSeriesWithID: seriesID)
+        folderName = work.folderID.flatMap { try? store.openFolder(withID: $0, in: record) }?.title
+    }
+
+    /// "The Lantern Supper was saved in Chapter Two. This is a new puzzle.", right after Save and Next Puzzle.
+    var savedMessage: String? {
+        savedTitle.map { "\($0) was saved in \(folderName ?? seriesName). This is a new puzzle." }
+    }
+
+    /// What the docks and rows are worked out from, with the camera's state as the screen knows it.
+    func facts(cameraOff: String?) -> GuidedFacts {
+        GuidedFacts(work: work, lists: lists, series: seriesName, cameraOff: cameraOff, readProblem: readProblem?.purpose, saved: savedMessage)
     }
 
     // MARK: Photos

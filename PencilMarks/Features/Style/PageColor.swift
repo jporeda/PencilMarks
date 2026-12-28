@@ -11,6 +11,8 @@ enum PageColor {
     static let card = Color(.secondarySystemGroupedBackground)
     /// The only grey used for words. At least 7:1 on every background here.
     static let quietText = adaptive(light: 0x48484A, dark: 0xC7C7CC)
+    /// Words that say what is wrong. At least 7:1 on the page and on cards.
+    static let problem = adaptive(light: 0x9A0F0A, dark: 0xFFA39E)
     /// Words and symbols that can be tapped.
     static let link = adaptive(light: 0x0062CC, dark: 0x6CB4FF)
     /// Behind the white words of the main button.

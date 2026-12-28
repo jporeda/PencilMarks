@@ -41,7 +41,7 @@ struct ImportQuestionView: View {
             // Right under the field, where the keyboard doesn't cover it.
             Section {
                 if let laterName {
-                    Button("Enter Later", systemImage: "clock") {
+                    Button("Name It Later", systemImage: "clock") {
                         found[question.subject] = laterName
                         goOn()
                     }
@@ -52,7 +52,7 @@ struct ImportQuestionView: View {
                 if let onBack { Button("Back to the One Before", systemImage: "arrow.uturn.backward", action: onBack) }
             } footer: {
                 if let laterName {
-                    Text("With Enter Later the values of every item are still added, as “\(laterName)”. You can change that name in the category's Properties.")
+                    Text("\(ImportQuestionWording.keptEitherWay(category: found.category, count: found.items.count)) With Name It Later the values are added as “\(laterName)”. You can change that name in the category's Properties.")
                 }
             }
         }
@@ -89,8 +89,13 @@ struct ImportQuestionView: View {
         case .category: "What is this category called?"
         case .item: "What is this item called?"
         case .value: "What does this say?"
-        case .column: "What do these values tell?"
+        case .column(let column): ImportQuestionWording.title(values: values(of: column))
         }
+    }
+
+    /// What the page says in one column, in the order of the items.
+    private func values(of column: CategoryImport.Column.ID) -> [String] {
+        found.items.compactMap { $0.values[column] }
     }
 
     private var detail: String? {
@@ -98,7 +103,8 @@ struct ImportQuestionView: View {
         case .category, .item: question.printed.map { $0.isEmpty ? "The page has something here that can't be read." : "The page seems to say “\($0)”." }
         case .value(let item, let column): "\(or(found[.column(column)], "A value")) for \(or(found[.item(item)], "an item"))."
         case .column(let column):
-            found.items.compactMap { item in item.values[column].map { "\(or(item.name, "An item")): \($0)" } }.joined(separator: "\n")
+            ImportQuestionWording.detail(category: found.category, values: values(of: column)) + "\n"
+                + found.items.compactMap { item in item.values[column].map { "\(or(item.name, "An item")): \($0)" } }.joined(separator: ". ")
         }
     }
 
@@ -117,7 +123,7 @@ struct ImportQuestionView: View {
         switch question.subject {
         case .category, .item: "Leave Out This Item"
         case .value: "Leave Out This Value"
-        case .column: "Leave Out These Values"
+        case .column(let column): ImportQuestionWording.leaveOutTitle(values: values(of: column))
         }
     }
 }

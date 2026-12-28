@@ -3,7 +3,8 @@
 
 import SwiftUI
 
-/// Asks what to do with each of them. Keeping what is there is chosen to start with.
+/// Asks what to do with each of them. Nothing is chosen to start with, and Add waits
+/// until each has a choice.
 struct ItemConflictsView: View {
     @Binding var plan: CategoryImportPlan
     let category: String
@@ -30,8 +31,8 @@ struct ItemConflictsView: View {
             ForEach($plan.values) { $conflict in
                 if plan.isOpen(conflict) {
                     Section {
-                        row("Keep: \(conflict.old)", isChosen: !conflict.replaces) { conflict.replaces = false }
-                        row("Change to: \(conflict.new)", isChosen: conflict.replaces) { conflict.replaces = true }
+                        row("Keep: \(conflict.old)", isChosen: conflict.replaces == false) { conflict.replaces = false }
+                        row("Change to: \(conflict.new)", isChosen: conflict.replaces == true) { conflict.replaces = true }
                     } header: {
                         header("\(conflict.property) for \(conflict.existing)")
                     }
@@ -41,7 +42,10 @@ struct ItemConflictsView: View {
         .navigationTitle("Check Conflicts")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Add", action: onAdd) }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add", action: onAdd).disabled(plan.openCount > 0)
+                    .accessibilityHint(plan.openCount > 0 ? "Choose one for each difference first" : "")
+            }
         }
     }
 
@@ -50,7 +54,9 @@ struct ItemConflictsView: View {
         let known = plan.names.knownCount == 0 ? "" : " \(plan.names.knownCount) already in \(category)."
         let alike = plan.names.conflicts.count
         let similar = alike == 0 ? "" : alike == 1 ? " 1 is like one that is there." : " \(alike) are like ones that are there."
-        return new + known + similar + " Choose what to do where the page and \(category) differ."
+        let open = plan.openCount
+        let left = open == 0 ? "" : open == 1 ? " 1 still needs a choice." : " \(open) still need a choice."
+        return new + known + similar + " Choose what to do where the page and \(category) differ." + left
     }
 
     private func header(_ words: String) -> some View {

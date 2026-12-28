@@ -1,6 +1,6 @@
 # Pencil Marks Privacy Policy
 
-**Effective December 27, 2026**
+**Effective December 28, 2026**
 
 Pencil Marks is a scratchpad for logic puzzles on iPhone and iPad. This policy
 says what the app does with your information.
@@ -49,7 +49,11 @@ Without iCloud the app works the same, and your data stays on your device.
 
 Text in pictures and pages is read on your device. The app keeps the text you
 choose to use and, when you import a category, the small drawing beside each
-item. It does not keep the picture of the page.
+item. It does not keep the picture of the page. When you photograph a puzzle
+step by step, a photo you have taken waits on your device until the app has
+read it, and is deleted then. A small picture of a word the app couldn't read
+is kept until you have checked that page. These are not put in iCloud or in
+backups.
 
 ## Other ways information leaves your device
 

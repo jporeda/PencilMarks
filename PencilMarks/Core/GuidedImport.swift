@@ -181,14 +181,17 @@ struct GuidedImport: Codable, Hashable, Sendable {
     }
 
     /// Puts a checked category in the puzzle. Refused with the reason while something stops it;
-    /// with differences from the series, nothing happens until each has a choice.
+    /// with differences from the series, nothing happens until each has a choice, and until
+    /// no two names are chosen to be the same item (`GuidedCategory.sharedItemProblem(in:)`).
     mutating func next(_ id: GuidedCategory.ID, lists: [SeriesList]) -> GuidedNextOutcome {
         guard let index = categories.firstIndex(where: { $0.id == id }) else {
             return .refused(SeriesProblem.notFound.errorDescription ?? "")
         }
         if let problem = problem(with: id) { return .refused(problem) }
         let name = categories[index].name
-        if categories[index].hasOpenDifferences(from: lists.first(where: { $0.name.nameKey == name.nameKey })) { return .differences }
+        let list = lists.first { $0.name.nameKey == name.nameKey }
+        // Two names chosen to be one item are shown where the choices are, to change one.
+        if categories[index].hasOpenDifferences(from: list) || categories[index].sharedItemProblem(in: list) != nil { return .differences }
         tracking { work in
             work.categories[index].isIn = true
             work.categories[index].dropSnippets()

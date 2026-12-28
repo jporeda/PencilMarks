@@ -94,6 +94,15 @@ struct CloudTests {
         #expect(policy.blocks.contains(.heading("Contact")))
     }
 
+    @Test func thePolicySaysWhatWaitsOnTheDeviceWhileAPuzzleIsPhotographed() throws {
+        let policy = try #require(PolicyText.bundled())
+        let about = "It does not keep the picture of the page. When you photograph a puzzle step by step, a photo you have taken waits on your device until the app has read it, and is deleted then. A small picture of a word the app couldn't read is kept until you have checked that page. These are not put in iCloud or in backups."
+        let found = policy.blocks.contains { block in
+            if case .paragraph(let text) = block { text.hasSuffix(about) } else { false }
+        }
+        #expect(found, "the policy is changed with the feature that keeps a photo for a while")
+    }
+
     @Test func wrappedLinesOfThePolicyAreJoined() {
         let text = PolicyText(markdown: "# Title\n\nOne\ntwo.\n\n## Part\n- a\n  b\n- c\n")
         #expect(text.title == "Title")

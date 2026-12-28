@@ -30,9 +30,13 @@ struct ItemImportTests {
         let age = try list.addProperty("Age")
         try list.setValue("9", of: age.id, for: "Benjamin")
         var items = ItemImport(["Benjamina", "Dotie", "Walther", "Cy"], into: list)
-        #expect(items.conflicts.map(\.choice) == [.keep, .keep, .keep])
+        #expect(items.conflicts.map(\.choice) == [nil, nil, nil], "nothing is chosen for the person")
+        let before = list
+        #expect(throws: ImportChoiceProblem.notChosen) { try items.apply(to: &list) }
+        #expect(list == before)
         items.conflicts[0].choice = .change
         items.conflicts[1].choice = .addBoth
+        items.conflicts[2].choice = .keep
         try items.apply(to: &list)
         #expect(list.items == ["Benjamina", "Dottie", "Walter", "Dotie", "Cy"])
         #expect(list.value(of: age.id, for: "Benjamina") == "9", "it keeps what is filled in")

@@ -17,6 +17,9 @@ struct RootView: View {
     /// The id of the puzzle on screen, to open it again after the system has
     /// closed the app. `AppCloseWatcher` forgets it when the person closes the app.
     @AppStorage(AppCloseWatcher.openPuzzleKey) private var openPuzzle: String?
+    /// The guided photo imports that are open or still reading. The only one the app makes.
+    @State private var guided = GuidedImportHost.makeModels()
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Opens on the library, or with screens already pushed onto it.
     init(path: [RootRoute] = []) {
@@ -42,6 +45,10 @@ struct RootView: View {
         .fileImporter(isPresented: $isChoosingFiles, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText],
                       allowsMultipleSelection: true) { sheet = .importFiles(ChosenFiles(picked: $0)) }
         .onAppear(perform: reopenPuzzle)
+        .onChange(of: scenePhase) { _, phase in
+            // The app may be ended while it is in the background.
+            if phase == .background { guided.keepAllNow() }
+        }
         .onChange(of: path) { old, new in
             openPuzzle = RootRoute.puzzle(onScreenOf: new)?.uuidString
             // Once Search has been left, the next one starts empty.
@@ -60,7 +67,7 @@ private extension RootView {
                 .id(id)
         case .series(let id, let folder):
             SeriesDetailScreen(seriesID: id, openFolderID: folder,
-                               onNewPuzzle: { sheet = .newInSeries(id, folderID: $0) },
+                               onNewPuzzle: { sheet = .newInSeries(id, folderID: $0, photos: guided.unfinished(forSeries: id)) },
                                onOpenCategories: { path.append(.categories(id)) },
                                onLeave: { leaveSeries(id, undo: $0) })
         case .categories(let id): CategoriesScreen(seriesID: id)
@@ -98,14 +105,17 @@ private extension RootView {
         case .importFiles(let chosen): ImportCSVScreen(chosen: chosen, onClose: close)
         case .make:
             MakePuzzleScreen(onMade: open, onCancel: close)
-        case .newInSeries(let id, let folderID):
+        case .newInSeries(let id, let folderID, let photos):
             SeriesHost(seriesID: id, onCancel: close) { _, series in
                 NewPuzzleSheet(series: series, folderID: folderID,
                                onMake: { self.sheet = .makeInSeries(id, folderID: $0) },
                                onTypeIn: { self.sheet = .setup(.blank(), seriesID: id, folderID: $0) },
+                               onPhotos: { self.sheet = .photos(id, folderID: $0) },
                                onImport: { self.sheet = .importer(seriesID: id, folderID: $0) },
-                               onCancel: close)
+                               onCancel: close, unfinishedPhotos: photos)
             }
+        case .photos(let id, let folderID):
+            GuidedImportHost(models: guided, seriesID: id, folderID: folderID, onClose: close, onOpen: open)
         case .makeInSeries(let id, let folderID):
             SeriesHost(seriesID: id, onCancel: close) { record, series in
                 MakeSeriesPuzzleScreen(record: record, series: series, folderID: folderID, onMade: open,
@@ -155,9 +165,12 @@ private enum RootSheet: Identifiable {
     case export
     case privacyPolicy
     case importFiles(ChosenFiles)
-    /// The ways to start a puzzle in a series.
-    case newInSeries(UUID, folderID: UUID? = nil)
+    /// The ways to start a puzzle in a series. `photos` is what there is to continue with
+    /// photos there, read once when the sheet is asked for.
+    case newInSeries(UUID, folderID: UUID? = nil, photos: GuidedImportLoad = .none)
     case makeInSeries(UUID, folderID: UUID? = nil)
+    /// The guided photo import of a series.
+    case photos(UUID, folderID: UUID? = nil)
 
     var id: String {
         switch self {
@@ -169,6 +182,7 @@ private enum RootSheet: Identifiable {
         case .importFiles(let chosen): "importFiles \(chosen.id)"
         case .newInSeries: "newInSeries"
         case .makeInSeries: "makeInSeries"
+        case .photos: "photos"
         }
     }
 }

@@ -73,6 +73,9 @@ tests that start the app again (`AppDriver.startAgain`), and can make a save fai
 It can also mark the puzzles or series as saved by a newer version of the app,
 and save a change to the open puzzle that can't be read, through a context of
 its own, as iCloud does (`OtherVersionWalkthroughTests`).
+The guided photo import has no camera in a test: `UITestingGuided` hands out the pages the
+test put in `UITESTING_GUIDED_PAGES`, each as the text a photo of it would give, and keeps the
+unfinished puzzle in a folder of its own (`GuidedImportWalkthroughTests`).
 
 ## Series
 
@@ -580,8 +583,14 @@ differs, or when `KnownWords` lacks one of its words. `CategoryImport`
 makes names and values of them with the rules in `CardWords`, and lists what to
 ask. `CardImportView` asks (`ImportQuestionView`), shows everything to correct,
 and goes to `ItemConflictsView` when the category has something else already.
-`CategoryImportPlan` holds those choices and adds the items in one save. A page
+`CategoryImportPlan` holds those choices and adds the items in one save. No
+choice is made for the person: `ItemConflict.choice` and `ValueConflict.replaces`
+are nil until chosen, and `apply` throws `ImportChoiceProblem.notChosen` and
+changes nothing while one is. A page
 without cards is a plain list of names and takes the same way from there.
+The question about values the page doesn't name gets its words from
+`ImportQuestionWording`, for this import and the guided one. `ImportCamera.swift`
+says why the camera can't be used and makes JPEGs of scanned pages, for both too.
 
 ## Reading clues from a page
 
@@ -592,7 +601,8 @@ picks one, and `ClueSplitMenu` lets the person change it, which
 
 ## Putting a puzzle together from photos (guided import)
 
-The rules, the save and the file are there; the screens are not yet.
+"Photograph Step by Step" on a series' New Puzzle screen (`NewPuzzleSheet`; `PhotosRow` is its
+words, "Continue with Photos" when a puzzle was started). It is not offered outside a series.
 
 - `GuidedImport` (`Core/GuidedImport.swift`, `Core/GuidedImportReady.swift`) is the unfinished puzzle
   of one series, as a value: name, folder, categories, clues, the photos that wait and the page
@@ -618,6 +628,24 @@ The rules, the save and the file are there; the screens are not yet.
   that ends after its photo stopped waiting changes nothing. `GuidedImportModels` gives one model
   for each series, so reading goes on when the screen closes, and removes the files of series
   that are gone; `PencilMarksApp` asks it to at launch and when the app goes to the background.
+  `RootView` makes the app's only `GuidedImportModels` and calls `keepAllNow()` when the app
+  goes to the background. `GuidedImportHost` (App) gets the series' model from it for the sheet.
+- What a page shows is worked out in Core, so it is tested without a simulator: `GuidedDock`
+  (`Core/GuidedDock.swift`) is the message and the three buttons at the bottom for a place and
+  state, always three, dimmed with a reason and never removed; `GuidedImport.puzzleRows(lists:)`
+  is the puzzle page's rows; `GuidedBox` is the box that asks for a name or a clue. A button
+  carries a `GuidedAction`, and `GuidedImportScreen.perform` is the only place that does them.
+- The page shown is `GuidedImport.shownPlace` (the stored `place`, or the nearest page when what
+  it names is gone). An open box and what is half typed are in `GuidedImport.typed`, so they
+  are in the file and come back after the app was ended. `go(to:)` changes page.
+- `GuidedImportScreen` (`Features/GuidedImport/`) picks the page; `GuidedPage` in
+  `GuidedParts.swift` is the bar, the scrolling content and `GuidedDockView`, which doesn't move
+  with the keyboard. The pages are `GuidedPuzzleContent`, `GuidedCategoryContent`,
+  `GuidedDifferencesContent`, `GuidedCluesContent`, `GuidedSavedContent`, and `GuidedQuestionPage`,
+  which shows the category import's `ImportQuestionView`. Inside `model.change { }` use only the
+  closure's value; reading `model.work` there is an overlapping access and stops the app.
+- Two names of a page both kept as one item of the series are a problem shown on the differences
+  page (`GuidedCategory.sharedItemProblem(in:)`); nothing is added and nothing saved before one changes.
 
 ## iCloud
 

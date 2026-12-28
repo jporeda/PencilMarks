@@ -1,10 +1,8 @@
 // Brings in a puzzle from a photo, a scan or a file by reading its text on the device.
 
-import AVFoundation
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
-import VisionKit
 
 /// What a page is read for.
 enum ImportPurpose {
@@ -60,7 +58,7 @@ struct ImportPuzzleScreen: View {
     @State private var photo: PhotosPickerItem?
     @State private var isScanning = false
     @State private var isChoosingFile = false
-    @State private var cameraProblem = Self.currentCameraProblem()
+    @State private var cameraProblem = ImportCameraProblem.current()
     @State private var discard: Discard?
     /// The names of a plain list, once its text is checked.
     @State private var listed: CategoryImport?
@@ -121,7 +119,7 @@ struct ImportPuzzleScreen: View {
         .onAppear { model.readsCards = isForCategory }
         .onChange(of: photo) { _, item in read(item) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { cameraProblem = Self.currentCameraProblem() }
+            if phase == .active { cameraProblem = ImportCameraProblem.current() }
         }
     }
 
@@ -202,20 +200,8 @@ struct ImportPuzzleScreen: View {
 
     private func scan() {
         Task {
-            if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
-                _ = await AVCaptureDevice.requestAccess(for: .video)
-            }
-            cameraProblem = Self.currentCameraProblem()
+            cameraProblem = await ImportCameraProblem.afterAsking()
             if cameraProblem == nil { isScanning = true }
-        }
-    }
-
-    private static func currentCameraProblem() -> ImportCameraProblem? {
-        guard VNDocumentCameraViewController.isSupported else { return .unsupported }
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .denied: return .denied
-        case .restricted: return .restricted
-        default: return nil
         }
     }
 

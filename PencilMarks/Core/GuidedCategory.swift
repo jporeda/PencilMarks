@@ -278,6 +278,19 @@ struct GuidedCategory: Codable, Hashable, Identifiable, Sendable {
         return plan
     }
 
+    /// Says so when two names on the page were both chosen to be one item the series has:
+    /// they would be one item, and the puzzle needs two. Nil while a difference has no
+    /// choice, and when every name stays an item of its own.
+    func sharedItemProblem(in list: SeriesList?) -> String? {
+        guard let plan = plan(into: list) else { return nil }
+        let kept = plan.names.conflicts.filter { $0.choice == .keep }
+        for conflict in kept {
+            let same = kept.filter { $0.existing.nameKey == conflict.existing.nameKey }.map(\.name)
+            if same.count > 1 { return "\(same[0]) and \(same[1]) can't both be \(conflict.existing). Choose something else for one of them." }
+        }
+        return nil
+    }
+
     /// The ticked items as they are called in the series once `plan` is applied.
     func puzzleItems(with plan: CategoryImportPlan) -> [String] {
         tickedNames.map { name in

@@ -33,6 +33,13 @@ final class GuidedImportModels {
         return model
     }
 
+    /// What there is to continue in a series, for the row that opens it: from the model in
+    /// use, which may not have written its last change yet, or else from the file.
+    func unfinished(forSeries id: UUID) -> GuidedImportLoad {
+        if let model = models[id] { return model.status == .unreadable ? .unreadable : .work(model.work) }
+        return GuidedImportFile(seriesID: id, in: root).load()
+    }
+
     /// The screen of a series' import closed. What was done is written, and the model stays
     /// only until the photos that wait are read.
     func closed(forSeries id: UUID) {

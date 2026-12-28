@@ -13,7 +13,8 @@ struct GuidedBlock: Hashable, Sendable {
         case tooFewCategories
         /// Categories in the puzzle with something wrong, such as too few items.
         case categories([GuidedCategory.ID])
-        /// A category the series says something else about, with no choice yet.
+        /// A category the series says something else about, with no choice yet, or with
+        /// two names chosen to be the same item.
         case differences(GuidedCategory.ID)
         case cluesUndecided
         case noName
@@ -68,7 +69,9 @@ extension GuidedImport {
         let wrong = inPuzzle.filter { problem(with: $0.id) != nil }
         if !wrong.isEmpty { found.append(.init(kind: .categories(wrong.map(\.id)), text: text(forWrong: wrong))) }
         for category in inPuzzle {
-            let open = category.differences(from: list(for: category, in: lists)).count(where: \.isOpen)
+            let list = list(for: category, in: lists)
+            let open = category.differences(from: list).count(where: \.isOpen)
+            if open == 0, let shared = category.sharedItemProblem(in: list) { found.append(.init(kind: .differences(category.id), text: shared)) }
             guard open > 0 else { continue }
             found.append(.init(kind: .differences(category.id),
                                text: open == 1 ? "Choose one for the difference in \(category.name.trimmed)." : "Choose one for each of the \(open) differences in \(category.name.trimmed)."))

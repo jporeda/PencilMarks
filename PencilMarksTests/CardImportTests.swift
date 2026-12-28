@@ -207,7 +207,16 @@ struct CardImportTests {
         #expect(plan.names.conflicts.map(\.existing) == ["The Pine Groove"] && plan.names.new == ["The Old Stone Cellar"])
         #expect(plan.values.map(\.old) == ["Grim"], "the same value is no conflict")
 
+        // Nothing is chosen for the person, and nothing is added until they choose.
+        #expect(plan.names.conflicts.map(\.choice) == [nil] && plan.values.map(\.replaces) == [nil] && plan.openCount == 2)
+        var untouched = list
+        #expect(throws: ImportChoiceProblem.notChosen) { try plan.apply(to: &untouched) }
+        #expect(untouched == list)
+
         var kept = list
+        plan.values[0].replaces = false
+        plan.names.conflicts[0].choice = .keep
+        #expect(plan.openCount == 0)
         try plan.apply(to: &kept)
         #expect(kept.items == ["The Gate", "The Pine Groove", "The Old Stone Cellar"])
         #expect(kept.value(of: mood.id, for: "The Gate") == "Grim")

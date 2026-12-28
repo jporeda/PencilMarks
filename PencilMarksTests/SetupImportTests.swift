@@ -43,7 +43,8 @@ struct SetupImportTests {
 
     @Test func keptItemsAreTickedByTheNameTheSeriesHas() throws {
         var list = SeriesList(name: "Location", items: ["The Gate", "The Barn"])
-        let plan = CategoryImportPlan(CategoryImport(names: ["The Gates", "Cellar"], category: "Location"), into: list)
+        var plan = CategoryImportPlan(CategoryImport(names: ["The Gates", "Cellar"], category: "Location"), into: list)
+        plan.names.conflicts[0].choice = .keep
         try plan.apply(to: &list)
         #expect(plan.itemNames(in: list) == ["The Gate", "Cellar"])
     }

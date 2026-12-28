@@ -252,6 +252,8 @@ struct GuidedImportModelTests {
         #expect(puzzle.folderID == folder)
         #expect(model.work == GuidedImport(folderID: folder), "nothing else is carried over")
         #expect(model.savedTitle == "Supper")
+        #expect(model.savedMessage == "Supper was saved in One. This is a new puzzle.")
+        #expect(GuidedDock.make(for: .puzzle, model.facts(cameraOff: nil)).message == model.savedMessage, "the new page says what happened to the last one")
         #expect(model.lastPuzzle?.title == "Supper")
         #expect(model.lastPuzzle?.buttonTitle(for: model.work) == "Use All 3")
         await model.settled()
@@ -329,6 +331,44 @@ struct GuidedImportModelTests {
         let later = models.model(forSeries: series.id, folderID: nil, context: container.mainContext)
         #expect(later !== first)
         #expect(later.work.checking.map(\.tickedNames) == [["Ada", "Ben", "Cy"], ["Attic", "Garden", "Cellar"]], "what was read after closing was kept")
+    }
+
+    @Test func theRowThatContinuesSeesWhatTheOpenModelHasAndWhatTheFileHas() async throws {
+        defer { cleanUp() }
+        let models = GuidedImportModels(root: root, reader: { ImportReadResult(text: String(decoding: $0, as: UTF8.self)) })
+        #expect(models.unfinished(forSeries: series.id) == .none)
+        #expect(PhotosRow(models.unfinished(forSeries: series.id)).title == "Photograph Step by Step")
+
+        let model = models.model(forSeries: series.id, folderID: nil, context: container.mainContext)
+        #expect(PhotosRow(models.unfinished(forSeries: series.id)).title == "Photograph Step by Step", "opened and left untouched, there is nothing to continue")
+        model.change { $0 = Guided.ready() }
+        // The change may not be in the file yet; the row must not miss it.
+        var row = PhotosRow(models.unfinished(forSeries: series.id))
+        #expect(row.title == "Continue with Photos" && row.detail == "3 categories done. Nothing was lost.")
+
+        models.closed(forSeries: series.id)
+        await model.settled()
+        row = PhotosRow(models.unfinished(forSeries: series.id))
+        #expect(row.title == "Continue with Photos" && row.detail == "3 categories done. Nothing was lost.", "and from the file once the model is gone")
+
+        try Data("not json".utf8).write(to: file.folder.appending(path: "work.json"))
+        row = PhotosRow(models.unfinished(forSeries: series.id))
+        #expect(row.title == "Continue with Photos" && row.detail == "What was kept can't be opened. Tap to see what can be done.")
+    }
+
+    @Test func everythingOpenIsWrittenWhenTheAppGoesToTheBackground() async throws {
+        defer { cleanUp() }
+        let gate = Gate()
+        let models = GuidedImportModels(root: root, reader: { data in
+            await gate.pass()
+            return ImportReadResult(text: String(decoding: data, as: UTF8.self))
+        })
+        let model = models.model(forSeries: series.id, folderID: nil, context: container.mainContext)
+        await model.settled()
+        model.change { $0.typeName("Supper") }
+        models.keepAllNow()
+        #expect(file.load() == .work(model.work), "written at once, not when the writer gets to it")
+        await gate.open()
     }
 
     @Test func theUnfinishedPuzzleGoesWithItsSeries() async throws {
