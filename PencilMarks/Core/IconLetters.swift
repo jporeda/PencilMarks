@@ -11,10 +11,13 @@ enum IconLetters {
         for (index, category) in definition.categories.enumerated() {
             let refs = category.items.indices.map { ItemRef(category: index, item: $0) }
             let looks = Dictionary(grouping: refs) { look(of: icons[$0], name: category.items[$0.item]) }
+            // "10 am" is 10 and "35 points" is 35, unless another name here has the same number.
+            let numbers = category.items.map(number)
             var taken: Set<String> = []
             for ref in refs {
                 guard let look = look(of: icons[ref], name: category.items[ref.item]), looks[look, default: []].count > 1 else { continue }
-                let choices = choices(for: category.items[ref.item])
+                let own = numbers[ref.item].flatMap { number in numbers.count { $0 == number } == 1 ? [number] : nil } ?? []
+                let choices = own + choices(for: category.items[ref.item])
                 guard let pair = choices.first(where: { !taken.contains($0) }) ?? choices.first else { continue }
                 taken.insert(pair)
                 pairs[ref] = pair
@@ -27,6 +30,15 @@ enum IconLetters {
     private static func look(of icon: ItemIcon?, name: String) -> String? {
         guard let icon, icon.picture == nil else { return nil }
         return icon.isLetter ? ItemIcon.letter(in: name).map { "letter " + $0 } : icon.symbol
+    }
+
+    /// The number a name starts with, when it is short enough to read on an icon.
+    private static func number(of name: String) -> String? {
+        let digits = name.drop { !$0.isLetter && !$0.isNumber }.prefix(while: \.isNumber)
+        // "3:30" is not 3.
+        let rest = name[digits.endIndex...]
+        let goesOn = [":", ".", ","].contains(rest.first) && rest.dropFirst().first?.isNumber == true
+        return (1...2).contains(digits.count) && !goesOn ? String(digits) : nil
     }
 
     /// The first letters of two words, then the first letter with each later one.

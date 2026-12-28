@@ -376,6 +376,18 @@ struct LabeledGridTests {
         #expect((0..<4).map { pairs[ItemRef(category: 1, item: $0)] } == ["Ha", "At", nil, nil], "a drawing and a symbol of its own stay")
     }
 
+    @Test func namesWithNumbersShowTheirNumber() {
+        let categories = [PuzzleCategory(name: "Times", items: ["10 am", "9 am", "9 pm", "11 am"]),
+                          PuzzleCategory(name: "Scores", items: ["35 points", "30 points", "40 points", "3:30"])]
+        let definition = GridDefinition(categories: categories)
+        var icons: [ItemRef: ItemIcon] = [:]
+        for category in 0..<2 { for item in 0..<4 { icons[ItemRef(category: category, item: item)] = ItemIcon(symbol: "clock", color: .red) } }
+        let pairs = IconLetters.pairs(for: definition, icons: icons)
+        #expect((0..<4).map { pairs[ItemRef(category: 0, item: $0)] } == ["10", "9A", "9P", "11"])
+        #expect((0..<3).map { pairs[ItemRef(category: 1, item: $0)] } == ["35", "30", "40"])
+        #expect(pairs[ItemRef(category: 1, item: 3)] != "3", "half past three is not three")
+    }
+
     @Test func slidingBringsASectionIntoView() {
         let room = CGSize(width: 250, height: 300)
         let frame = CGRect(x: 408, y: 136, width: 136, height: 136)
