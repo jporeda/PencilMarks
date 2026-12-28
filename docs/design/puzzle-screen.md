@@ -119,7 +119,7 @@ and marking works the same (`LabeledGrid`, `LabeledGridLayout`).
 - When the squares would be too small to hit, the grid slides under names that stay, in whole squares only, and stops at the
   edges of sections. The empty corner then has a map (`StaircaseCornerMap`); tapping a section there goes to it.
 - **Buttons** stand in the staircase's empty corner (`WholeGridCorner`), so they cost no height. They keep the same
-  places whichever names are on, with those used most nearest the thumb. The arrows are at the bottom right, with Icons and Names on
+  places whichever names are on, with those used most nearest the thumb. The arrows are at the bottom right, with Icons and Zoom on
   either side of the up arrow. When the grid slides or the corner is too small, they are in two rows of seven under the grid (`WholeGridPanel`).
 - All the small buttons share one size of words (`SmallWords`).
 

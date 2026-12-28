@@ -125,10 +125,10 @@ final class WholeGridWalkthroughTests: XCTestCase {
         for arrow in ["Section Above", "Section Below", "Section to the Left", "Section to the Right"] {
             XCTAssertTrue(driver.app.buttons[arrow].exists, "all four arrows are there")
         }
-        // Everything is nearest the thumb, and Zoom beside it.
+        // Everything is nearest the thumb, and Names beside it.
         let tool = driver.app.buttons["What Taps Do"].firstMatch.frame
-        let zoom = driver.app.buttons["Zoom in on People and Rooms"].firstMatch.frame
-        XCTAssertTrue(tool.minY > zoom.maxY - 1 || tool.minX > zoom.maxX - 1)
+        let names = driver.app.buttons["Names"].firstMatch.frame
+        XCTAssertTrue(tool.minY > names.maxY - 1 || tool.minX > names.maxX - 1)
     }
 
     func testTheMapOfASlidingGridOpensASection() throws {

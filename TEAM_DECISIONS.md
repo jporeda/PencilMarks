@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, owner: On the whole grid the Names and Zoom buttons change places. Zoom is beside the up arrow, across from Icons, and Names is where Zoom was.
 - 2026-12-28, Rosie, from the architecture review: One main button (`PageButtonStyle`), one grey for words (`PageColor.quietText`), one round tick (`SelectionCircle`) and one dark Undo bar (`UndoBar`), also for a deleted item and a removed property. Why: there were four buttons, three greys and two Undo bars for the same things.
 - 2026-12-28, Rosie, from the architecture review: The asset AccentColor is the blue of `PageColor.link`, and a test keeps them equal. Why: it was empty, so what the system tints had another blue than the pages.
 - 2026-12-28, lead, from the architecture review: What several screens look like is in `Features/Style`, which uses no other feature. Why: the shared button was among the puzzle's pages and the icons were in Series, so unrelated screens depended on both.

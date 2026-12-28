@@ -63,7 +63,7 @@ struct WholeGridCorner: Equatable {
               Self.smallest(best, in: all) >= Self.least * max(1, textScale) else { return nil }
         let steps = Self.steps(room)
         size = CGSize(width: steps[count - 1].width, height: steps[count - 1].maxY)
-        // The arrows, with Icons and Names at both sides of the upper one.
+        // The arrows, with Icons and Zoom at both sides of the upper one.
         let bottom = best[count - 1], low = bottom.rows - 1, right = bottom.columns(in: low) - 1
         func cell(_ row: Int, _ column: Int) -> CGRect { Self.cell(row: row, column: column, of: bottom, in: steps[count - 1]) }
         arrows = [.up: cell(low - 1, right - 1), .left: cell(low, right - 2), .down: cell(low, right - 1), .right: cell(low, right)]
@@ -76,8 +76,8 @@ struct WholeGridCorner: Equatable {
                 }
             }
         }
-        slots = [Slot(control: .names, frame: cell(low - 1, right)), Slot(control: .icons, frame: cell(low - 1, right - 2))]
-            + zip([Control.tool, .zoom, .crossOut, .highlight, .category, .notes, .matches, .clues], free).map { Slot(control: $0, frame: $1) }
+        slots = [Slot(control: .zoom, frame: cell(low - 1, right)), Slot(control: .icons, frame: cell(low - 1, right - 2))]
+            + zip([Control.tool, .names, .crossOut, .highlight, .category, .notes, .matches, .clues], free).map { Slot(control: $0, frame: $1) }
     }
 
     /// The boxes of the staircase's steps, from the top. Each is a section wider than the one over it.

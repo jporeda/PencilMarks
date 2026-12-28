@@ -149,10 +149,10 @@ struct WholeGridPanel: View {
                 HStack(spacing: WholeGridCorner.between) {
                     ForEach([WholeGridCorner.Control.clues, .matches, .notes, .category, .icons], id: \.self, content: button)
                     arrow(.up)
-                    button(.names)
+                    button(.zoom)
                 }
                 HStack(spacing: WholeGridCorner.between) {
-                    ForEach([WholeGridCorner.Control.highlight, .crossOut, .zoom, .tool], id: \.self, content: button)
+                    ForEach([WholeGridCorner.Control.highlight, .crossOut, .names, .tool], id: \.self, content: button)
                     ForEach([SectionDirection.left, .down, .right], id: \.self, content: arrow)
                 }
             }
