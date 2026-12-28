@@ -41,7 +41,7 @@ struct SeriesEditor {
         failure { onCreated(try store.createSeries(named: name).id) }
     }
 
-    /// Deletes a series. Its puzzles stay and are in no series afterwards.
+    /// Deletes a series with its puzzles and folders.
     func delete(_ record: SeriesRecord) -> String? {
         failure { try store.deleteSeries(record) }
     }
@@ -59,7 +59,7 @@ struct SeriesEditor {
             do {
                 try store.add(puzzle, to: series)
             } catch {
-                try? store.deleteSeries(series)
+                try? store.discardNewSeries(series)
                 throw error
             }
         }

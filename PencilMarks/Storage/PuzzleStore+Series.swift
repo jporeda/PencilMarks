@@ -1,16 +1,18 @@
-// Creates, edits and deletes puzzle series, and puts puzzles in and out of
-// them. A puzzle keeps its own names: nothing here changes a saved
+// Creates and edits puzzle series, and puts puzzles in and out of them. A puzzle keeps its own names: nothing here changes a saved
 // puzzle's names, clues or marks.
 
 import Foundation
 import SwiftData
 
 extension PuzzleStore {
-    /// Every series, by name.
+    /// Every series, by name, archived ones too.
     func allSeries() throws -> [SeriesRecord] {
         try context.fetch(FetchDescriptor<SeriesRecord>())
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
+
+    /// The series that are not archived, by name: those a puzzle can be put in.
+    func openSeries() throws -> [SeriesRecord] { try allSeries().filter { $0.archivedAt == nil } }
 
     /// The series with this id, or nil when it has been deleted.
     func series(withID id: UUID) throws -> SeriesRecord? {
@@ -65,11 +67,12 @@ extension PuzzleStore {
         try saveOrRollBack()
     }
 
-    /// Deletes a series. Its puzzles stay, with their names and marks, and
-    /// are in no series afterwards.
-    func deleteSeries(_ record: SeriesRecord) throws {
+    /// Takes back a series made for a puzzle that then couldn't be saved in
+    /// it. Should a puzzle be in it after all, that stays, in no series.
+    func discardNewSeries(_ record: SeriesRecord) throws {
         for puzzle in try puzzles(in: record) {
             puzzle.seriesID = nil
+            puzzle.folderID = nil
         }
         context.delete(record)
         try saveOrRollBack()
@@ -78,7 +81,8 @@ extension PuzzleStore {
     /// Puts a saved puzzle in a series and adds its names to the series'
     /// lists (see `PuzzleSeries.merge`). A puzzle is in one series at a
     /// time. Calling this again for the same series adds names the puzzle
-    /// has gained since, for example after its names were edited.
+    /// has gained since, for example after its names were edited. In
+    /// another series the puzzle is in no folder.
     func add(_ puzzle: PuzzleRecord, to series: SeriesRecord) throws {
         guard puzzle.kind == .logicGrid else {
             throw PuzzleStoreError(message: "This puzzle can't be added to a series.")
@@ -86,6 +90,7 @@ extension PuzzleStore {
         let definition = try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData)
         try merge(definition.categories, into: series)
         try markSetUp(seriesOf: puzzle)
+        if puzzle.seriesID != series.id { puzzle.folderID = nil }
         puzzle.seriesID = series.id
         try saveOrRollBack()
     }
@@ -94,6 +99,7 @@ extension PuzzleStore {
     func removeFromSeries(_ puzzle: PuzzleRecord) throws {
         try markSetUp(seriesOf: puzzle)
         puzzle.seriesID = nil
+        puzzle.folderID = nil
         try saveOrRollBack()
     }
 
@@ -145,7 +151,7 @@ extension PuzzleStore {
     /// another series (not `own`) with the same name.
     private func check(_ series: PuzzleSeries, replacing own: SeriesRecord?) throws {
         if let problem = series.problem { throw problem }
-        let taken = try allSeries().contains { $0.id != own?.id && $0.title.nameKey == series.name.nameKey }
-        if taken { throw SeriesProblem.duplicateSeriesName }
+        let taken = try allSeries().first { $0.id != own?.id && $0.title.nameKey == series.name.nameKey }
+        if let taken { throw taken.archivedAt == nil ? SeriesProblem.duplicateSeriesName : .duplicateArchivedSeriesName }
     }
 }

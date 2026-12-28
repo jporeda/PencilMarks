@@ -9,6 +9,8 @@ struct GridPuzzleScreen: View {
     let session: GridPuzzleSession
     /// The saved puzzle, for putting it in and out of a series.
     let puzzle: PuzzleRecord
+    /// Whether the notes show first, for a puzzle found by them.
+    var opensNotes = false
     /// Starts another puzzle, in this one's series if it is in one.
     let onNewPuzzle: () -> Void
 
@@ -19,11 +21,12 @@ struct GridPuzzleScreen: View {
     @State private var width: CGFloat = 390
     @State private var isEditingNames = false
     @State private var isSeriesShown = false
+    @State private var isOrganizing = false
     @State private var isConfirmingRestart = false
 
     var body: some View {
         let series = allSeries.first { $0.id == puzzle.seriesID }
-        PuzzleWorkspace(session: session, icons: icons(from: series), page: $page)
+        PuzzleWorkspace(session: session, icons: icons(from: series), page: $page, opensNotes: opensNotes)
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationBarTitleDisplayMode(.inline)
@@ -32,17 +35,19 @@ struct GridPuzzleScreen: View {
                 PuzzleToolbar(session: session, screenWidth: width, isLargestText: typeSize.isAccessibilitySize,
                               isInSeries: puzzle.seriesID != nil,
                               onHelp: { page = .help }, onEditNames: { isEditingNames = true },
-                              onSeries: { isSeriesShown = true }, onRestart: { isConfirmingRestart = true })
+                              onSeries: { isSeriesShown = true }, onOrganize: { isOrganizing = true },
+                              onRestart: { isConfirmingRestart = true })
             }
             .fullScreenCover(isPresented: isPageShown) {
-                PuzzlePageView(session: session, page: $page, seriesName: series?.title,
+                PuzzlePageView(session: session, page: $page, seriesName: series?.archivedAt == nil ? series?.title : nil,
                                onNewPuzzle: { leavePage(then: onNewPuzzle) }, onLeave: { leavePage { dismiss() } })
             }
             // Pages change at once, so no tap is lost to an animation.
             .transaction(value: page) { $0.disablesAnimations = true }
             .onChange(of: session.check) { _, check in showSolved(check) }
             .modifier(PuzzleSheets(session: session, puzzle: puzzle, isEditingNames: $isEditingNames,
-                                   isSeriesShown: $isSeriesShown, isConfirmingRestart: $isConfirmingRestart))
+                                   isSeriesShown: $isSeriesShown, isOrganizing: $isOrganizing,
+                                   isConfirmingRestart: $isConfirmingRestart))
     }
 
     private var isPageShown: Binding<Bool> {
@@ -84,6 +89,8 @@ private struct PuzzleToolbar: ToolbarContent {
     let onHelp: () -> Void
     let onEditNames: () -> Void
     let onSeries: () -> Void
+    /// Opens the sheet with the puzzle's folder and tags.
+    let onOrganize: () -> Void
     let onRestart: () -> Void
 
     var body: some ToolbarContent {
@@ -108,6 +115,7 @@ private struct PuzzleToolbar: ToolbarContent {
         Menu("More", systemImage: "ellipsis") {
             Button("Edit Names", systemImage: "pencil", action: onEditNames)
             Button(isInSeries ? "Change Series" : "Add to a Series", systemImage: "square.stack", action: onSeries)
+            Button(isInSeries ? "Folder and Tags" : "Tags", systemImage: "tag", action: onOrganize)
             Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
                    systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                 session.setFinished(!session.isFinished)
@@ -137,6 +145,7 @@ private struct PuzzleSheets: ViewModifier {
     let puzzle: PuzzleRecord
     @Binding var isEditingNames: Bool
     @Binding var isSeriesShown: Bool
+    @Binding var isOrganizing: Bool
     @Binding var isConfirmingRestart: Bool
 
     func body(content: Content) -> some View {
@@ -154,6 +163,10 @@ private struct PuzzleSheets: ViewModifier {
             .sheet(isPresented: $isSeriesShown) {
                 PuzzleSeriesSheet(puzzle: puzzle) { isSeriesShown = false }
                     .presentationSizing(.page)
+            }
+            .sheet(isPresented: $isOrganizing) {
+                // Without Archive and Delete, which would take away the puzzle that is open.
+                PuzzleOrganizeSheet(puzzleID: puzzle.id, offersRemoval: false, onRemove: { _ in })
             }
             .alert("Restart this puzzle?", isPresented: $isConfirmingRestart) {
                 Button("Restart", role: .destructive) { session.restart() }

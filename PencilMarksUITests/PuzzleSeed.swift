@@ -27,6 +27,11 @@ struct PuzzleSeed: Encodable {
     var done: [Int] = []
     var partlyDone: [Int] = []
     var reading: Int?
+    var folder: String?
+    var tags: [String]?
+    var notes: String?
+    var isArchived: Bool?
+    var others: [PuzzleSeed]?
 
     /// Three categories of four, with a clue about two sections.
     static func garden() -> PuzzleSeed {

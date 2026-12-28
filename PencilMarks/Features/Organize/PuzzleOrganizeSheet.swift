@@ -1,0 +1,154 @@
+// The sheet "..." opens on a puzzle: its folder, its tags, Archive and Delete.
+
+import SwiftData
+import SwiftUI
+
+/// Every tap is saved right away and can be taken back from the bar in the sheet.
+struct PuzzleOrganizeSheet: View {
+    enum Removal { case archive, delete }
+
+    let puzzleID: UUID
+    /// False in the open puzzle, where the sheet is only for folder and tags.
+    var offersRemoval = true
+    /// Told once the sheet has closed that the person wants the puzzle archived or deleted.
+    let onRemove: (Removal) -> Void
+    /// Gets the last thing done here once the sheet closes, for the page's Undo bar.
+    var onDone: (OrganizeUndo) -> Void = { _ in }
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dismiss) private var dismiss
+    @Query private var series: [SeriesRecord]
+    @Query private var folders: [FolderRecord]
+    @Query private var puzzles: [PuzzleRecord]
+    @Query private var tags: [TagRecord]
+    @State private var undo: OrganizeUndo?
+    @State private var removal: Removal?
+    @State private var naming: NameBoxRequest?
+    /// The folders shown when there are many; nil until the sheet has opened.
+    @State private var keptFolders: [UUID]?
+    @State private var isShowingFolders = false
+    @State private var isEditingTags = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        let library = LibraryContents(series: series, folders: folders, puzzles: puzzles, tags: tags)
+        let puzzle = library.puzzles.first { $0.id == puzzleID }
+        OrganizeSheet(title: puzzle?.title ?? "", note: "Tap to change. Saved right away.", undo: $undo) {
+            if let puzzle {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        if let owner = library.series(puzzle.seriesID) { folderSection(of: puzzle, in: owner.id, library) }
+                        tagSection(library)
+                        if offersRemoval { removalCard }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                }
+            }
+        }
+        .nameBox($naming) { undo = $0 }
+        .sheet(isPresented: $isShowingFolders) {
+            if let owner = puzzle?.seriesID {
+                MoveSheet(library: library, seriesID: owner, puzzleIDs: [puzzleID]) { undo = $0 }
+            }
+        }
+        .sheet(isPresented: $isEditingTags) {
+            TagsSheet(library: library, seriesID: puzzle?.seriesID, undo: $undo)
+        }
+        .background { ErrorAlert(message: $errorMessage) }
+        .onAppear {
+            guard keptFolders == nil, let puzzle, let owner = puzzle.seriesID else { return }
+            keptFolders = FolderChoices.kept(in: library, seriesID: owner, current: library.folder(of: puzzle)?.id)
+        }
+        // Deleted from elsewhere: there is nothing left to show.
+        .onChange(of: puzzle == nil) { _, isGone in if isGone { dismiss() } }
+        .onDisappear {
+            if let removal { onRemove(removal) } else if let undo { onDone(undo) }
+        }
+    }
+
+    private func folderSection(of puzzle: LibraryPuzzle, in seriesID: UUID, _ library: LibraryContents) -> some View {
+        let current = library.folder(of: puzzle)?.id
+        let choices = FolderChoices(library, in: seriesID, current: current, kept: keptFolders ?? [])
+        return VStack(alignment: .leading, spacing: 10) {
+            heading("Folder")
+            FlowLayout(isOnePerLine: typeSize.isAccessibilitySize) {
+                Bubble(title: OrganizeWording.notInAFolder, mark: current == nil ? .all : .none) { move(to: nil) }
+                ForEach(choices.folders) { folder in
+                    Bubble(title: folder.title, mark: current == folder.id ? .all : .none) { move(to: folder.id) }
+                }
+                if let count = choices.hiddenCount {
+                    Bubble(title: "All \(count) Folders", symbol: "folder", isButton: true) { isShowingFolders = true }
+                }
+                Bubble(title: "New Folder", symbol: "plus", isButton: true) {
+                    naming = .init(kind: .newFolder(series: seriesID, with: [puzzleID]))
+                }
+            }
+        }
+    }
+
+    private func tagSection(_ library: LibraryContents) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                heading("Tags")
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                if !library.tags.isEmpty {
+                    Button("Edit Tags") { isEditingTags = true }
+                        .foregroundStyle(PageColor.link)
+                        .frame(minHeight: 44)
+                }
+            }
+            // As tall without the button, so making the first tag moves nothing.
+            .frame(minHeight: 44)
+            TagBubbles(library: library, puzzleIDs: [puzzleID], onNew: { naming = .init(kind: .newTag(on: [puzzleID])) },
+                       onDone: { undo = $0 })
+        }
+    }
+
+    private var removalCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            removalButton("Archive", symbol: "archivebox", detail: "Out of the way. You can bring it back.", .archive)
+                .foregroundStyle(PageColor.link)
+            Divider().padding(.leading, 20)
+            removalButton("Delete", symbol: "trash", detail: nil, .delete)
+                .foregroundStyle(.red)
+        }
+        .background(PageColor.card, in: .rect(cornerRadius: 24))
+    }
+
+    private func removalButton(_ title: String, symbol: String, detail: String?, _ wanted: Removal) -> some View {
+        Button {
+            // Done once the sheet is gone: a question asked now would be dropped.
+            removal = wanted
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.title3).frame(minWidth: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(wanted == .delete ? Color.red : .primary)
+                    if let detail { Text(detail).quietText() }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .frame(minHeight: 52)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail ?? "")
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.headline).foregroundStyle(PageColor.quietText).accessibilityAddTraits(.isHeader)
+    }
+
+    private func move(to folderID: UUID?) {
+        let done = Organizing.run(in: modelContext, errorMessage: $errorMessage) { try $0.movePuzzles([puzzleID], toFolder: folderID) }
+        if let done { undo = done }
+    }
+}

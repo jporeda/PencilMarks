@@ -1,99 +1,143 @@
-// One series: where its puzzles are made and played, and its setup, the
-// categories those puzzles use.
+// One series: where its puzzles are made, played and organized, and its
+// setup, the categories those puzzles use.
 
 import SwiftData
 import SwiftUI
 
 /// Guides a new series' setup, then shows its puzzles, with its categories
-/// one tap away once it has some. Opening a puzzle, starting one and the
-/// categories' page are passed in, so this screen does not name them.
-/// Every change to the series goes through `SeriesEditor`.
+/// one tap away once it has some. Starting a puzzle and the categories' page
+/// are passed in, and puzzles and Search open through `openPlace`, so this
+/// screen does not name them. Every change goes through `SeriesEditor` or `PuzzleStore`.
 struct SeriesDetailScreen: View {
-    private let onOpenPuzzle: (UUID) -> Void
-    private let onNewPuzzle: () -> Void
+    let seriesID: UUID
+    private let openFolderID: UUID?
+    /// Starts a puzzle in a folder of the series, or in none.
+    let onNewPuzzle: (UUID?) -> Void
     private let onOpenCategories: () -> Void
-    /// Leaves the screen once its series has been deleted.
-    private let onDeleted: () -> Void
+    /// Leaves the screen once its series has been deleted, or archived,
+    /// which the Undo given takes back.
+    let onLeave: (OrganizeUndo?) -> Void
 
-    @Environment(\.modelContext) private var modelContext
-    @Query private var records: [SeriesRecord]
+    @Environment(\.modelContext) var modelContext
+    @Environment(\.openPlace) var openPlace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    // All of them: what is archived, and how much a tag is used, depends on more than one series.
+    @Query private var allSeries: [SeriesRecord]
+    @Query private var folders: [FolderRecord]
     @Query private var puzzles: [PuzzleRecord]
-    /// The name being typed, if any.
+    @Query private var tags: [TagRecord]
+    let settings: SeriesPageSettings
+    /// The tags the page is filtered by, for this visit.
+    @State private var chosenTags: Set<UUID> = []
+    /// An archived folder the person came here to see, listed with the others.
+    @State var archivedFolderID: UUID?
+    /// The series' name being typed, if any.
     @State private var nameEdit: SeriesNameEdit?
     /// The category being added or changed, if any.
     @State private var categoryEdit: CategoryEdit?
-    @State private var pendingPuzzleDeletion: PuzzleEntry?
     /// The category the person asked to delete.
     @State private var listPendingRemoval: SeriesList?
-    /// Whether this series' finished puzzles are shown, kept on this device.
-    @AppStorage private var showsFinished: Bool
+    /// The name of a folder being typed, if any.
+    @State var naming: NameBoxRequest?
+    /// The puzzle whose sheet is open.
+    @State var organizing: OrganizedPuzzle?
+    @State var isOrdering = false
+    /// What the person is asked about before it is deleted.
+    @State var pendingDeletion: LibrarySelection?
+    @State var undo: OrganizeUndo?
+    /// What the page is to scroll to.
+    @State var scrollTarget: AnyHashable?
     /// Whether the name at the top of the page is in view.
     @State private var showsName = true
-    @State private var isConfirmingDelete = false
-    @State private var errorMessage: String?
+    @State private var hasAppeared = false
+    @State var errorMessage: String?
 
-    init(seriesID: UUID, onOpenPuzzle: @escaping (UUID) -> Void, onNewPuzzle: @escaping () -> Void,
-         onOpenCategories: @escaping () -> Void, onDeleted: @escaping () -> Void) {
-        self.onOpenPuzzle = onOpenPuzzle
+    /// Shows a series, with the folder given open and in view.
+    init(seriesID: UUID, openFolderID: UUID? = nil, onNewPuzzle: @escaping (UUID?) -> Void,
+         onOpenCategories: @escaping () -> Void, onLeave: @escaping (OrganizeUndo?) -> Void = { _ in }) {
+        self.seriesID = seriesID
+        self.openFolderID = openFolderID
         self.onNewPuzzle = onNewPuzzle
         self.onOpenCategories = onOpenCategories
-        self.onDeleted = onDeleted
-        _showsFinished = AppStorage(wrappedValue: false, "showsFinished.\(seriesID.uuidString)")
-        let wanted: UUID? = seriesID
-        _records = Query(filter: #Predicate<SeriesRecord> { $0.id == seriesID })
-        _puzzles = Query(filter: #Predicate<PuzzleRecord> { $0.seriesID == wanted })
+        self.onLeave = onLeave
+        settings = SeriesPageSettings(seriesID: seriesID)
     }
 
+    var record: SeriesRecord? { allSeries.first { $0.id == seriesID } }
+
     var body: some View {
-        content
+        let library = LibraryContents(series: allSeries, folders: folders, puzzles: puzzles, tags: tags)
+        let page = SeriesPage(of: seriesID, in: library, choices: SeriesPageChoices(
+            sort: settings.sort, showsFolders: settings.showsFolders, tagIDs: library.tags.map(\.id).filter(chosenTags.contains),
+            archivedFolderID: archivedFolderID))
+        content(page, library)
             .navigationTitle("Series")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { SeriesBarTitle(name: showsName ? nil : records.first?.title) }
-                if !records.isEmpty {
-                    ToolbarItem(placement: .primaryAction) { optionsMenu }
+            .navigationBarBackButtonHidden(isSelecting(page))
+            .toolbar { toolbar(page) }
+            .undoBar($undo)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let page, isSelecting(page) {
+                    SelectionBar(library: library, puzzleIDs: ticked(on: page), onDone: finishSelecting,
+                                 onDelete: { pendingDeletion = LibrarySelection(puzzles: ticked(on: page)) })
                 }
             }
             .sheet(item: $nameEdit) { edit in nameSheet(for: edit) }
-            .alert("Delete “\(records.first?.title ?? "")”?", isPresented: $isConfirmingDelete) {
-                Button("Delete", role: .destructive, action: deleteSeries)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(SeriesWording.deleteMessage)
+            .sheet(item: $organizing) { puzzle in
+                PuzzleOrganizeSheet(puzzleID: puzzle.id, onRemove: { remove(puzzle.id, $0) }, onDone: { undo = $0 })
             }
-            .modifier(CategoryDialogs(series: try? records.first?.series(), edit: $categoryEdit,
+            .sheet(isPresented: $isOrdering) {
+                FolderOrderSheet(library: library, seriesID: seriesID) { undo = $0 }
+            }
+            .nameBox($naming, onDone: named)
+            .deleteQuestion(about: $pendingDeletion, onArchived: archivedInstead, onDeleted: deleted)
+            .modifier(CategoryDialogs(series: try? record?.series(), edit: $categoryEdit,
                                       pendingRemoval: $listPendingRemoval))
-            .modifier(PuzzleDeletionDialogs(pending: $pendingPuzzleDeletion, puzzles: puzzles))
             .background { ErrorAlert(message: $errorMessage) }
+            .onAppear { openFolderAskedFor(in: library) }
+            .onChange(of: chosenTags) { announceCount(page) }
+            .onDisappear { undo = nil }
     }
 
-    @ViewBuilder private var content: some View {
-        if let record = records.first, let series = try? record.series() {
-            List { sections(of: series, isSetUp: isSetUp(record, series)) }
-        } else if records.isEmpty {
+    // MARK: Contents
+
+    @ViewBuilder private func content(_ page: SeriesPage?, _ library: LibraryContents) -> some View {
+        if let record, let page, let series = try? record.series() {
+            ScrollViewReader { proxy in
+                List { sections(of: series, record: record, page: page, library) }
+                    .listSectionSpacing(16)
+                    .onChange(of: scrollTarget) { _, target in scroll(to: target, proxy) }
+            }
+        } else if record == nil {
             ContentUnavailableView("This series can't be shown", systemImage: "square.stack",
                                    description: Text("It has been deleted."))
         } else {
-            // Saved, but its lists can't be read. Deleting it is the one thing left to do.
+            // Saved, but its lists can't be read. It can still be archived or deleted.
             ContentUnavailableView {
                 Label("This series can't be read", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(SeriesWording.unreadable)
             } actions: {
-                Button("Delete Series", role: .destructive) { isConfirmingDelete = true }
+                Button("Delete Series", role: .destructive) { pendingDeletion = LibrarySelection(series: [seriesID]) }
             }
         }
     }
 
     /// While it is being set up, the guide; then its categories until it
     /// has a puzzle, and after that its puzzles.
-    @ViewBuilder private func sections(of series: PuzzleSeries, isSetUp: Bool) -> some View {
-        SeriesTopSection(name: series.name, onNewPuzzle: isSetUp ? onNewPuzzle : nil,
+    @ViewBuilder private func sections(of series: PuzzleSeries, record: SeriesRecord, page: SeriesPage,
+                                       _ library: LibraryContents) -> some View {
+        let isArchived = record.archivedAt != nil
+        let isSetUp = record.isSetUp == true || !library.puzzles(in: seriesID).isEmpty || SeriesSetupGuide.isReady(series)
+        SeriesTopSection(name: series.name, onNewPuzzle: isSetUp ? { onNewPuzzle(nil) } : nil,
+                         onBringBack: isArchived ? { bringBack(LibrarySelection(series: [seriesID])) } : nil,
                          onNameVisible: { showsName = $0 })
+            .disabled(isSelecting(page))
         if !isSetUp {
             SeriesGuideSections(series: series, onEdit: { categoryEdit = $0 },
-                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: onNewPuzzle)
-        } else if puzzles.isEmpty {
+                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: { onNewPuzzle(nil) })
+        } else if isEmpty(page) {
             Section {
                 CategoryRows(lists: series.lists, showsReadiness: false,
                              onOpen: { categoryEdit = .existing($0.id) }, onRemove: { listPendingRemoval = $0 })
@@ -101,56 +145,150 @@ struct SeriesDetailScreen: View {
                 ImportCategoryButton { categoryEdit = .imported }
             }
         } else {
-            SeriesCategoriesLink(lists: series.lists, action: onOpenCategories)
-            PuzzleListSections(puzzles, folding: $showsFinished, onOpen: onOpenPuzzle,
-                               onDelete: { pendingPuzzleDeletion = $0 })
+            Section {
+                if let item = page.continuing {
+                    SeriesContinueRow(item: item) { openPlace(.puzzle(item.id, clue: nil, notes: false)) }
+                }
+                SeriesCategoriesLink(lists: series.lists, action: onOpenCategories)
+            }
+            .disabled(isSelecting(page))
+            .opacity(isSelecting(page) ? 0.4 : 1)
+            Section { tools(page, seriesName: series.name, library) }
+            SeriesPuzzleSections(page: page, hasFolders: !library.folders(in: seriesID).isEmpty, settings: settings, perform: perform)
         }
     }
 
-    /// The guide goes for good once the series has been ready or had a puzzle.
-    private func isSetUp(_ record: SeriesRecord, _ series: PuzzleSeries) -> Bool {
-        record.isSetUp == true || !puzzles.isEmpty || SeriesSetupGuide.isReady(series)
+    /// The search field, the tags and the three buttons, in one row of the
+    /// list, so the tags' sheet stays open whatever happens to the list.
+    private func tools(_ page: SeriesPage, seriesName: String, _ library: LibraryContents) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SeriesSearchButton(seriesName: seriesName) { openPlace(.search(series: seriesID)) }
+            TagRow(library: library, seriesID: seriesID, chosen: $chosenTags) { undo = $0 }
+            if !isSelecting(page) {
+                SeriesToolButtons(isFiltered: !chosenTags.isDisjoint(with: library.tags.map(\.id)), isArchived: page.series.archivedAt != nil,
+                                  sort: settings.$sort, showsFolders: settings.$showsFolders,
+                                  onNewFolder: { naming = .init(kind: .newFolder(series: seriesID, with: [])) },
+                                  onShowAll: { chosenTags = [] }, onSelect: startSelecting)
+            } else if typeSize.isAccessibilitySize {
+                // The bar has no room for it at this size.
+                Text(selectedText(page)).font(.headline).accessibilityAddTraits(.isHeader)
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    // MARK: Bar
+
+    @ToolbarContentBuilder private func toolbar(_ page: SeriesPage?) -> some ToolbarContent {
+        if let page, isSelecting(page) {
+            ToolbarItem(placement: .topBarLeading) {
+                let isAll = ticked(on: page).count == page.puzzleIDs.count && !page.puzzleIDs.isEmpty
+                Button(isAll ? "Select None" : "Select All") {
+                    settings.ticked.ids = isAll ? settings.ticked.ids.subtracting(page.puzzleIDs) : settings.ticked.ids.union(page.puzzleIDs)
+                }
+                .disabled(page.puzzleIDs.isEmpty)
+            }
+            ToolbarItem(placement: .principal) {
+                if !typeSize.isAccessibilitySize { Text(selectedText(page)).font(.headline).accessibilityAddTraits(.isHeader) }
+            }
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { endSelecting() } }
+        } else {
+            ToolbarItem(placement: .principal) { SeriesBarTitle(name: showsName ? nil : record?.title) }
+            if let record {
+                ToolbarItem(placement: .primaryAction) { optionsMenu(isArchived: record.archivedAt != nil) }
+            }
+        }
     }
 
     /// Changes to the series itself, out of the way of playing.
-    private var optionsMenu: some View {
+    private func optionsMenu(isArchived: Bool) -> some View {
         Menu("Series Options", systemImage: "ellipsis.circle") {
             Button("Rename Series", systemImage: "pencil") { nameEdit = .renameSeries }
-            Button("Delete Series", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+            if isArchived {
+                Button("Bring Back", systemImage: "arrow.up.bin") { bringBack(LibrarySelection(series: [seriesID])) }
+            } else {
+                Button("Archive Series", systemImage: "archivebox", action: archiveSeries)
+            }
+            Divider()
+            Button("Delete Series", systemImage: "trash", role: .destructive) { pendingDeletion = LibrarySelection(series: [seriesID]) }
         }
     }
 
     private func nameSheet(for edit: SeriesNameEdit) -> some View {
-        let series = try? records.first?.series()
+        let series = try? record?.series()
         return SeriesNameSheet(edit: edit, startingText: series.map(edit.startingText(in:)) ?? "") { text in
-            save { try edit.apply(text, to: &$0) }
+            guard let record else { return SeriesProblem.notFound.errorDescription }
+            undo = nil
+            return SeriesEditor(context: modelContext).change(record) { try edit.apply(text, to: &$0) }
         } onClose: {
             nameEdit = nil
         }
         .presentationDetents([.medium, .large])
         .presentationSizing(.page)
     }
+}
 
-    /// Makes a change and saves it. Returns what went wrong, or nil.
-    private func save(_ edit: (inout PuzzleSeries) throws -> Void) -> String? {
-        guard let record = records.first else { return SeriesProblem.notFound.errorDescription }
-        return SeriesEditor(context: modelContext).change(record, edit)
+// MARK: Selecting, and where the page is
+
+private extension SeriesDetailScreen {
+    /// No puzzles, and no folder that would otherwise be out of sight.
+    func isEmpty(_ page: SeriesPage) -> Bool {
+        guard page.puzzleCount == 0 else { return false }
+        if case .folders = page.layout { return false }
+        // Folders switched off, or a tag chosen, still leave the way back.
+        return !folders.contains { $0.seriesID == seriesID && $0.archivedAt == nil }
     }
 
-    private func deleteSeries() {
-        guard let record = records.first else { return }
-        if let problem = SeriesEditor(context: modelContext).delete(record) {
-            show("The series couldn't be deleted. \(problem)")
-        } else {
-            onDeleted()
+    /// Selecting ends by itself when there is nothing left to select, or the series was archived.
+    func isSelecting(_ page: SeriesPage?) -> Bool {
+        guard let page else { return false }
+        return settings.isSelecting && page.puzzleCount > 0 && page.series.archivedAt == nil
+    }
+
+    /// The ticked puzzles that the page shows. One hidden by a tag keeps
+    /// its tick, but nothing is done to what can't be seen.
+    func ticked(on page: SeriesPage) -> Set<UUID> { settings.ticked.ids.intersection(page.puzzleIDs) }
+
+    func selectedText(_ page: SeriesPage) -> String { "\(ticked(on: page).count) selected" }
+
+    func startSelecting() {
+        undo = nil
+        settings.ticked = IDSet()
+        withAnimation(reduceMotion ? nil : .default) { settings.isSelecting = true }
+    }
+
+    func openFolderAskedFor(in library: LibraryContents) {
+        guard !hasAppeared else { return }
+        hasAppeared = true
+        guard let folder = library.folder(openFolderID), folder.seriesID == seriesID else { return }
+        if folder.archivedAt != nil { archivedFolderID = folder.id }
+        settings.showsFolders = true
+        settings.openFolders.ids.insert(folder.id)
+        scrollTarget = folder.id
+    }
+
+    func scroll(to target: AnyHashable?, _ proxy: ScrollViewProxy) {
+        guard let target else { return }
+        Task {
+            // Once the list has the rows of the change that asked for this.
+            try? await Task.sleep(for: .milliseconds(150))
+            withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(target, anchor: .center) }
+            scrollTarget = nil
         }
     }
 
-    private func show(_ message: String) {
-        Task {
-            // SwiftUI drops an alert asked for while another is still closing.
-            try? await Task.sleep(for: .milliseconds(500))
-            errorMessage = message
+    /// Tells VoiceOver how long the list is after a tag was chosen.
+    func announceCount(_ page: SeriesPage?) {
+        guard let page else { return }
+        if case .oneList(let heading, _) = page.layout {
+            PageAnnouncement.say(heading)
+        } else {
+            PageAnnouncement.say(OrganizeWording.count(page.puzzleCount, "puzzle"))
         }
     }
 }
+
+/// The puzzle a sheet is for.
+struct OrganizedPuzzle: Identifiable { let id: UUID }

@@ -63,11 +63,12 @@ struct WholeGridRoom: Equatable {
         }
         let alone = sizes(buttons: 0, controls: 0)
         if Self.isWhole(alone.grid, in: alone.most),
-           let corner = WholeGridCorner(room: .init(
-               part: alone.grid.part, columns: alone.grid.columns,
-               beside: max(0, (width - alone.grid.left - alone.grid.squares) / 2),
-               topLeft: CGSize(width: alone.grid.left, height: alone.grid.head),
-               spare: max(0, alone.most.height - alone.grid.head - alone.grid.squares)), textScale: scale) {
+           let corner = WholeGridCorner(
+               room: Self.room(beside: alone.grid, in: alone.most),
+               others: WholeGridLabels.allCases.filter { $0 != labels }.compactMap { other in
+                   let grid = LabeledGridLayout(definition: request.definition, labels: other, page: alone.most, textScale: scale)
+                   return Self.isWhole(grid, in: alone.most) ? Self.room(beside: grid, in: alone.most) : nil
+               }, textScale: scale) {
             place = .all(corner)
             (most, grid) = alone
             return
@@ -80,6 +81,12 @@ struct WholeGridRoom: Equatable {
             place = .strip
             (most, grid) = sizes(buttons: button.height)
         }
+    }
+
+    /// The room that a grid wholly in view leaves for buttons.
+    private static func room(beside grid: LabeledGridLayout, in most: CGSize) -> WholeGridCorner.Room {
+        .init(part: grid.part, columns: grid.columns, beside: max(0, (most.width - grid.left - grid.squares) / 2),
+              topLeft: CGSize(width: grid.left, height: grid.head), spare: max(0, most.height - grid.head - grid.squares))
     }
 
     /// Whether all of the grid is in view, so its empty corner stays put.

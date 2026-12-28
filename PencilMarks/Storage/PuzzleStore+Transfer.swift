@@ -36,6 +36,7 @@ struct ImportPlan: Sendable {
 /// A copy of what a transfer needs from the store, to work on away from the main thread.
 private struct LibraryCopy: Sendable {
     var series: [PuzzleSeries] = []
+    var archivedSeries: Set<UUID> = []
     var puzzles: [SavedPuzzle] = []
 
     /// One puzzle as stored, not decoded yet.
@@ -82,7 +83,7 @@ private struct LibraryCopy: Sendable {
 extension PuzzleStore {
     // MARK: Export
 
-    /// The puzzles that are in no saved series, oldest first.
+    /// The puzzles that are in no saved series, oldest first, archived ones too.
     func loosePuzzles() throws -> [PuzzleRecord] {
         let saved = Set(try allSeries().map(\.id))
         return try context.fetch(FetchDescriptor<PuzzleRecord>())
@@ -90,7 +91,9 @@ extension PuzzleStore {
             .sorted { $0.createdAt < $1.createdAt }
     }
 
-    /// The files of an export: the puzzles, or a series' lists and, when it has any, its puzzles.
+    /// The files of an export: the puzzles, or a series' lists and, when it
+    /// has any, its puzzles. Archived ones are included, so an export has
+    /// everything. Folders and tags are not in the files.
     func export(_ choice: ExportChoice) async throws -> [TransferFile] {
         switch choice {
         case .randomPuzzles:
@@ -129,6 +132,7 @@ extension PuzzleStore {
         let titles = Dictionary(records.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let library = LibraryCopy(
             series: try records.map { try $0.series() },
+            archivedSeries: Set(records.filter { $0.archivedAt != nil }.map(\.id)),
             puzzles: try context.fetch(FetchDescriptor<PuzzleRecord>()).map { record in
                 LibraryCopy.SavedPuzzle(record, in: record.seriesID.flatMap { titles[$0] } ?? "")
             })
@@ -178,7 +182,9 @@ extension PuzzleStore {
             if found == nil || changes != SeriesCSVChanges() { plan.changesAnything = true }
             plan.series.append(series)
             let text = changes == SeriesCSVChanges() && found == nil ? "New series" : (found == nil ? "New series: " : "") + changes.text
-            plan.lines.append(.init(title: series.name, detail: text))
+            // An archived series is updated and stays archived.
+            let isArchived = found.map { library.archivedSeries.contains($0.id) } ?? false
+            plan.lines.append(.init(title: series.name, detail: text + (isArchived ? ". \(series.name) is in the Archive." : "")))
         }
     }
 

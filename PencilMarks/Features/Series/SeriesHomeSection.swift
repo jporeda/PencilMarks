@@ -10,6 +10,8 @@ struct SeriesHomeSection: View {
     let onOpen: (UUID) -> Void
     let onNew: () -> Void
     let onDelete: (SeriesEntry) -> Void
+    /// Archives a series; nil on a page that doesn't offer it.
+    var onArchive: ((SeriesEntry) -> Void)?
 
     var body: some View {
         Section {
@@ -20,12 +22,16 @@ struct SeriesHomeSection: View {
                 Button { onOpen(entry.id) } label: { SeriesRow(title: entry.name, detail: entry.countText) }
                     .tint(.primary)
                     .contextMenu {
+                        if let onArchive { Button("Archive", systemImage: "archivebox") { onArchive(entry) } }
                         Button("Delete", systemImage: "trash", role: .destructive) { onDelete(entry) }
                     }
                     // Not a destructive role: that removes the row before the person answers.
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button("Delete", systemImage: "trash") { onDelete(entry) }
                             .tint(.red)
+                        if let onArchive {
+                            Button("Archive", systemImage: "archivebox") { onArchive(entry) }.tint(PageColor.solid)
+                        }
                     }
             }
         } header: {
@@ -46,37 +52,28 @@ struct SeriesHomeSection: View {
     }
 }
 
-/// The sheet that names a new series and the alert that deletes one, for
-/// the screen that shows `SeriesHomeSection`.
+/// The sheet that names a new series and the question before one is
+/// deleted, for the screen that shows `SeriesHomeSection`.
 struct SeriesHomeDialogs: ViewModifier {
     @Binding var isNaming: Bool
     /// The series waiting for the person to confirm its deletion.
     @Binding var pendingDeletion: SeriesEntry?
     let onOpen: (UUID) -> Void
+    /// Gets what takes it back when the person archives the series instead.
+    var onArchived: (OrganizeUndo) -> Void = { _ in }
 
     @Environment(\.modelContext) private var modelContext
-    @Query private var series: [SeriesRecord]
-    @State private var errorMessage: String?
     /// The series just made, opened once the sheet that named it has closed.
     @State private var createdID: UUID?
 
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $isNaming, onDismiss: openCreated) { newSeriesSheet }
-            .background { deleteAlertHost }
-            .background { ErrorAlert(message: $errorMessage) }
+            .deleteQuestion(about: asked, onArchived: onArchived, onDeleted: {})
     }
 
-    /// A separate view for this alert, so it does not compete with the screen's own.
-    private var deleteAlertHost: some View {
-        Color.clear.alert("Delete “\(pendingDeletion?.name ?? "")”?",
-                          isPresented: isAskingToDelete,
-                          presenting: pendingDeletion) { entry in
-            Button("Delete", role: .destructive) { delete(entry) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(SeriesWording.deleteMessage)
-        }
+    private var asked: Binding<LibrarySelection?> {
+        Binding { pendingDeletion.map { LibrarySelection(series: [$0.id]) } } set: { if $0 == nil { pendingDeletion = nil } }
     }
 
     private var newSeriesSheet: some View {
@@ -93,21 +90,6 @@ struct SeriesHomeDialogs: ViewModifier {
         guard let id = createdID else { return }
         createdID = nil
         onOpen(id)
-    }
-
-    private var isAskingToDelete: Binding<Bool> {
-        Binding { pendingDeletion != nil } set: { if !$0 { pendingDeletion = nil } }
-    }
-
-    private func delete(_ entry: SeriesEntry) {
-        guard let record = series.first(where: { $0.id == entry.id }) else { return }
-        guard let problem = SeriesEditor(context: modelContext).delete(record) else { return }
-        let message = "“\(entry.name)” couldn't be deleted. \(problem)"
-        Task {
-            // SwiftUI drops an alert asked for while another is still closing.
-            try? await Task.sleep(for: .milliseconds(500))
-            errorMessage = message
-        }
     }
 }
 
@@ -137,12 +119,10 @@ struct SeriesRow: View {
 
 /// Words the series screens share.
 enum SeriesWording {
-    static let deleteMessage = "Its puzzles keep their names and marks. They just won't be in a series any more. "
-        + "You can't undo this."
     static let deleteCategoryMessage = "The category and the names in it leave the series. "
         + "Puzzles you have already saved keep their names."
     static let unreadable = "Its saved categories are damaged, so its names can't be shown or changed. "
-        + "Its puzzles are not affected. You can delete the series and start it again."
+        + "Deleting the series deletes its puzzles too."
     static let whatASeriesIs = "A series is a set of puzzles that share the same people, places and things. "
         + "You set up its categories once, then make and play its puzzles there."
     static let whatACategoryIs = "A category is a group of names to choose from, such as People, Places or Things. "

@@ -63,6 +63,12 @@ struct WholeGridCorner: Equatable {
         return CGSize(width: length(inIt.map(\.column).max()), height: length(inIt.map(\.row).max()))
     }
 
+    private init(side: CGFloat, hasArrows: Bool, slots: [Slot]) {
+        self.side = side
+        self.hasArrows = hasArrows
+        self.slots = slots
+    }
+
     /// How far the grid moves down so that the buttons at the top left clear its side names.
     func above(head: CGFloat) -> CGFloat {
         let height = size(of: .topLeft).height
@@ -80,24 +86,37 @@ struct WholeGridCorner: Equatable {
 
     /// The largest buttons that all fit, at the bottom right alone if they
     /// can be, or nil when they would be too small to hit or to read.
-    init?(room: Room, textScale: CGFloat) {
+    ///
+    /// `others` are the rooms with the other labels on. The buttons are then the
+    /// same size in all of them, with Names and Icons in the same places, so a
+    /// second tap never lands on something else. Others that don't fit are left out.
+    init?(room: Room, others: [Room] = [], textScale: CGFloat) {
         let least = (Self.leastSide * max(1, textScale)).rounded(.up)
         guard least <= Self.mostSide else { return nil }
+        let rooms = [room] + others
         // In a corner of one section the arrows would leave the buttons too small to read.
         for hasArrows in room.columns > 2 ? [true, false] : [false] {
             // At the bottom right alone, then above the side names, then with the grid moved down.
-            for (topLeft, most) in [(CGFloat(0), Self.mostSide), (room.topLeft.height, Self.mostSide),
-                                    (room.topLeft.height + room.spare, max(least, Self.sideInSpare))] {
-                for side in stride(from: most, through: least, by: -1) {
-                    guard let slots = Self.slots(side: side, room: room, hasArrows: hasArrows, topLeft: topLeft) else { continue }
-                    self.side = side
-                    self.hasArrows = hasArrows
-                    self.slots = slots
+            for stage in 1...3 {
+                for side in stride(from: stage == 3 ? max(least, Self.sideInSpare) : Self.mostSide, through: least, by: -1) {
+                    let places = rooms.map { Self.places(side: side, room: $0, hasArrows: hasArrows) }
+                    let shared = places[0].filter { place in places.allSatisfy { $0.contains(place) } }
+                    guard shared.count > 1 else { continue }
+                    let labels = Array(shared.suffix(2))
+                    let slots = zip(rooms, places).map { room, places in
+                        let heights = [0, room.topLeft.height, room.topLeft.height + room.spare].prefix(stage)
+                        return heights.lazy.compactMap {
+                            Self.slots(side: side, room: room, places: places, labels: labels, hasArrows: hasArrows, topLeft: $0)
+                        }.first
+                    }
+                    guard let first = slots[0], !slots.contains(nil) else { continue }
+                    self.init(side: side, hasArrows: hasArrows, slots: first)
                     return
                 }
             }
         }
-        return nil
+        guard !others.isEmpty else { return nil }
+        self.init(room: room, textScale: textScale)
     }
 
     /// How many buttons fit in each row at the bottom right, from the bottom
@@ -113,18 +132,30 @@ struct WholeGridCorner: Equatable {
         }
     }
 
-    private static func slots(side: CGFloat, room: Room, hasArrows: Bool, topLeft: CGFloat) -> [Slot]? {
-        let controls = Control.allCases.filter { $0 != .next || !hasArrows }
+    /// A place at the bottom right.
+    private struct Place: Equatable {
+        let row: Int
+        let column: Int
+    }
+
+    /// The places at the bottom right, nearest the corner first; none when the arrows don't fit.
+    private static func places(side: CGFloat, room: Room, hasArrows: Bool) -> [Place] {
         let rows = rows(side: side, room: room)
-        if hasArrows, rows.count < 2 || rows[0] < 2 || rows[1] < 2 { return nil }
-        var places: [(row: Int, column: Int)] = []
-        for (row, count) in rows.enumerated() {
-            for column in 0..<count where !(hasArrows && row < 2 && column < 2) { places.append((row, column)) }
+        if hasArrows, rows.count < 2 || rows[0] < 2 || rows[1] < 2 { return [] }
+        return rows.enumerated().flatMap { row, count in
+            (0..<count).filter { !(hasArrows && row < 2 && $0 < 2) }.map { Place(row: row, column: $0) }
         }
+    }
+
+    /// Names and Icons in the places of `labels`, and the others around them.
+    private static func slots(side: CGFloat, room: Room, places: [Place], labels: [Place], hasArrows: Bool,
+                              topLeft: CGFloat) -> [Slot]? {
+        let controls = Control.allCases.filter { $0 != .names && $0 != .icons && ($0 != .next || !hasArrows) }
+        let free = places.filter { !labels.contains($0) }
         var first: [Slot] = []
         if topLeft > 0 {
             func count(_ length: CGFloat) -> Int { max(0, Int(((length - clear + between) / (side + between)).rounded(.down))) }
-            let columns = count(room.topLeft.width), missing = controls.count - places.count
+            let columns = count(room.topLeft.width), missing = controls.count - free.count
             guard columns > 0, missing > 0 else { return nil }
             // Whole rows, so that none is left with one button.
             let filled = (missing + columns - 1) / columns
@@ -134,11 +165,11 @@ struct WholeGridCorner: Equatable {
             }
         }
         let rest = controls.dropFirst(first.count)
-        guard places.count >= rest.count else { return nil }
+        guard free.count >= rest.count else { return nil }
         // The last ones, used most, are the nearest to the thumb.
-        return first + zip(rest.reversed(), places).map {
-            Slot(control: $0, corner: .bottomRight, row: $1.row, column: $1.column)
-        }.reversed()
+        let around = zip(rest.reversed(), free).map { Slot(control: $0, corner: .bottomRight, row: $1.row, column: $1.column) }
+        let own = zip([Control.icons, .names], labels).map { Slot(control: $0, corner: .bottomRight, row: $1.row, column: $1.column) }
+        return first + (around + own).sorted { ($1.row, $1.column) < ($0.row, $0.column) }
     }
 }
 

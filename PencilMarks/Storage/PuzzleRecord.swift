@@ -38,6 +38,14 @@ final class PuzzleRecord {
     /// The `SeriesRecord` this puzzle belongs to, or nil for none. Set
     /// only through `PuzzleStore`.
     var seriesID: UUID?
+    /// The `FolderRecord` of its series this puzzle is in, or nil for none.
+    /// An id with no record, or one of another series, counts as none.
+    var folderID: UUID?
+    /// The `TagRecord`s on this puzzle, in the order they were given. Ids with no record count as none.
+    var tagIDs: [UUID] = []
+    /// When the person archived this puzzle itself; nil when they haven't.
+    /// Archiving is not work, so it leaves `updatedAt` alone.
+    var archivedAt: Date?
 
     init(title: String, kind: PuzzleKind) {
         self.title = title

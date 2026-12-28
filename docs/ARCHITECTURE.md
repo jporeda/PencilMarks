@@ -51,8 +51,12 @@ leads to another screen takes a closure; `RootView` supplies it.
 - `PuzzleRecord`: the saved puzzle. Kind-specific parts are JSON `Data`.
   `seriesID` names the series it is in, if any.
 - `SeriesRecord`: the saved series.
-- `PuzzleStore`: creates and deletes records, and puts puzzles in and out
-  of series.
+- `FolderRecord` and `TagRecord`: a folder of one series, and a tag of the
+  whole app. A puzzle names its own in `folderID` and `tagIDs`.
+- `PuzzleStore`: creates and deletes records, puts puzzles in and out of
+  series, and organizes them.
+- `LibraryContents`: every series, folder, puzzle and tag as plain values,
+  with the rules for what is archived.
 - `GridPuzzleSession`: one open puzzle. Views read its properties and
   change the puzzle only through its methods. See "Working on a puzzle".
 
@@ -68,18 +72,18 @@ in-memory store.
 ## Series
 
 A puzzle in a series keeps its own copy of every name. The series is only
-a source of names to choose from when setting a puzzle up, so editing or
-deleting a series never changes a saved puzzle or its marks; deleting one
-leaves its puzzles in no series. Names are matched ignoring case and
+a source of names to choose from when setting a puzzle up, so editing a
+series never changes a saved puzzle or its marks. Deleting one deletes its
+puzzles and folders too (see "Folders, tags and the Archive"). Names are matched ignoring case and
 surrounding spaces, and the spelling already in the series wins. No
 series sees another's names: when the setup form's series is changed,
 `SetupForm.leave` clears the names it took from the first one.
 
 Screens: the home screen (`LibraryScreen`) shows when the app was built
-(`BuildTime`, written by the "Write Build Time" build phase), Random, then
-the series (`SeriesHomeSection`, with a + that makes one and
-`SeriesHomeDialogs` for its sheet and delete alert), then the saved
-puzzles that are in no series. The person's own puzzles are typed in or
+(`BuildTime`, written by the "Write Build Time" build phase), the field that
+opens Search, Random, then the series (`LibrarySeriesSection`, with a + that
+makes one), the saved puzzles that are in no series
+(`LibraryPuzzleSections`), and the Archive. The person's own puzzles are typed in or
 imported from the Add Puzzle menu.
 
 Tapping a series opens `SeriesDetailScreen`. A new series is guided
@@ -89,12 +93,13 @@ are ready, suggested ones, and one next step. The guide goes for good once
 remembers. Then New Puzzle is the main button, and from the first puzzle the
 categories fold to a row that opens `CategoriesScreen`; more than 3 finished
 puzzles fold to a row as well. The bar shows the series' name
-(`SeriesBarTitle`) once the one on the page has scrolled away. The puzzles are listed with
-`PuzzleListSections`, which the home screen also uses. New Puzzle opens
-`NewPuzzleSheet`, which asks who makes the puzzle: the app
+(`SeriesBarTitle`) once the one on the page has scrolled away. The puzzles are
+laid out as "The series' page" below says. New Puzzle opens
+`NewPuzzleSheet`, which asks for the folder and who makes the puzzle: the app
 (`MakeSeriesPuzzleScreen`, off until `SeriesPuzzleForm.whatIsMissing` is
 nil), or the person, by typing or importing. `RootView` opens each of those
-set to the series. Back from a puzzle goes to its series
+set to the series, and passes the folder's id along until the puzzle is
+saved. Back from a puzzle goes to its series
 (`RootRoute.path(toPuzzle:in:)`).
 
 A category is added and changed in `CategorySheet`, a full sheet that saves
@@ -111,8 +116,9 @@ screens save through `SeriesEditor`, which answers with the wording of
 what went wrong; `SeriesNameEdit` is each edit that asks for one name and
 `SeriesNameEntry` the rules for Return, Save and Done in its sheet. The series sheet
 of a puzzle stays open after each change and shows the result at the top.
-Deleting a series from its own page goes back to the home screen
-(`RootRoute.path(_:afterDeletingSeries:)`).
+Deleting a series from its own page goes back to the last page that is not
+about it (`RootRoute.path(_:afterDeletingSeries:)`); archiving it there goes
+to the home screen, whose Undo bar takes it back.
 
 **Properties.** A category can have properties (`ItemProperty`, such as
 "Eye color"), and each of its items a value for each: plain text in the
@@ -165,8 +171,106 @@ puzzle's names are still saved and `saveError` says so.
 
 The stored shape changes only in ways SwiftData migrates by itself (a new
 optional field, a new record type). `SeriesMigrationTests` opens a store
-saved in the earlier shape, and `MadeCluesMigrationTests` one saved before
-made clues and places were kept.
+saved in the earlier shape, `MadeCluesMigrationTests` one saved before
+made clues and places were kept, and `OrganizeMigrationTests` one saved
+before folders, tags and the Archive.
+
+## Folders, tags and the Archive
+
+`docs/design/organize.md` is the spec. The rules are pure and in `Core/`;
+`PuzzleStore` reads the library once, asks the rules what changes, and saves
+that in one step.
+
+- **What is archived.** Archiving sets one date, on the thing itself. A
+  puzzle is out of the usual lists when it, its folder or its series is
+  archived: always ask `LibraryContents.isArchived(_:)`, never `archivedAt`
+  alone. A folder or tag id that nothing has counts as none.
+- **Actions.** `OrganizeActions.swift` turns each action into an
+  `OrganizeChange`: what every thing was and what it becomes.
+  `PuzzleStore+Organize.swift` saves it and answers with an `OrganizeUndo`,
+  which is the change turned round and the words for the Undo bar. An action
+  that finds nothing to do answers nil.
+- **Undo** is done only when everything is still as the action left it
+  (`OrganizeChange.problem(in:)`); otherwise an `OrganizeProblem` says why
+  and nothing changes. An undo is never saved, so it is gone with the app.
+- **Deleting** has no Undo, except for folders and tags, which keep their
+  puzzles. `PuzzleStore+Delete.swift` deletes everything that belongs to a
+  series or an archived folder; `DeleteQuestion` is what to ask first.
+- **Lists.** `SeriesPage` (folders, sorting, tag filter), `ArchivePage` and
+  `TagUse` are made from a `LibraryContents`, by a screen from what it has
+  queried or by `PuzzleStore.libraryContents()`.
+- **Speed.** An action reads every puzzle and saves on the main thread. With
+  150 worked-on puzzles each takes well under 0.1 seconds, which
+  `LargeLibraryTests` prints.
+
+### The series' page
+
+`SeriesDetailScreen` queries all series, folders, puzzles and tags and makes a
+`SeriesPage` from them each time it is drawn; it keeps no list of its own.
+
+- `SeriesPuzzleSections` draws that page: folders that open in place, the
+  puzzles in none, or one list. Every tap comes back as a `SeriesPageAction`,
+  and `SeriesPageActions.swift` does it.
+- `SeriesPageSettings` holds the sorting, what is open and what is ticked, for
+  each series. A tag chosen is forgotten when the page is left. A tick hidden
+  by a tag stays, but only puzzles on the page are counted and changed.
+- The search field, `TagRow` and the three buttons are one row of the list, so
+  the tags' sheet isn't closed when the list changes.
+- `openPlace` opens puzzles and Search. `onLeave` ends the page after its
+  series was archived or deleted, with the Undo for the next screen.
+
+### Parts any screen can use
+
+`Features/Organize/` knows no other screen. Sheets are an `OrganizeSheet`: one
+height, and room for the Undo bar from the start. `NameBox` asks for every
+folder's and tag's name; it keeps room for two lines and a message, so it never
+changes size. `PuzzleOrganizeSheet` is a puzzle's folder and tags,
+`SelectionBar` acts on the ticked puzzles, `OrganizedPuzzleRow` is a puzzle in a
+list and `Bubble` a choice that is as large chosen as not.
+
+A bar in a `safeAreaInset` must read its `sheet` state in its body, as
+`SelectionBar` does. With only the binding passed on, SwiftUI doesn't open the
+sheet. `OrganizeWalkthroughTests` opens both of them.
+
+## Search
+
+`PuzzleStore.searchIndex()` reads the store through a context of its own and
+prepares a `SearchIndex` off the main thread; `SearchIndex.results(for:)` finds
+a `SearchQuery` in it, also off the main thread. Both stop when their task is
+cancelled. An index doesn't follow later saves, so a screen asks for a new one.
+`FoldedText` is text without case and accents, compared as bytes.
+`MarkedText` is text in pieces, with what was found marked. A puzzle is found
+once, by the first of its places that has every word, in the order of
+`SearchReason`; when the words are spread out, by the place with the most.
+
+## Home, Search, the Archive and Undo
+
+- **Ways between pages.** A page asks for an `OrganizePlace` through the
+  environment value `openPlace`; `RootView` turns it into a `RootRoute` and
+  puts it on top of the page that shows. So a result opens over Search, and
+  Back finds the same words, results and place in the list. A clue result
+  opens the puzzle at that clue, a note result with its notes. After a series
+  was archived on its own page `leaveSeries` goes home, where the Undo bar is;
+  after deleting, to the last page that was not about it.
+- **`Features/Organize/`** has what several of these pages share and uses no
+  other feature but `SeriesParts`, `Waiting` and `PageStyle.swift`.
+  `organizing(_:undo:)` gives a page all of it: a puzzle's sheet, the question
+  before deleting (`deleteQuestion`) and the `undoBar`. What was chosen in the
+  sheet is done once the sheet has closed, or its alert would be dropped.
+- **The Undo bar** has no timer. It goes when it is used, when something else
+  is done or when the page is left. The list keeps room for it from the start.
+- **Home** (`LibraryScreen`): the search field is a button that opens Search
+  without a slide. `ArchiveLinkRow` is always the last row.
+- **The Archive** (`ArchiveScreen`) shows an `ArchiveList`, which follows the
+  library but keeps the place of a row that was brought back until the page is
+  left. `ArchiveRow` lays out both states and hides one, so its height is fixed.
+- **Search** (`SearchScreen`): `SearchModel` waits for a pause in typing, drops
+  results for older words, holds new ones back while a finger is on the list,
+  and says so when a search takes over half a second. It reads the library
+  again each time the page is shown and after changes. `SearchMemory` is what
+  survives iOS closing the app; it is cleared when Search is left.
+- **Large jobs.** `OrganizeWork.run` lets the blocking box show first when a
+  delete or an Undo is about 200 puzzles or more; smaller ones are done at once.
 
 ## Working on a puzzle
 
@@ -203,8 +307,11 @@ and `+Check`. The rules and all wording are in `Core/`.
   `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
 - **Whole grid.** `PuzzleWorkspace` shows `LabeledGrid` in place of
-  `GridBoard`, with the same clue box, status row and controls
-  (`WholeGridRoom` shares out the height and places Names and Icons). Both use `BoardSquares`, so marking
+  `GridBoard`, with the same clue box and status row. `WholeGridRoom` shares
+  out the height, and `WholeGridCorner` puts every button in the corners the
+  grid leaves empty: beside the staircase and, when that is too small, above
+  the names at the side. A grid that slides, and the largest text sizes, keep
+  the usual controls below. Both grids use `BoardSquares`, so marking
   is the same. The open section follows the last marked square, and Select
   goes back to it.
 - **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
@@ -261,6 +368,11 @@ Puzzle" sheet and `MakeSeriesPuzzleScreen` the one for a series. Both are a
 saves once), and `MakePuzzleForm` (Core) the choices: how many categories
 and how many items. The seed draws the level and the theme. `PuzzleStore.createMadePuzzle` saves
 the result, numbering a title the library already has (`MadeTitle`).
+
+In a series the person ticks categories, and on `MakeItemsPage` the items that
+must be in the puzzle. `SeriesPuzzleForm` holds both and fills the other places
+at random. Clues read from a page there open the typing form with those
+categories and the items the clues name (`SeriesPuzzleForm.draft(withClues:)`).
 
 ## The puzzle screen
 
@@ -354,6 +466,7 @@ extra time after the app is left; closed after that, the app opens the puzzle.
 `docs/design/csv.md` describes the files. `CSVText` reads and writes tables,
 `SeriesCSV` and `PuzzleCSV` turn them into values, and
 `PuzzleStore+Transfer.swift` works out an `ImportPlan` and saves it in one step.
+An export has archived puzzles too. An import into an archived series leaves it archived and says so.
 The sheets are in `Features/Transfer/`.
 
 ## Reading a category from a page
@@ -370,6 +483,23 @@ ask. `CardImportView` asks (`ImportQuestionView`), shows everything to correct,
 and goes to `ItemConflictsView` when the category has something else already.
 `CategoryImportPlan` holds those choices and adds the items in one save. A page
 without cards is a plain list of names and takes the same way from there.
+
+## Reading clues from a page
+
+`ClueSplit` is what starts a clue: a number, a bullet, a new line, a sentence or
+an empty line. In one import all clues start the same way. `ClueSplit.found(in:)`
+picks one, and `ClueSplitMenu` lets the person change it, which
+`ImportDraftBuilder` applies to the text again.
+
+## iCloud
+
+`PuzzleStore.makeContainer` opens the store with SwiftData's CloudKit support,
+or without it when the app is signed without iCloud. Every stored field is
+optional or has a default, and none is unique (`CloudTests`). `PuzzleHost` has
+an open puzzle take changes from another device
+(`GridPuzzleSession.takeChangesFromOtherDevices()`), and says so when the
+puzzle was deleted there. A new record type or field must be deployed to
+CloudKit's production schema before a release that uses it.
 
 ## Waiting
 

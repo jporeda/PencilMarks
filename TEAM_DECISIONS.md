@@ -3,6 +3,10 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-27, Morgan: A tick hidden by a tag filter stays, but actions touch only puzzles on the page. Why: nothing unseen is changed.
+- 2026-12-27, Morgan: Archiving a series on its page goes Home, where Undo is. Deleting one goes back to the last page not about it. Why: Undo stays in reach.
+- 2026-12-27, Morgan: Leaving search clears its words. Why: the next search starts fresh.
+- 2026-12-27, Morgan: Organizing shows a wait only from about 200 puzzles. Why: a box that flashes past is worse than none.
 - 2026-12-27, owner: On the whole grid all buttons are in the space the grid leaves empty (`WholeGridCorner`): beside the staircase, and above the side names when long names make that too small. Lead: with three categories the corner has no room for the four arrows, so one Next button goes through the sections; when the grid slides or the text is large the buttons stay under it.
 - 2026-12-27, owner: When the app makes a puzzle from a series, the person can pick the items as well as the categories. Lead: places not picked are filled at random, so picking none works as before; the puzzle grows when more are picked than it has places for.
 - 2026-12-27, owner: In one import either all clues have a number or bullet or none has (`ClueSplit`), and the person can change what starts a clue. So lines before the first number are no clue, and lines without one go on from the clue above.
@@ -22,6 +26,10 @@ Newest first. Each entry: date, who, decision, why.
 - 2026-12-27, lead: Names on a page of people aren't checked against the dictionary, and an animal's fur and paws count as Hair color and Left- or right-handed. Why: surnames would be asked about each time, and the values belong in one column.
 - 2026-12-27, lead: An item's notes are kept as a property called Notes. Why: they then show on the item, on a name's page, in the CSV files and in conflicts without a second system.
 - 2026-12-27, lead: An item that is there keeps its icon and its values unless the person chooses the page's. Empty values are filled in without asking.
+- 2026-12-27, Morgan: Undo works only if everything is as the action left it; otherwise it says why. Why: never half an undo.
+- 2026-12-27, Morgan: Organizing runs on the main thread. Why: about 0.05 s with 150 puzzles.
+- 2026-12-27, Morgan: CSV exports include archived puzzles, unmarked. Why: nothing is silently left out.
+- 2026-12-27, Morgan: With a tag chosen, search finds only puzzles. Why: series and folders have no tags.
 - 2026-12-27, Rosie: One level of folders, opened in place; tags are shared by all series. Why: fewest screens.
 - 2026-12-27, Rosie: Undo has no timer; only Delete Forever asks. Why: testers feared missing it.
 - 2026-12-27, owner: A property is archived, not deleted, and its values are kept for the puzzles that still use it.

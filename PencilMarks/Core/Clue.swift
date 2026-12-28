@@ -53,13 +53,17 @@ enum ClueTextParser {
     /// Splits text into clue texts. A line that starts with a number
     /// ("1.", "2)", "(3)", "4:") starts a new clue and the number is
     /// removed; other lines continue the clue before them. When no line is
-    /// numbered, every non-empty line is its own clue.
+    /// numbered but the first has a bullet, bullets start the clues instead.
+    /// Without either, every non-empty line is its own clue.
     static func clues(from text: String) -> [String] {
         let lines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         let numbered = lines.map { strippingNumber(from: $0) }
-        guard numbered.contains(where: { $0 != nil }) else { return lines }
+        guard numbered.contains(where: { $0 != nil }) else {
+            let hasBullet = lines.first.map { ClueSplit.found(in: $0) == .bullets } ?? false
+            return hasBullet ? ClueSplit.bullets.clues(in: text) : lines
+        }
         var result: [String] = []
         for (line, stripped) in zip(lines, numbered) {
             if let stripped {

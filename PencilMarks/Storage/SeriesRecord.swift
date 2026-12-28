@@ -19,6 +19,9 @@ final class SeriesRecord {
     /// has had one; its page then never goes back to guiding the person. Nil
     /// until then, and in a series saved before this was stored.
     var isSetUp: Bool?
+    /// When the person archived the series; nil when they haven't. Nothing
+    /// in its puzzles and folders changes with it.
+    var archivedAt: Date?
 
     init(title: String) {
         self.title = title

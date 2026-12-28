@@ -42,6 +42,9 @@ The columns are Series, Number, Puzzle, Part and then details. Each puzzle has s
 - A puzzle with the same series, name, items and clues as one in the app is left out,
   so the marks in the app are never replaced.
 - Undo history and the place last looked at are not in the file.
+- Archived puzzles are in the file like the others. Folders, tags and what is
+  archived are not, so nothing is archived after an import. A series that is
+  archived in the app stays so when a file changes it, and the sheet says it is.
 
 ## Importing
 

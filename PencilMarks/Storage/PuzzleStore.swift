@@ -1,5 +1,5 @@
-// Creates and deletes saved puzzles. With `PuzzleStore+Series.swift`, the
-// one place that inserts into or deletes from the SwiftData store.
+// Creates saved puzzles. With its extensions, the one place that inserts
+// into or deletes from the SwiftData store.
 
 import Foundation
 import SwiftData
@@ -16,7 +16,7 @@ struct PuzzleStore {
     let context: ModelContext
 
     /// The schema every container for the app uses.
-    static let schema = Schema([PuzzleRecord.self, SeriesRecord.self])
+    static let schema = Schema([PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self])
 
     /// A container for the app's store, or an in-memory one for tests and
     /// previews. The store is kept in the person's private iCloud when the
@@ -37,11 +37,14 @@ struct PuzzleStore {
     /// `problems`. Given a series, the puzzle is put in it and its names
     /// are added to the series' lists in the same save. `made` is the clues
     /// as data for a puzzle the app made, one for each of the draft's clue
-    /// texts; without it the puzzle can't be checked.
+    /// texts; without it the puzzle can't be checked. `folderID` puts it in
+    /// a folder of the series; a folder that is gone or archived counts as none.
     @discardableResult
-    func createGridPuzzle(from draft: PuzzleDraft, in series: SeriesRecord? = nil,
+    func createGridPuzzle(from draft: PuzzleDraft, in series: SeriesRecord? = nil, folderID: UUID? = nil,
                           made: [GridClue] = []) throws -> PuzzleRecord {
+        let folder = try folderID.flatMap { try openFolder(withID: $0, in: series) }
         let record = try insertGridPuzzle(from: draft, in: series, made: made)
+        record.folderID = folder?.id
         try saveOrRollBack()
         return record
     }
@@ -76,13 +79,6 @@ struct PuzzleStore {
     @discardableResult
     func addSamplePuzzle() throws -> PuzzleRecord {
         try createGridPuzzle(from: SamplePuzzle.draft)
-    }
-
-    /// Deletes a puzzle and all the work on it.
-    func delete(_ record: PuzzleRecord) throws {
-        try markSetUp(seriesOf: record)
-        context.delete(record)
-        try saveOrRollBack()
     }
 
     /// Saves the context. When saving fails the pending change is undone,

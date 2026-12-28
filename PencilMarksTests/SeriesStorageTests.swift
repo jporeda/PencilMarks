@@ -132,7 +132,7 @@ struct SeriesStorageTests {
         #expect(!container.mainContext.hasChanges)
     }
 
-    @Test func deletingASeriesLeavesItsPuzzlesWhole() throws {
+    @Test func aNewSeriesThatIsDiscardedLeavesAnyPuzzleWhole() throws {
         let series = try store.createSeries(named: "Manor")
         let other = try store.createSeries(named: "Village")
         let puzzle = try store.createGridPuzzle(from: draft(), in: series)
@@ -144,7 +144,7 @@ struct SeriesStorageTests {
         let definition = puzzle.definitionData
         let work = puzzle.workData
 
-        try store.deleteSeries(series)
+        try store.discardNewSeries(series)
 
         #expect(try store.allSeries().map(\.title) == ["Village"])
         #expect(puzzle.seriesID == nil)

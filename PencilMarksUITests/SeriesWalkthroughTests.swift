@@ -33,7 +33,7 @@ final class SeriesWalkthroughTests: XCTestCase {
         driver.tap("Save")
         XCTAssertTrue(driver.app.staticTexts["Manor House"].waitForExistence(timeout: 4))
         driver.choose("Delete Series", from: "Series Options")
-        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete"), named: "Delete in the alert")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete Forever"), named: "Delete Forever")
         XCTAssertTrue(driver.app.staticTexts["No Series Yet"].waitForExistence(timeout: 4))
         driver.checkRunning("deleting the only series")
     }
@@ -48,7 +48,7 @@ final class SeriesWalkthroughTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 4))
         row.swipeLeft()
         driver.tap("Delete")
-        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete"), named: "Delete in the alert")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Delete Forever"), named: "Delete Forever")
         sleep(1)
         driver.checkRunning("deleting a series from the list")
     }

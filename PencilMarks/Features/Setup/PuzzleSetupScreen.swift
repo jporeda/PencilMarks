@@ -196,7 +196,7 @@ struct PuzzleSetupScreen: View {
             if offersSeries { lastSeries.remember(record?.id) }
         } catch {
             // The puzzle was not saved, so its new series must not stay behind empty.
-            if let created { try? store.deleteSeries(created) }
+            if let created { try? store.discardNewSeries(created) }
             focus = nil
             saveFailure = error.localizedDescription
         }
@@ -214,7 +214,8 @@ private extension PuzzleSetupScreen {
     func loadSeries() {
         guard offersSeries else { return }
         let records = (try? PuzzleStore(context: modelContext).allSeries()) ?? []
-        series.all = records.compactMap { try? $0.series() }
+        series.all = records.filter { $0.archivedAt == nil }.compactMap { try? $0.series() }
+        series.archivedNames = records.filter { $0.archivedAt != nil }.map(\.title)
         if !hasLoadedSeries {
             hasLoadedSeries = true
             series.start(with: seriesID ?? lastSeries.id)

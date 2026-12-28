@@ -9,6 +9,8 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
     case missingSeriesName
     /// Another series already has this name.
     case duplicateSeriesName
+    /// The series with this name is archived, so the person may not see it.
+    case duplicateArchivedSeriesName
     case missingListName
     case duplicateListName
     case missingItemName
@@ -22,6 +24,7 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
         switch self {
         case .missingSeriesName: "The series needs a name."
         case .duplicateSeriesName: "Another series already has that name."
+        case .duplicateArchivedSeriesName: "Another series already has that name. It is in the Archive."
         case .missingListName: "The category needs a name."
         case .duplicateListName: "The series already has a category with that name."
         case .missingItemName: "The name can't be empty."

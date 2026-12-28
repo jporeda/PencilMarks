@@ -24,8 +24,10 @@ enum SetupCategoryChoice: Hashable {
 /// The saved series to choose from and the choice made. A new series is
 /// only a name here until the puzzle is saved, so cancelling leaves nothing behind.
 struct SetupSeries: Equatable {
-    /// Every saved series, by name.
+    /// Every saved series that is not archived, by name.
     var all: [PuzzleSeries]
+    /// The names of archived series, which a new one can't have.
+    var archivedNames: [String] = []
     var choice: SeriesChoice = .none
     /// The name typed for a new series.
     var newName = ""
@@ -67,7 +69,8 @@ struct SetupSeries: Equatable {
         guard choice == .new else { return nil }
         if let problem = PuzzleSeries(name: newName).problem { return problem }
         let taken = all.contains { $0.name.nameKey == newName.nameKey }
-        return taken ? .duplicateSeriesName : nil
+        if taken { return .duplicateSeriesName }
+        return archivedNames.contains { $0.nameKey == newName.nameKey } ? .duplicateArchivedSeriesName : nil
     }
 
     /// What stops the puzzle being saved in the chosen series, in words,

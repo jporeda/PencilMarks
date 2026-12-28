@@ -3,11 +3,14 @@
 
 import SwiftUI
 
-/// The series' name, which wraps, and once it is set up the button that starts a puzzle in it.
+/// The series' name, which wraps, and once it is set up the button that
+/// starts a puzzle in it. An archived series has Bring Back in its place.
 struct SeriesTopSection: View {
     let name: String
     /// Nil while the series is still being set up, when another button is the one to press.
     let onNewPuzzle: (() -> Void)?
+    /// Brings the series back from the Archive; nil when it isn't there.
+    var onBringBack: (() -> Void)?
     /// Told whether the name can be seen as the page scrolls.
     var onNameVisible: (Bool) -> Void = { _ in }
 
@@ -19,15 +22,22 @@ struct SeriesTopSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .onScrollVisibilityChange(threshold: 0.1, onNameVisible)
-                if let onNewPuzzle {
-                    SeriesMainButton(action: onNewPuzzle) {
-                        // Not a Label: in a list its symbol takes the button's own blue.
-                        HStack(spacing: 8) {
-                            Image(systemName: "square.grid.3x3.fill").accessibilityHidden(true)
-                            Text("New Puzzle")
-                        }
-                    }
+                if let onBringBack {
+                    Text("Archived").font(.headline).foregroundStyle(PageColor.quietText)
+                    button("Bring Back", symbol: "arrow.up.bin", action: onBringBack)
+                } else if let onNewPuzzle {
+                    button("New Puzzle", symbol: "square.grid.3x3.fill", action: onNewPuzzle)
                 }
+            }
+        }
+    }
+
+    private func button(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        SeriesMainButton(action: action) {
+            // Not a Label: in a list its symbol takes the button's own blue.
+            HStack(spacing: 8) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title)
             }
         }
     }
@@ -143,28 +153,53 @@ struct SeriesGuideSections: View {
     }
 }
 
+/// The row that opens the puzzle last worked on that is not finished.
+struct SeriesContinueRow: View {
+    let item: PuzzleListItem
+    let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "play.fill").foregroundStyle(PageColor.link).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Continue: \(item.puzzle.title)").font(.headline).foregroundStyle(Color.primary)
+                    Text(item.folderTitle ?? OrganizeWording.notInAFolder).quietText()
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                RowChevron()
+            }
+            .contentShape(.rect)
+        }
+        .tint(.primary)
+    }
+}
+
 /// The row that leads to a series' categories once it has puzzles.
 struct SeriesCategoriesLink: View {
     let lists: [SeriesList]
     let action: () -> Void
 
     var body: some View {
-        Section {
-            Button(action: action) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Categories").foregroundStyle(Color.primary)
-                        if !lists.isEmpty { NameSummaryText(names: lists.map(\.name)) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    RowChevron()
+        Button(action: action) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Categories").foregroundStyle(Color.primary)
+                    if !lists.isEmpty { NameSummaryText(names: lists.map(\.name)) }
                 }
-                .contentShape(.rect)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                RowChevron()
             }
-            .tint(.primary)
-            .accessibilityLabel("Categories")
-            .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name), inLargeText: false).spoken)
+            .contentShape(.rect)
         }
+        .tint(.primary)
+        .accessibilityLabel("Categories")
+        .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name), inLargeText: false).spoken)
     }
 }
 

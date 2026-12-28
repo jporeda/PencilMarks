@@ -74,6 +74,7 @@ struct ExportScreen: View {
         let lists = (try? record.series())?.lists.count ?? 0
         let own = puzzles.count { $0.seriesID == record.id }
         return "\(lists) \(lists == 1 ? "category" : "categories"), \(Self.count(own, "puzzle"))"
+            + (record.archivedAt == nil ? "" : ". Archived")
     }
 
     private static func count(_ number: Int, _ word: String) -> String { "\(number) \(word)\(number == 1 ? "" : "s")" }

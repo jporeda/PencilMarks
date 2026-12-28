@@ -12,7 +12,7 @@ struct CloudTests {
     /// CloudKit refuses a store with a field that is neither optional nor has a default, or that is unique.
     @Test func everyStoredFieldCanBeKeptInICloud() throws {
         let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: [
-            PuzzleRecord.self, SeriesRecord.self,
+            PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self,
         ]))
         #expect(model.entities.count == PuzzleStore.schema.entities.count, "every record type is checked")
         for entity in model.entities {

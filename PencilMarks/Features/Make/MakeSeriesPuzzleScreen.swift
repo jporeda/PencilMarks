@@ -7,6 +7,8 @@ import SwiftUI
 /// `onUseClues` gets the chosen categories with clues read from a page, to check and save.
 struct MakeSeriesPuzzleScreen: View {
     let record: SeriesRecord
+    /// The folder of the series the puzzle goes in, or nil for none.
+    let folderID: UUID?
     let onMade: (PuzzleRecord) -> Void
     let onUseClues: (PuzzleDraft) -> Void
     let onCancel: () -> Void
@@ -16,10 +18,11 @@ struct MakeSeriesPuzzleScreen: View {
     /// Handed on once the import is off the screen.
     @State private var imported: PuzzleDraft?
 
-    init(record: SeriesRecord, series: PuzzleSeries, onMade: @escaping (PuzzleRecord) -> Void,
+    init(record: SeriesRecord, series: PuzzleSeries, folderID: UUID? = nil, onMade: @escaping (PuzzleRecord) -> Void,
          onUseClues: @escaping (PuzzleDraft) -> Void,
          onCancel: @escaping () -> Void) {
         self.record = record
+        self.folderID = folderID
         self.onMade = onMade
         self.onUseClues = onUseClues
         self.onCancel = onCancel
@@ -31,7 +34,7 @@ struct MakeSeriesPuzzleScreen: View {
             let request = form.request(seed: seed)
             return { try PuzzleGenerator.generate(request) }
         }, save: { store, puzzle in
-            try store.createMadePuzzle(from: puzzle, in: record)
+            try store.createMadePuzzle(from: puzzle, in: record, folderID: folderID)
         }, onMade: onMade, onCancel: onCancel) {
             Section {
                 ForEach(form.series.lists) { list in

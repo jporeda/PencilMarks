@@ -23,6 +23,16 @@ final class PuzzleRoomCache {
         last = (request, room)
         return room
     }
+
+    private var lastWhole: (request: PuzzleRoomRequest, labels: WholeGridLabels, room: WholeGridRoom)?
+
+    /// The room for the whole grid with these labels.
+    func wholeGrid(for request: PuzzleRoomRequest, labels: WholeGridLabels) -> WholeGridRoom {
+        if let lastWhole, lastWhole.request == request, lastWhole.labels == labels { return lastWhole.room }
+        let whole = WholeGridRoom(request: request, room: room(for: request), labels: labels)
+        lastWhole = (request, labels, whole)
+        return whole
+    }
 }
 
 /// Everything a person plays with, in one column.
@@ -38,19 +48,22 @@ struct PuzzleWorkspace: View {
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
     @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.none
+    private let opensNotes: Bool
     /// The series' icons, and for other names the ones the app suggests. The whole grid's only.
     private let allIcons: [ItemRef: ItemIcon]
+    @State private var hasOpenedNotes = false
     @State private var keyboardHeight: CGFloat = 0
     /// The result to show on the "Not quite yet" card.
     @State private var card: CheckResult?
 
-    init(session: GridPuzzleSession, icons: [ItemRef: ItemIcon], page: Binding<PuzzlePage?>) {
+    init(session: GridPuzzleSession, icons: [ItemRef: ItemIcon], page: Binding<PuzzlePage?>, opensNotes: Bool = false) {
         self.session = session
         self.icons = icons
         allIcons = LetterColors.icons(for: session.definition, known: icons)
         _page = page
         // With no clues in the app, the matches are what there is to see.
-        _tab = State(initialValue: session.clues.isEmpty ? .matches : .clues)
+        _tab = State(initialValue: opensNotes ? .notes : session.clues.isEmpty ? .matches : .clues)
+        self.opensNotes = opensNotes
     }
 
     var body: some View {
@@ -58,7 +71,7 @@ struct PuzzleWorkspace: View {
             let request = request(size: proxy.size)
             let room = cache.room(for: request)
             column(room, whole: showsWholeGrid && !room.isWholeGrid
-                   ? WholeGridRoom(request: request, room: room, labels: labels) : nil, bottomInset: proxy.safeAreaInsets.bottom)
+                   ? cache.wholeGrid(for: request, labels: labels) : nil, bottomInset: proxy.safeAreaInsets.bottom)
                 .frame(maxWidth: PuzzleRoom.widest)
                 .frame(maxWidth: .infinity)
         }
@@ -71,6 +84,8 @@ struct PuzzleWorkspace: View {
             keyboardHeight = 0
         }
         .onChange(of: session.check) { _, check in checkChanged(check) }
+        // The largest text sizes have no box for notes, only their page.
+        .onAppear { if opensNotes, typeSize.isAccessibilitySize, !hasOpenedNotes { page = .allClues(.notes) }; hasOpenedNotes = true }
         // A clue opened from a page is what the person wants to see.
         .onChange(of: session.place.clueID) { tab = .clues }
         .sheet(isPresented: Binding { card != nil } set: { if !$0 { card = nil } }) {

@@ -169,6 +169,32 @@ struct LabeledGridTests {
         }
     }
 
+    /// Where Names and Icons are, from the grid's bottom right, whichever of them is on.
+    @Test func namesAndIconsStayWhereTheyAreWhenTapped() {
+        for (categories, items) in [(3, 4), (3, 6), (4, 4), (4, 5), (4, 6), (5, 4), (5, 5)] {
+            for width in [CGFloat(375), 390, 402, 440] {
+                for names in [nil, Self.long] {
+                    let definition = BoardTest.definition(categories: categories, items: items, names: names)
+                    let size = CGSize(width: width, height: width * 1.82)
+                    let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true, textScale: 1, isLargestText: false)
+                    let room = BoardTest.room(definition, size)
+                    let places = WholeGridLabels.allCases.compactMap { labels -> [CGPoint]? in
+                        guard case let .all(corner) = WholeGridRoom(request: request, room: room, labels: labels).place else { return nil }
+                        let box = corner.size(of: .bottomRight)
+                        return [WholeGridCorner.Control.names, .icons].compactMap { control in
+                            corner.slots.first { $0.control == control && $0.corner == .bottomRight }.map {
+                                let middle = corner.middle(of: $0)
+                                return CGPoint(x: box.width - middle.x, y: box.height - middle.y)
+                            }
+                        }
+                    }
+                    #expect(places.allSatisfy { $0.count == 2 && $0 == places[0] },
+                            "\(categories)x\(items), \(width) wide, \(names?.first ?? "")")
+                }
+            }
+        }
+    }
+
     @Test func aTitleStaysWithTheVisiblePartOfItsSection() {
         let layout = layout(6, 8, .names)
         let part = layout.part

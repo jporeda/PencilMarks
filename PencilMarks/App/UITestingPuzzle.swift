@@ -24,6 +24,14 @@ struct UITestingPuzzle: Decodable {
     var done: [Int]?
     var partlyDone: [Int]?
     var reading: Int?
+    /// The names of the puzzle's folder, made if its series has none so called, and of its tags.
+    var folder: String?
+    var tags: [String]?
+    var notes: String?
+    /// Puts the puzzle itself in the Archive.
+    var isArchived: Bool?
+    /// More puzzles, saved after this one. A series of the same name is shared.
+    var others: [UITestingPuzzle]?
 
     struct Category: Decodable {
         var name: String
@@ -50,8 +58,8 @@ struct UITestingPuzzle: Decodable {
         let draft = PuzzleDraft(title: title,
                                 categories: categories.map { PuzzleCategory(name: $0.name, items: $0.items) },
                                 clueTexts: clues)
-        let record = try store.createGridPuzzle(from: draft, in: series.map { try store.createSeries(named: $0) },
-                                                made: isMade == true ? clues.compactMap(clue) : [])
+        let owner = try series.map { name in try store.allSeries().first { $0.title == name } ?? store.createSeries(named: name) }
+        let record = try store.createGridPuzzle(from: draft, in: owner, made: isMade == true ? clues.compactMap(clue) : [])
         if let series = try store.series(for: record) { try addProperties(to: series, in: store) }
         let session = try GridPuzzleSession(record: record, context: context)
         session.slide(over: (crosses ?? []).compactMap(square))
@@ -59,6 +67,23 @@ struct UITestingPuzzle: Decodable {
         for number in done ?? [] { session.setClueState(.done, id: session.clues[number - 1].id) }
         for number in partlyDone ?? [] { session.setClueState(.partlyDone, id: session.clues[number - 1].id) }
         if let reading { session.read(session.clues[reading - 1].id) }
+        if let notes { session.setNotes(notes) }
+        try organize(record, in: store)
+        for puzzle in others ?? [] { try puzzle.save(in: context) }
+    }
+
+    @MainActor
+    private func organize(_ record: PuzzleRecord, in store: PuzzleStore) throws {
+        let library = try store.libraryContents()
+        if let folder, let owner = record.seriesID {
+            let id = try library.folders(in: owner).first { $0.title == folder }?.id ?? store.makeFolder(named: folder, in: owner).id
+            try store.movePuzzles([record.id], toFolder: id)
+        }
+        for tag in tags ?? [] {
+            let id = try library.tags.first { $0.title == tag }?.id ?? store.makeTag(named: tag).id
+            try store.setTag(id, isOn: true, for: [record.id])
+        }
+        if isArchived == true { try store.archive(.init(puzzles: [record.id])) }
     }
 
     @MainActor

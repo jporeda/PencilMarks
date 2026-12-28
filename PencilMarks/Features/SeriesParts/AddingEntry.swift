@@ -16,6 +16,9 @@ struct AddingEntry: Equatable {
     /// What the field last reported. It differs from `text` after a change
     /// made here, until the field has been redrawn with it.
     private var shown = ""
+    /// How many line breaks of Returns in the empty field it may still have.
+    /// One can end up after the next letter typed, and is no Return then.
+    private var leftover = 0
     /// The icon the person chose for the name being typed.
     var chosenIcon: ItemIcon?
     /// What is wrong with the name in the field.
@@ -37,6 +40,14 @@ struct AddingEntry: Equatable {
         shown = reported
         let inserted = PastedNames.inserted(from: text, to: new)
         let names = PastedNames.names(in: inserted) ?? []
+        let breaks = reported.count(where: \.isNewline)
+        if breaks == 0 { leftover = 0 }
+        if breaks > 0, breaks <= leftover, names.count < 2 {
+            let line = String(new.filter { !$0.isNewline })
+            if line != text { problem = nil }
+            text = line
+            return .typed
+        }
         if inserted.last?.isNewline == true, inserted.count(where: \.isNewline) == 1 {
             text = text.isEmpty ? names.first ?? "" : String(new.filter { !$0.isNewline })
             return .pressedReturn
@@ -55,7 +66,9 @@ struct AddingEntry: Equatable {
 
     /// Return in an empty field: `text` is the line break the field shows, until `dropLineBreak()`.
     mutating func keepLineBreak() {
-        if isEmpty { text = shown }
+        guard isEmpty else { return }
+        text = shown
+        leftover = shown.count(where: \.isNewline)
     }
 
     /// Clears the field of line breaks, unless a name was begun meanwhile.

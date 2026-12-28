@@ -92,7 +92,7 @@ struct SetupCluesSection: View {
             Text("Clues (optional)")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Type or paste them all here, one per line. If you number them, a clue can run over several lines.")
+                Text("Type or paste them all here, one per line. With numbers or bullets, a clue can run over several lines.")
                 Text(status)
             }
         }

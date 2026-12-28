@@ -276,8 +276,10 @@ final class PuzzleWalkthroughTests: XCTestCase {
         driver.tap("Whole Grid")
         let first = driver.square("Ada, Library"), last = driver.square("Bell, Hall")
         XCTAssertTrue(last.waitForExistence(timeout: 4))
+        let places = ["Names", "Icons"].map { driver.app.buttons[$0].firstMatch.frame }
         for labels in ["Icons", "Names"] {
             driver.tap(labels)
+            XCTAssertEqual(["Names", "Icons"].map { driver.app.buttons[$0].firstMatch.frame }, places, "they stay under the finger")
             for control in ["Names", "Icons", "Clues", "Matches", "Notes", "Select People and Rooms", "Highlight", "What Taps Do"] {
                 let button = driver.app.buttons[control].firstMatch
                 XCTAssertTrue(button.isHittable, control)

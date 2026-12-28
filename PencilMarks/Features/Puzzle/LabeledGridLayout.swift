@@ -4,7 +4,7 @@
 import CoreGraphics
 
 /// What the whole grid shows beside its squares. The category names always show.
-enum WholeGridLabels: String {
+enum WholeGridLabels: String, CaseIterable {
     case none, names, icons
 
     /// Where the choice is remembered, for every puzzle.

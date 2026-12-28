@@ -67,8 +67,8 @@ struct PuzzleListSections: View {
     }
 }
 
-/// The row that shows and hides a series' finished puzzles.
-private struct FinishedPuzzlesRow: View {
+/// The row that shows and hides many finished puzzles.
+struct FinishedPuzzlesRow: View {
     let count: Int
     @Binding var isOpen: Bool
 
@@ -118,7 +118,6 @@ struct PuzzleRow: View {
     }
 }
 
-
 /// Asks before deleting a puzzle, for a screen that shows `PuzzleListSections`.
 struct PuzzleDeletionDialogs: ViewModifier {
     /// The puzzle waiting for the person to confirm its deletion.
@@ -160,23 +159,5 @@ struct PuzzleDeletionDialogs: ViewModifier {
                 errorMessage = message
             }
         }
-    }
-}
-
-/// A separate view for an error alert, so it does not compete with a
-/// screen's confirmation alert.
-struct ErrorAlert: View {
-    @Binding var message: String?
-
-    var body: some View {
-        Color.clear.alert("Something went wrong", isPresented: isShowing) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message ?? "")
-        }
-    }
-
-    private var isShowing: Binding<Bool> {
-        Binding { message != nil } set: { if !$0 { message = nil } }
     }
 }
