@@ -67,6 +67,8 @@ struct PuzzleHost: View {
         }
         .task(id: puzzleID) { open() }
         .onChange(of: saved.first?.updatedAt) { session?.takeChangesFromOtherDevices() }
+        // A newer version of the app may mark the puzzle as its own without other news.
+        .onChange(of: saved.first?.formatVersion) { session?.takeChangesFromOtherDevices() }
     }
 
     private static let gone = "The puzzle is no longer in your library."
@@ -91,6 +93,7 @@ struct PuzzleHost: View {
             #if DEBUG
             let opened = try GridPuzzleSession(record: record, context: modelContext,
                                                saver: { try UITestingStore.save($0, notes: record.notes) })
+            UITestingStore.changeFromOtherDeviceIfAsked(to: puzzleID, in: modelContext.container)
             #else
             let opened = try GridPuzzleSession(record: record, context: modelContext)
             #endif

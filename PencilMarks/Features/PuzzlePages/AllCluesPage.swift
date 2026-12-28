@@ -86,6 +86,7 @@ struct AllCluesPage: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .changesPuzzle(session)
         .accessibilityLabel("Add Clues")
     }
 

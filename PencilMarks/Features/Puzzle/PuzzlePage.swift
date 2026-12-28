@@ -29,7 +29,10 @@ struct PuzzlePageView: View {
     let onLeave: () -> Void
 
     var body: some View {
-        content
+        VStack(spacing: 0) {
+            if let lock = session.lock { PuzzleLockLine(lock: lock) }
+            content
+        }
             .frame(maxWidth: PuzzleRoom.widest)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(PageColor.page.ignoresSafeArea())

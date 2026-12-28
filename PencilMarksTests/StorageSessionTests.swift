@@ -111,7 +111,7 @@ struct StorageSessionTests {
         let labels = Set(Mirror(reflecting: try open()).children.compactMap(\.label))
         let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished",
                           "_place"]
-        let notSaved: Set = ["_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now", "saver",
+        let notSaved: Set = ["_lock", "_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now", "saver",
                              "made", "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
                              "answerKey", "checkRun", "deletedClue", "savedAt",
                              "_$observationRegistrar"]
@@ -126,7 +126,9 @@ struct StorageSessionTests {
                                   "workData", "helpData", "definitionData", "placeData"]
         let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary", "madeCluesData"]
         let setByTheStore: Set = ["seriesID", "folderID", "tagIDs", "archivedAt"]
-        #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation).union(setByTheStore))
+        // Only a newer version of the app sets it; this one reads it.
+        let neverWritten: Set = ["formatVersion"]
+        #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation).union(setByTheStore).union(neverWritten))
     }
 
     @Test func turningHelpOffLeavesExactlyThePersonsMarks() throws {

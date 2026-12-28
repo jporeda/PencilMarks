@@ -30,5 +30,6 @@ struct DeletedClueBar: View {
     private func bringBack(_ offer: PuzzleOffer) -> some View {
         Button(offer.title) { session.accept(offer) }
             .buttonStyle(PageButtonStyle(kind: .soft, isWide: false))
+            .changesPuzzle(session)
     }
 }

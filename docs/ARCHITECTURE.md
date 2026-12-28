@@ -49,7 +49,8 @@ leads to another screen takes a closure; `RootView` supplies it.
   rules can finish it (`canSolve`). `GridSolver.solve` counts answers.
 - `PuzzleTheme` and `ThemeBank`: the names and phrases made puzzles use.
 - `PuzzleRecord`: the saved puzzle. Kind-specific parts are JSON `Data`.
-  `seriesID` names the series it is in, if any.
+  `seriesID` names the series it is in, if any. `formatVersion` says which
+  version of the format it was saved in (`StoredFormat`).
 - `SeriesRecord`: the saved series.
 - `FolderRecord` and `TagRecord`: a folder of one series, and a tag of the
   whole app. A puzzle names its own in `folderID` and `tagIDs`.
@@ -69,6 +70,9 @@ screen start with a ready puzzle: `PuzzleSeed` goes to the app as JSON in
 the environment, and `UITestingPuzzle` (debug builds only) saves it in the
 in-memory store. `UITestingStore` can put the store on disk instead, for the
 tests that start the app again (`AppDriver.startAgain`), and can make a save fail.
+It can also mark the puzzles or series as saved by a newer version of the app,
+and save a change to the open puzzle that can't be read, through a context of
+its own, as iCloud does (`OtherVersionWalkthroughTests`).
 
 ## Series
 
@@ -173,8 +177,9 @@ puzzle's names are still saved and `saveError` says so.
 The stored shape changes only in ways SwiftData migrates by itself (a new
 optional field, a new record type). `SeriesMigrationTests` opens a store
 saved in the earlier shape, `MadeCluesMigrationTests` one saved before
-made clues and places were kept, and `OrganizeMigrationTests` one saved
-before folders, tags and the Archive.
+made clues and places were kept, `OrganizeMigrationTests` one saved
+before folders, tags and the Archive, and `FormatMigrationTests` one saved
+before the format version.
 
 ## Folders, tags and the Archive
 
@@ -510,6 +515,49 @@ screen that is covered can't show an alert, so the grid and the pages over it
 each have `saveErrorAlert(for:isCovered:)`. Anything new that covers the puzzle
 needs it too, or must be counted in `isCovered`.
 
+## What another device or a newer version saved
+
+Two devices can run different versions of the app, and a save here writes all
+of a puzzle's parts, so an older version would erase what a newer one added.
+Two things stop that. Both make the puzzle one that can be looked at and not
+changed: `GridPuzzleSession.lock` is set, every method that changes the puzzle
+asks `canChange()` first and does nothing, and nothing is written, the place
+included. Looking around still works, in memory only.
+
+- **A format version.** `PuzzleRecord.formatVersion` and
+  `SeriesRecord.formatVersion` are optional numbers; none means the first
+  format. `StoredFormat.current` is what this version reads and writes. A
+  higher number (`isFromNewerVersion`) means a newer version saved it. For a
+  puzzle it covers the encoded parts, the title, notes, finished flag and
+  series: the session locks (`.newerVersion`), and `PuzzleStore.add(_:to:)`
+  and `removeFromSeries` refuse. The folder, tags and Archive are separate
+  fields that are written one by one and never encoded with the rest, so
+  organizing and deleting still work. For a series it covers the name and
+  lists: `updateSeries`, `namesChanged`, `merge` (when the puzzle would add a
+  name) and the import refuse, with `StoredFormat.seriesMessage`. This
+  version never sets the number. **The version of the app that first changes
+  the format must raise `StoredFormat.current` and set the field to it
+  wherever it writes the covered fields**, with a test that walks those places.
+- **A change that can't be read.** When another device changes the open
+  puzzle and its data can't be decoded, `takeChangesFromOtherDevices()` keeps
+  what was on screen and locks the session (`.unreadableChange`). `canChange()`
+  takes in what the other device saved before it answers, since a tap can come
+  before `PuzzleHost` has heard of the change. A later change that can be read
+  is shown and unlocks the puzzle.
+
+`PuzzleLockLine` shows `PuzzleLock.message` in a row of its own above the
+puzzle and above each page over it, so nothing is under it, and the puzzle
+fits itself into the room that is left. A control that changes the puzzle has
+`changesPuzzle(_:)`, which dims it and tells VoiceOver. A new control that
+changes the puzzle needs it too; the session refuses the change either way. A
+series from a newer version shows `SeriesLockLine` on its page and its
+categories' page, and each edit answers with the same words.
+
+`OtherVersionTests` covers both through a second `ModelContext`
+(`OtherDevice`), for every `SessionChange`, comparing every stored property
+of the session (`SessionFields`, by `Mirror`) and every field of the record
+(`RecordFields`). `FormatMigrationTests` opens a store saved before the field.
+
 ## Import and export
 
 `docs/design/csv.md` describes the files. `CSVText` reads and writes tables,
@@ -542,12 +590,25 @@ picks one, and `ClueSplitMenu` lets the person change it, which
 
 ## iCloud
 
-`PuzzleStore.makeContainer` opens the store with SwiftData's CloudKit support,
-or without it when the app is signed without iCloud. Every stored field is
-optional or has a default, and none is unique (`CloudTests`). `PuzzleHost` has
-an open puzzle take changes from another device
-(`GridPuzzleSession.takeChangesFromOtherDevices()`), and says so when the
-puzzle was deleted there. A new record type or field must be deployed to
+`PuzzleStore.open` opens the store with SwiftData's CloudKit support, or
+without it when the app is signed without iCloud, and says which
+(`StoreCloud`). A store that can't be opened with iCloud opens on the device
+only, and the reason is logged (`PuzzleStore.log`: the error's domain and
+code, nothing the person typed). `CloudStatus`, made by `PencilMarksApp` and
+passed down in the environment, turns that into a `CloudState` for the line
+at the top of the home screen's Options. Only for a store opened with a
+container does it ask CloudKit whether the person is signed in, away from the
+main thread and again when the account changes; without the entitlement
+CloudKit is never touched, since `CKContainer` would stop the app. "iCloud:
+on" means the store is in iCloud and the person is signed in, not that the
+last sync worked.
+
+Every stored field is optional or has a default, and none is unique
+(`CloudTests`). `PuzzleHost` has an open puzzle take changes from another
+device (`GridPuzzleSession.takeChangesFromOtherDevices()`), and says so when
+the puzzle was deleted there. `CloudTests` makes each `SessionChange` through
+a second context and compares everything the session holds with the puzzle
+opened afresh; see also "What another device or a newer version saved". A new record type or field must be deployed to
 CloudKit's production schema before a release that uses it.
 
 ## Waiting

@@ -56,6 +56,7 @@ extension PuzzleStore {
     /// Saves an edited series' name and lists. Throws a `SeriesProblem`
     /// and changes nothing when the value has one.
     func updateSeries(_ record: SeriesRecord, to series: PuzzleSeries) throws {
+        try checkCanChange(record)
         try check(series, replacing: record)
         let data = try JSONEncoder().encode(series.lists)
         // As it was counts too, for one saved before this was stored.
@@ -87,6 +88,7 @@ extension PuzzleStore {
         guard puzzle.kind == .logicGrid else {
             throw PuzzleStoreError(message: "This puzzle can't be added to a series.")
         }
+        try checkCanMove(puzzle)
         let definition = try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData)
         try merge(definition.categories, into: series)
         try markSetUp(seriesOf: puzzle)
@@ -97,6 +99,7 @@ extension PuzzleStore {
 
     /// Takes a puzzle out of its series. The series keeps the names it has.
     func removeFromSeries(_ puzzle: PuzzleRecord) throws {
+        try checkCanMove(puzzle)
         try markSetUp(seriesOf: puzzle)
         puzzle.seriesID = nil
         puzzle.folderID = nil
@@ -130,6 +133,7 @@ extension PuzzleStore {
         let before = series
         series.takeRenames(from: old, to: new, otherPuzzles: others)
         guard series != before else { return }
+        try checkCanChange(record)
         record.listsData = try JSONEncoder().encode(series.lists)
         record.updatedAt = Date()
         try saveOrRollBack()
@@ -140,8 +144,9 @@ extension PuzzleStore {
     func merge(_ categories: [PuzzleCategory], into record: SeriesRecord) throws {
         var series = try record.series()
         let before = series
-        record.isSetUp = true
         series.merge(categories)
+        if series != before { try checkCanChange(record) }
+        record.isSetUp = true
         guard series != before else { return }
         record.listsData = try JSONEncoder().encode(series.lists)
         record.updatedAt = Date()

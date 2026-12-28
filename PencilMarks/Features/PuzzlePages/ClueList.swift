@@ -32,14 +32,20 @@ struct ClueList: View {
     /// Clues are dragged only when all of them show; between hidden ones
     /// there is no telling where a clue would land.
     private var dragAction: ((IndexSet, Int) -> Void)? {
-        guard !hidesDone else { return nil }
+        guard !hidesDone, session.lock == nil else { return nil }
         return { session.moveClues(fromOffsets: $0, toOffset: $1) }
+    }
+
+    /// Swiping a clue away, unless the puzzle can only be looked at.
+    private var deleteAction: ((IndexSet) -> Void)? {
+        session.lock == nil ? { deleteRows(at: $0) } : nil
     }
 
     var body: some View {
         Group {
             if session.clues.isEmpty && !isTypingClues {
-                CluesEmptyView(onType: { isTypingClues = true }, onPaste: onPaste, onImport: onImport)
+                CluesEmptyView(onType: { isTypingClues = true }, onPaste: onPaste, onImport: onImport,
+                               isLocked: session.lock != nil)
             } else {
                 list
             }
@@ -59,7 +65,7 @@ struct ClueList: View {
                     ClueListRow(session: session, entry: entry, edit: $edit, focus: focus,
                                 onRead: { read(entry.id) }, onDelete: { delete(entry.id) })
                 }
-                .onDelete(perform: deleteRows)
+                .onDelete(perform: deleteAction)
                 .onMove(perform: dragAction)
             }
             .listStyle(.plain)
@@ -117,7 +123,8 @@ struct ClueList: View {
                 .onChange(of: newClue) { old, value in
                     // Return types a line break in a wrapping field: take it as "add".
                     let (added, rest) = ClueDrafts.taking(value, was: old)
-                    guard rest != value else { return }
+                    // What can't be added stays in the field.
+                    guard rest != value, session.canChange() else { return }
                     newClue = rest
                     for text in added { session.addClue(text: text) }
                 }
@@ -131,6 +138,7 @@ struct ClueList: View {
                 .fixedSize()
                 .accessibilityLabel("Add Clue")
         }
+        .changesPuzzle(session)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(PageColor.page)
@@ -139,6 +147,8 @@ struct ClueList: View {
     // MARK: Changes
 
     private func commitNewClue() {
+        // What can't be added stays in the field, not lost.
+        guard session.canChange() else { return }
         let added = ClueDrafts.newClues(from: newClue)
         newClue = ""
         for text in added { session.addClue(text: text) }

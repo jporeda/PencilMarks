@@ -15,6 +15,10 @@ enum UITestingStore {
     static let keepArgument = "-uiTestingKeepStore"
     /// Saving a puzzle fails while its notes are exactly this.
     static let failingNotesKey = "UITESTING_FAILING_NOTES"
+    /// "puzzles" or "series": marks those the test asked for as saved by a newer version of the app.
+    static let newerVersionKey = "UITESTING_NEWER_VERSION"
+    /// "unreadable": a moment after a puzzle opens, another device saves a change to it that can't be read.
+    static let otherDeviceKey = "UITESTING_OTHER_DEVICE"
 
     private static var process: ProcessInfo { .processInfo }
 
@@ -33,7 +37,32 @@ enum UITestingStore {
         }
         let container = try PuzzleStore.makeContainer(inMemory: file == nil, at: file)
         try UITestingPuzzle.addIfAsked(to: container)
+        try markNewerIfAsked(in: container.mainContext)
         return container
+    }
+
+    private static func markNewerIfAsked(in context: ModelContext) throws {
+        guard let what = process.environment[newerVersionKey] else { return }
+        if what == "puzzles" {
+            for puzzle in try context.fetch(FetchDescriptor<PuzzleRecord>()) { puzzle.formatVersion = StoredFormat.current + 1 }
+        } else if what == "series" {
+            for series in try context.fetch(FetchDescriptor<SeriesRecord>()) { series.formatVersion = StoredFormat.current + 1 }
+        }
+        try context.save()
+    }
+
+    /// Does what iCloud does when another device saved the open puzzle: writes
+    /// it through a context of its own, here with marks this version can't read.
+    static func changeFromOtherDeviceIfAsked(to puzzleID: UUID, in container: ModelContainer) {
+        guard process.environment[otherDeviceKey] == "unreadable" else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            let other = ModelContext(container)
+            guard let puzzle = try? other.fetch(FetchDescriptor<PuzzleRecord>(predicate: #Predicate { $0.id == puzzleID })).first else { return }
+            puzzle.workData = Data("another version's marks".utf8)
+            puzzle.updatedAt = Date().addingTimeInterval(1)
+            try? other.save()
+        }
     }
 
     /// Saves like the app does, except when a test asked for a failure.

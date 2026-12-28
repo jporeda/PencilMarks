@@ -48,6 +48,7 @@ struct ToolMenu: View {
         }
         .menuOrder(.fixed)
         .buttonStyle(.plain)
+        .changesPuzzle(session)
         .accessibilityLabel("What Taps Do")
         .accessibilityValue(chosen.title)
         .accessibilityInputLabels([chosen.title, "What Taps Do"])

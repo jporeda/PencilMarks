@@ -60,7 +60,7 @@ extension GridPuzzleSession {
 
     /// Sets how far the person is with a clue. Not part of Undo.
     func setClueState(_ state: ClueState, id: Clue.ID) {
-        guard let number = number(of: id) else { return }
+        guard canChange(), let number = number(of: id) else { return }
         updateClue(id) { $0.state = state }
         if state == .done, id == place.clueID { leaveDoneClue() }
         if state != .done, place.clueID == nil { read(id) }
@@ -78,7 +78,7 @@ extension GridPuzzleSession {
 
     /// Adds a clue at the end. Does nothing when the text is empty.
     func addClue(text: String) {
-        guard !text.trimmed.isEmpty else { return }
+        guard canChange(), !text.trimmed.isEmpty else { return }
         let clue = Clue(text: text.trimmed)
         changeClues { $0.append(clue) }
         if place.clueID == nil { changePlace { $0.clueID = clue.id } }
@@ -87,7 +87,7 @@ extension GridPuzzleSession {
     /// Deletes a clue and offers to bring it back. Not part of Undo. When
     /// it was being read, the one after it is read instead.
     func deleteClue(id: Clue.ID) {
-        guard let index = clues.firstIndex(where: { $0.id == id }) else { return }
+        guard canChange(), let index = clues.firstIndex(where: { $0.id == id }) else { return }
         let wasBeingRead = place.clueID == id
         deletedClue = (clues[index], index, wasBeingRead)
         changeClues { $0.remove(at: index) }
@@ -100,7 +100,7 @@ extension GridPuzzleSession {
 
     /// Puts the clue deleted last back where it was.
     func bringBackClue() {
-        guard let (clue, index, wasBeingRead) = deletedClue else { return }
+        guard canChange(), let (clue, index, wasBeingRead) = deletedClue else { return }
         deletedClue = nil
         changeClues { $0.insert(clue, at: min(index, $0.count)) }
         if wasBeingRead { changePlace { $0.clueID = clue.id } }
@@ -109,6 +109,8 @@ extension GridPuzzleSession {
 
     /// Moves clues within the list; the arguments are those of a SwiftUI list move.
     func moveClues(fromOffsets source: IndexSet, toOffset destination: Int) {
+        // Asked before the places are read: taking in another device's change can move the clues.
+        guard canChange(), source.allSatisfy(clues.indices.contains) else { return }
         let moving = source.map { clues[$0] }
         var remaining = clues
         for index in source.sorted(by: >) { remaining.remove(at: index) }
@@ -118,7 +120,7 @@ extension GridPuzzleSession {
     }
 
     private func updateClue(_ id: Clue.ID, _ change: (inout Clue) -> Void) {
-        guard let index = clues.firstIndex(where: { $0.id == id }) else { return }
+        guard canChange(), let index = clues.firstIndex(where: { $0.id == id }) else { return }
         changeClues { change(&$0[index]) }
     }
 }

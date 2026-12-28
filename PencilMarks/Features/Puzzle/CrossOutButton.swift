@@ -16,6 +16,7 @@ struct CrossOutButton: View {
         }
         .buttonStyle(.plain)
         .disabled(count == 0)
+        .changesPuzzle(session)
         .accessibilityLabel(count == 0 ? "Cross Out" : "Cross Out \(count) \(count == 1 ? "Square" : "Squares")")
         .accessibilityInputLabels(["Cross Out"])
         .accessibilityHint("Crosses out the blank squares in the rows and columns of your matches")

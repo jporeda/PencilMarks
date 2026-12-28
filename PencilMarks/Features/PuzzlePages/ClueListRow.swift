@@ -51,6 +51,7 @@ struct ClueDoneButton: View {
             }
         }
         .buttonStyle(PageButtonStyle(kind: isDone ? .solid : .white, isWide: isWide))
+        .changesPuzzle(session)
         .accessibilityAddTraits(isDone ? [.isSelected] : [])
     }
 }
@@ -153,6 +154,7 @@ struct ClueListRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
+        .disabled(session.lock != nil)
         .accessibilityLabel("Note on clue \(number): \(clue.note)")
         .accessibilityHint("Edits the note")
     }
@@ -170,6 +172,8 @@ struct ClueListRow: View {
             Button("Finish Editing", action: finish)
                 .buttonStyle(PageButtonStyle(kind: .soft, isWide: false))
         }
+        // A change that came while typing can stop the puzzle being changed.
+        .disabled(session.lock != nil)
         .padding(.top, 6)
     }
 
@@ -218,6 +222,7 @@ struct ClueListRow: View {
         }
         // Borderless keeps a tap on one button from pressing the whole row.
         .buttonStyle(.borderless)
+        .changesPuzzle(session)
         .accessibilityLabel(clue.state == .done ? "Set clue \(number) to not done" : "Set clue \(number) to done")
         .accessibilityValue(clue.state.shown.word)
     }
@@ -238,6 +243,8 @@ struct ClueListRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
+        // Everything in it changes the clue.
+        .changesPuzzle(session)
         .accessibilityLabel("More for clue \(number)")
     }
 

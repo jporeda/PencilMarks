@@ -15,10 +15,13 @@ struct CategoriesScreen: View {
 
     var body: some View {
         let series = try? records.first?.series()
+        let isNewer = records.first?.isFromNewerVersion == true
         List {
+            // A newer version of the app changed the series: it says so, and nothing is added here.
+            if isNewer { Section { SeriesLockLine() } }
             Section {
-                AddCategoryButton { edit = .new() }
-                ImportCategoryButton { edit = .imported }
+                AddCategoryButton { edit = .new() }.disabled(isNewer)
+                ImportCategoryButton { edit = .imported }.disabled(isNewer)
             } footer: {
                 if series?.lists.isEmpty == true { Text(SeriesWording.whatACategoryIs) }
             }

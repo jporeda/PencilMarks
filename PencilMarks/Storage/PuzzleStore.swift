@@ -2,6 +2,7 @@
 // into or deletes from the SwiftData store.
 
 import Foundation
+import OSLog
 import SwiftData
 
 /// A failure to read or write a saved puzzle, worded for the person.
@@ -18,11 +19,12 @@ struct PuzzleStore {
     /// The schema every container for the app uses.
     static let schema = Schema([PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self])
 
-    /// A container for the app's store, or an in-memory one for tests and
-    /// previews. The store is kept in the person's private iCloud when the
-    /// app has a CloudKit container and they are signed in; otherwise only
-    /// on the device. A store that can't be opened with iCloud opens without.
-    /// Given a file, the store is there and never in iCloud, for tests that start the app again.
+    /// For what goes wrong with the store. Never anything the person typed.
+    nonisolated static let log = Logger(subsystem: "app.pencilmarks.PencilMarks", category: "store")
+
+    /// An in-memory container for tests and previews, or one in a file for
+    /// tests that start the app again. Neither is ever in iCloud. With
+    /// neither asked for, the app's own store (see `open`).
     static func makeContainer(inMemory: Bool = false, at file: URL? = nil) throws -> ModelContainer {
         if let file {
             return try ModelContainer(for: schema, configurations: ModelConfiguration(url: file, cloudKitDatabase: .none))
@@ -30,10 +32,28 @@ struct PuzzleStore {
         if inMemory {
             return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         }
+        return try open().container
+    }
+
+    /// Opens the app's store, and says whether it is in iCloud. It is kept
+    /// in the person's private iCloud when the build has a CloudKit
+    /// container; `CloudStatus` then says whether they are signed in. A
+    /// store that can't be opened with iCloud opens on the device only, and
+    /// the reason is logged. Tests give their own `cloud` and `make`.
+    static func open(cloud: ModelConfiguration = ModelConfiguration(cloudKitDatabase: .automatic),
+                     make: (ModelConfiguration) throws -> ModelContainer = { try ModelContainer(for: schema, configurations: $0) })
+    throws -> OpenedStore {
+        let local = ModelConfiguration(cloudKitDatabase: .none)
+        // A build signed without iCloud names no container.
+        guard let name = cloud.cloudKitContainerIdentifier else {
+            return OpenedStore(container: try make(local), cloud: .none)
+        }
         do {
-            return try ModelContainer(for: schema, configurations: ModelConfiguration(cloudKitDatabase: .automatic))
+            return OpenedStore(container: try make(cloud), cloud: .container(name))
         } catch {
-            return try ModelContainer(for: schema, configurations: ModelConfiguration(cloudKitDatabase: .none))
+            let reason = error as NSError
+            log.error("The store didn't open with iCloud, so it is on this device only: \(reason.domain, privacy: .public) \(reason.code, privacy: .public)")
+            return OpenedStore(container: try make(local), cloud: .failed)
         }
     }
 
@@ -83,6 +103,17 @@ struct PuzzleStore {
     @discardableResult
     func addSamplePuzzle() throws -> PuzzleRecord {
         try createGridPuzzle(from: SamplePuzzle.draft)
+    }
+
+    /// Throws, in words for the person, when a newer version of the app
+    /// saved this series: saving it here would lose what that version added.
+    func checkCanChange(_ series: SeriesRecord) throws {
+        if series.isFromNewerVersion { throw PuzzleStoreError(message: StoredFormat.seriesMessage) }
+    }
+
+    /// The same for a puzzle whose series is to change.
+    func checkCanMove(_ puzzle: PuzzleRecord) throws {
+        if puzzle.isFromNewerVersion { throw PuzzleStoreError(message: StoredFormat.puzzleMoveMessage) }
     }
 
     /// Saves the context. When saving fails the pending change is undone,

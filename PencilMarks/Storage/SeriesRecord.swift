@@ -22,6 +22,10 @@ final class SeriesRecord {
     /// When the person archived the series; nil when they haven't. Nothing
     /// in its puzzles and folders changes with it.
     var archivedAt: Date?
+    /// The `StoredFormat` version of the name and lists; nil for the first
+    /// format. A newer one than `StoredFormat.current` is never written by
+    /// this version of the app.
+    var formatVersion: Int?
 
     init(title: String) {
         self.title = title
@@ -33,4 +37,8 @@ final class SeriesRecord {
         let lists = listsData.isEmpty ? [] : try JSONDecoder().decode([SeriesList].self, from: listsData)
         return PuzzleSeries(id: id, name: title, lists: lists)
     }
+
+    /// A newer version of the app saved this series: its name and lists
+    /// can be shown here and not changed.
+    var isFromNewerVersion: Bool { StoredFormat.isNewer(formatVersion) }
 }

@@ -16,7 +16,7 @@ struct ClueBox: View {
             switch tab {
             case .clues where session.clues.isEmpty:
                 CluesEmptyView(onType: { page = .typeClues },
-                               onPaste: { isPasteEmpty = !CluePaste.add(to: session) })
+                               onPaste: { isPasteEmpty = !CluePaste.add(to: session) }, isLocked: session.lock != nil)
             case .clues:
                 if let index = session.clues.firstIndex(where: { $0.id == session.place.clueID }) {
                     OneClue(session: session, clue: session.clues[index], number: index + 1,
@@ -268,6 +268,7 @@ private struct ClueCircle: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .changesPuzzle(session)
         .accessibilityLabel("Clue \(number) done")
         .accessibilityValue(clue.state.shown.word)
         .accessibilityAddTraits(clue.state == .done ? .isSelected : [])

@@ -32,6 +32,7 @@ struct HelpSwitches: View {
             }
         }
         .frame(minHeight: 44)
+        .disabled(session.lock != nil)
     }
 
     private func binding(_ kind: WritableKeyPath<HelpSettings, Bool>) -> Binding<Bool> {

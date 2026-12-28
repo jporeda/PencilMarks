@@ -25,6 +25,7 @@ extension GridPuzzleSession {
 
     /// Chooses what taps do from now on.
     func choose(_ tool: MarkTool) {
+        guard canChange() else { return }
         use(tool)
         say(PuzzleStatus(PuzzleWording.chosen(tool)))
     }
@@ -32,7 +33,7 @@ extension GridPuzzleSession {
     /// Does what the chosen tool says to one square, or what `single` says
     /// for this tap alone.
     func tap(_ square: CellAddress, with single: MarkTool? = nil) {
-        guard definition.section(of: square) != nil else { return }
+        guard canChange(), definition.section(of: square) != nil else { return }
         changePlace { $0.square = square }
         switch (single ?? tool).step(from: mark(at: square).mark) {
         // `step` never answers with `everything`.
@@ -46,7 +47,7 @@ extension GridPuzzleSession {
     /// Crosses out the blank squares of a slide as one change. Match and
     /// Clear are for one square: with those chosen, it is the last one.
     func slide(over squares: [CellAddress]) {
-        guard let end = squares.last else { return }
+        guard canChange(), let end = squares.last else { return }
         guard squares.count > 1, tool.canSlide else {
             tap(end)
             return
@@ -140,6 +141,7 @@ extension GridPuzzleSession {
 
     /// Crosses out every square the matches rule out, as one change.
     func crossOutRuledOut() {
+        guard canChange() else { return }
         let squares = squaresRuledOut
         guard !squares.isEmpty else { return }
         changeWork { $0.setMarks(.no, at: squares, as: .crossOut) }
@@ -150,6 +152,7 @@ extension GridPuzzleSession {
 
     /// Does what the status row offered. `checkMarks` only starts the check.
     func accept(_ offer: PuzzleOffer) {
+        guard canChange() else { return }
         switch offer {
         case let .crossOutOthers(match, _): crossOutOthers(of: match)
         case let .clearCrosses(match, _): clearCrosses(of: match)
@@ -200,7 +203,7 @@ extension GridPuzzleSession {
     /// Clears the matches a check showed to be wrong, and the crosses only
     /// they explain, as one change.
     func clearWrongMatches() {
-        guard case let .done(result) = check, !result.wrongMatches.isEmpty else { return }
+        guard canChange(), case let .done(result) = check, !result.wrongMatches.isEmpty else { return }
         let before = evaluation
         let own = result.wrongMatches.filter { work.mark(at: $0) == .yes }
         changeWork { $0.setMarks(.blank, at: own, as: .clearWrongMatches) }
@@ -215,7 +218,7 @@ extension GridPuzzleSession {
 
     /// Takes back the last whole change, opens its section and says what it was.
     func undo() {
-        guard work.canUndo else { return }
+        guard canChange(), work.canUndo else { return }
         var undone: GridChange?
         changeWork { undone = $0.undo() }
         guard let undone else { return }
@@ -232,7 +235,7 @@ extension GridPuzzleSession {
     }
 
     func redo() {
-        guard work.canRedo else { return }
+        guard canChange(), work.canRedo else { return }
         let state = restartedState
         var redone: GridChange?
         changeWork { redone = $0.redo(restartingFrom: state) }
@@ -251,7 +254,7 @@ extension GridPuzzleSession {
     /// Clears every mark and sets every clue back to not done, as one
     /// change. Notes are kept.
     func restart() {
-        guard !work.marks.isEmpty || isFinished || clues.contains(where: { $0.state != .notDone }) else { return }
+        guard canChange(), !work.marks.isEmpty || isFinished || clues.contains(where: { $0.state != .notDone }) else { return }
         let state = restartedState
         changeWork { $0.restart(from: state) }
         clearClueStates()

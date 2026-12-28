@@ -20,18 +20,39 @@ struct NotesEditor: View {
                     .padding(.horizontal)
                     .accessibilityHint("Hides the keyboard")
             }
-            TextEditor(text: Binding(get: { session.notes }, set: { session.setNotes($0) }))
-                .focused($isTyping)
-                .scrollContentBackground(.hidden)
-                .padding(8)
-                .background(PageColor.card, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(alignment: .topLeading) { placeholder }
-                .padding([.horizontal, .bottom])
-                .accessibilityLabel("Notes")
-                .accessibilityHint("Write anything about this puzzle")
+            if session.lock != nil {
+                readOnly
+            } else {
+                TextEditor(text: Binding(get: { session.notes }, set: { session.setNotes($0) }))
+                    .focused($isTyping)
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .background(PageColor.card, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(alignment: .topLeading) { placeholder }
+                    .padding([.horizontal, .bottom])
+                    .accessibilityLabel("Notes")
+                    .accessibilityHint("Write anything about this puzzle")
+            }
         }
         .onChange(of: isTyping) { _, typing in onTyping(typing) }
         .onDisappear { onTyping(false) }
+    }
+
+    /// The notes to read and scroll, in a puzzle that can't be changed: a
+    /// field would take typing that can't be kept.
+    private var readOnly: some View {
+        ScrollView {
+            Text(session.notes.isEmpty ? "No notes. They can't be added while this puzzle can't be changed." : session.notes)
+                .foregroundStyle(session.notes.isEmpty ? PageColor.quietText : Color.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(13)
+        }
+        .background(PageColor.card, in: RoundedRectangle(cornerRadius: 12))
+        .padding([.horizontal, .bottom])
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Notes")
+        .accessibilityValue(session.notes)
+        .onAppear { isTyping = false }
     }
 
     @ViewBuilder

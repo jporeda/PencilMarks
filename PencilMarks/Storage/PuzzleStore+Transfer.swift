@@ -225,6 +225,7 @@ extension PuzzleStore {
             for change in plan.series {
                 let found = records.first { $0.id == change.id } ?? records.first { $0.title.nameKey == change.name.nameKey }
                 let record = found ?? SeriesRecord(title: change.name)
+                try checkCanChange(record)
                 if found == nil {
                     context.insert(record)
                     records.append(record)

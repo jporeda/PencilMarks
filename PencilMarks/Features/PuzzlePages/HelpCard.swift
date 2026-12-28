@@ -70,6 +70,8 @@ struct HelpCard: View {
             ForEach(Array(content.buttons.enumerated()), id: \.element.title) { index, button in
                 Button(button.title) { perform(button.action) }
                     .buttonStyle(PageButtonStyle(kind: index == 0 ? .solid : .soft))
+                    .disabled(button.action == .useHint && session.lock != nil)
+                    .opacity(button.action == .useHint && session.lock != nil ? 0.4 : 1)
                     .accessibilityHint(button.caption ?? "")
                 if let caption = button.caption, !typeSize.isAccessibilitySize {
                     Text(caption).quietText().multilineTextAlignment(.center).accessibilityHidden(true)

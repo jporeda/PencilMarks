@@ -48,6 +48,7 @@ struct ClueDetailPage: View {
                 TextField("Note", text: Binding(get: { clue.note },
                                                 set: { session.setClueNote($0, id: clueID) }), axis: .vertical)
                     .focused($isTyping)
+                    .disabled(session.lock != nil)
                     .accessibilityLabel("Note on this clue")
                     .onAppear { isTyping = true }
                 Button("Finish Editing") {
@@ -71,6 +72,7 @@ struct ClueDetailPage: View {
             }
             Button(clue.note.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text") { isEditingNote = true }
                 .buttonStyle(PageButtonStyle(kind: .white))
+                .changesPuzzle(session)
         }
     }
 

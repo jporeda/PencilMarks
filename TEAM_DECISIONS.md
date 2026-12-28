@@ -15,6 +15,8 @@ Newest first. Each entry: date, who, decision, why.
 - 2026-12-27, Dana: The guided photo import saves to the series only with the puzzle; the category import in the typing form still saves at once. Why: starting over leaves nothing behind.
 - 2026-12-27, Dana: One unfinished photo puzzle per series, in a versioned JSON file in Application Support, never in SwiftData or iCloud. Photos not read yet stay out of backups and are deleted once read. Why: no stored shape changes, and a CloudKit type can never be removed.
 - 2026-12-27, Dana: Two categories on one photo wait for a later version, and an item left out never reaches the series.
+- 2026-12-27, Morgan: The format version covers a puzzle's encoded parts, title, notes, finished flag and series, and a series' name and lists. Folder, tags, Archive and delete stay allowed. Why: those fields are written one by one.
+- 2026-12-27, Morgan: This version never writes `formatVersion`. The first format change must raise `StoredFormat.current` and set it at every write. Why: it avoided more edits to files being changed in parallel.
 - 2026-12-27, Dana: iCloud's state is one line in Home's Options. A puzzle changed in a newer version, or with a change that can't be read, can't be changed here and says so in a line that stays.
 - 2026-12-27, Dana: The review's data-safety work (failed saves, series and import, reading what another device or version wrote) comes before iCloud is turned on. Why: those gaps can lose work once devices sync.
 - 2026-12-27, Dana: Swift 6 mode waits until saves write only what changed. Why: not two risky changes at once.

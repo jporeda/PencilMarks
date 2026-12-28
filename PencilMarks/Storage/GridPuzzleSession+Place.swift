@@ -70,7 +70,8 @@ extension GridPuzzleSession {
     /// What the status row says when the puzzle opens: how to start, or
     /// where the person stopped and their last mark.
     func openingStatus() -> PuzzleStatus? {
-        if work.marks.isEmpty && !work.canUndo { return PuzzleStatus(PuzzleWording.firstUse) }
+        // How to start is no use in a puzzle that can only be looked at.
+        if work.marks.isEmpty && !work.canUndo { return lock == nil ? PuzzleStatus(PuzzleWording.firstUse) : nil }
         if isFinished { return nil }
         let title = ReturnWording.stopped(place.day, now: now(), calendar: .current, locale: .current)
         let last = place.square.flatMap { square -> String? in

@@ -1,5 +1,6 @@
 // What keeping puzzles in iCloud needs: a stored shape CloudKit takes, an open
 // puzzle that takes changes from another device, and a policy that says so.
+// `OtherVersionTests` has the changes that can't be read; `CloudStateTests` what Options says.
 
 import CoreData
 import Foundation
@@ -24,25 +25,66 @@ struct CloudTests {
         }
     }
 
-    @Test func anOpenPuzzleTakesChangesFromAnotherDevice() throws {
-        let context = ModelContext(try PuzzleStore.makeContainer(inMemory: true))
-        let record = try PuzzleStore(context: context).addSamplePuzzle()
-        let here = try GridPuzzleSession(record: record, context: context)
-        let section = here.definition.blocks[1]
-        here.open(section)
-        here.setNotes("from here")
+    /// The other device has a context of its own, as iCloud's arriving changes
+    /// do. Everything the session holds is compared with the puzzle opened
+    /// afresh, so a field left out of the copy fails here.
+    @Test(arguments: SessionChange.allCases)
+    func anOpenPuzzleTakesEveryChangeFromAnotherDevice(change: SessionChange) async throws {
+        let container = try PuzzleStore.makeContainer(inMemory: true)
+        let record = try PuzzleStore(context: container.mainContext).addSamplePuzzle()
+        let here = try GridPuzzleSession(record: record, context: container.mainContext)
+        here.setMark(.yes, at: TestGrid.cell(0, 0, 1, 0))
+        here.setMark(.no, at: TestGrid.cell(0, 3, 1, 3))
+        here.undo()
+        here.setClueState(.done, id: here.clues[0].id)
+        here.setFinished(true)
+        here.open(here.definition.blocks[1])
+        let own = SessionFields.all(of: here)
         here.takeChangesFromOtherDevices()
-        #expect(here.notes == "from here", "its own change is no news")
+        #expect(SessionFields.all(of: here) == own, "its own change is no news")
 
-        let there = try GridPuzzleSession(record: record, context: context, now: { Date().addingTimeInterval(60) })
-        there.setNotes("from there")
-        there.setFinished(true)
-        #expect(here.notes == "from here")
+        let other = OtherDevice(container)
+        let there = try other.session(record.id)
+        change.apply(to: there)
+        let (written, place) = (there.record.updatedAt, there.record.placeData)
+        try await other.arrive(at: record) { $0.updatedAt == written && $0.placeData == place }
+        let stayed = here.place
         here.takeChangesFromOtherDevices()
-        #expect(here.notes == "from there" && here.isFinished)
-        #expect(here.place.section == section, "the person stays where they are")
-        here.rename(to: "Renamed")
-        #expect(record.notes == "from there", "a later change here keeps the other device's work")
+
+        let afresh = try GridPuzzleSession(record: record, context: container.mainContext)
+        // Where the person is, what the status row says and the count of checks are this screen's own.
+        #expect(SessionFields.differing(here, afresh).subtracting(["_place", "_status", "checkRun"]) == [], "\(change)")
+        #expect(here.place == stayed.fitted(to: here.definition, clues: here.clues), "the person stays where they are")
+        #expect(here.lock == nil && here.saveError == nil)
+
+        here.setClueNote("noted here", id: try #require(here.clues.last).id)
+        let kept = try OtherDevice(container).session(record.id)
+        let lost = SessionFields.differing(kept, there).intersection(["_definition", "_title", "_work", "_help", "_notes", "_isFinished", "_evaluation"])
+        #expect(lost == [], "a later change here keeps the other device's work")
+        #expect(kept.clues.map(\.text) == there.clues.map(\.text) && kept.clues.last?.note == "noted here")
+    }
+
+    /// A tap can come before the screen has heard of the other device's change:
+    /// the change is taken in first, and an edit of a clue that is gone does nothing.
+    @Test func aChangeFromAnotherDeviceIsTakenInBeforeAnEditHere() async throws {
+        let container = try PuzzleStore.makeContainer(inMemory: true)
+        let record = try PuzzleStore(context: container.mainContext).addSamplePuzzle()
+        let here = try GridPuzzleSession(record: record, context: container.mainContext)
+        let last = here.clues.count - 1, gone = try #require(here.clues.last).id
+        #expect(last > 0)
+
+        let other = OtherDevice(container)
+        let there = try other.session(record.id)
+        for clue in there.clues.dropFirst() { there.deleteClue(id: clue.id) }
+        there.setNotes("from there")
+        try await other.arrive(at: record) { $0.notes == "from there" }
+
+        here.setClueText("edited here", id: gone)
+        #expect(here.clues.count == 1 && here.notes == "from there")
+        here.moveClues(fromOffsets: [last], toOffset: 0)
+        here.setClueNote("kept", id: here.clues[0].id)
+        let saved = try OtherDevice(container).session(record.id)
+        #expect(saved.notes == "from there" && saved.clues.map(\.note) == ["kept"])
     }
 
     @Test func thePolicyComesWithTheAppAndNamesICloud() throws {

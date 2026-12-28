@@ -26,7 +26,8 @@ struct BoardSquares: View {
         }
         .padding(-Self.bleed)
         .frame(width: geometry.size.width, height: geometry.size.height)
-        .overlay(alignment: .topLeading) { PressedSquares(geometry: geometry, touch: touch) }
+        // No tint in a puzzle that can't be changed: lifting the finger would mark nothing.
+        .overlay(alignment: .topLeading) { if session.lock == nil { PressedSquares(geometry: geometry, touch: touch) } }
         .contentShape(Rectangle())
         .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool.canSlide,
                                     touch: touch, onLift: lift))
@@ -72,7 +73,7 @@ private struct BoardElements: View {
             ForEach(geometry.blocks, id: \.self) { block in
                 if let frame = geometry.frame(of: block) {
                     SectionElements(block: block, definition: session.definition, square: geometry.square,
-                                    values: values(of: block), onMark: mark)
+                                    values: values(of: block), isLocked: session.lock != nil, onMark: mark)
                         .equatable()
                         .offset(x: frame.minX, y: frame.minY)
                 }
@@ -104,11 +105,13 @@ private struct SectionElements: View, Equatable {
     let definition: GridDefinition
     let square: CGSize
     let values: [[String]]
+    /// The puzzle can only be looked at: VoiceOver calls each square dimmed.
+    let isLocked: Bool
     let onMark: (CellAddress, MarkTool?) -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.block == rhs.block && lhs.definition == rhs.definition && lhs.values == rhs.values
-            && lhs.square == rhs.square
+            && lhs.square == rhs.square && lhs.isLocked == rhs.isLocked
     }
 
     var body: some View {
@@ -139,5 +142,6 @@ private struct SectionElements: View, Equatable {
             .accessibilityAction(named: "Cross") { onMark(address, .cross) }
             .accessibilityAction(named: "Match") { onMark(address, .match) }
             .accessibilityAction(named: "Clear") { onMark(address, .clear) }
+            .disabled(isLocked)
     }
 }

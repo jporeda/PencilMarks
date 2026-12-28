@@ -46,6 +46,10 @@ final class PuzzleRecord {
     /// When the person archived this puzzle itself; nil when they haven't.
     /// Archiving is not work, so it leaves `updatedAt` alone.
     var archivedAt: Date?
+    /// The `StoredFormat` version of the encoded parts, title, notes and
+    /// series; nil for the first format. A newer one than
+    /// `StoredFormat.current` is never written by this version of the app.
+    var formatVersion: Int?
 
     init(title: String, kind: PuzzleKind) {
         self.title = title
@@ -55,4 +59,8 @@ final class PuzzleRecord {
     /// The puzzle's kind, or nil when it was saved by a newer version of
     /// the app with a kind this version does not know.
     var kind: PuzzleKind? { PuzzleKind(rawValue: kindRaw) }
+
+    /// A newer version of the app saved this puzzle: it can be shown,
+    /// organized and deleted here, and nothing else.
+    var isFromNewerVersion: Bool { StoredFormat.isNewer(formatVersion) }
 }

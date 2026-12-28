@@ -19,6 +19,8 @@ struct OfferButton: View {
         }
         .buttonStyle(PageButtonStyle(kind: offer == .checkMarks || offer == .markAsFinished ? .solid : kind,
                                      isWide: isWide))
+        // What was offered before the puzzle could only be looked at.
+        .changesPuzzle(session)
         .alert("Clear the wrong matches?", isPresented: $isConfirming) {
             Button("Clear Them", role: .destructive) { session.accept(offer) }
             Button("Cancel", role: .cancel) {}

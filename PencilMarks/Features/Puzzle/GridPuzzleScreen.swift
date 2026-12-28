@@ -26,7 +26,11 @@ struct GridPuzzleScreen: View {
 
     var body: some View {
         let series = allSeries.first { $0.id == puzzle.seriesID }
-        PuzzleWorkspace(session: session, icons: icons(from: series), page: $page, opensNotes: opensNotes)
+        VStack(spacing: 0) {
+            // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
+            if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
+            PuzzleWorkspace(session: session, icons: icons(from: series), page: $page, opensNotes: opensNotes)
+        }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationBarTitleDisplayMode(.inline)
@@ -113,14 +117,19 @@ private struct PuzzleToolbar: ToolbarContent {
 
     private var menu: some View {
         Menu("More", systemImage: "ellipsis") {
-            Button("Edit Names", systemImage: "pencil", action: onEditNames)
+            // A puzzle that can only be looked at keeps its names, series and marks.
+            let isLocked = session.lock != nil
+            Button("Edit Names", systemImage: "pencil", action: onEditNames).disabled(isLocked)
             Button(isInSeries ? "Change Series" : "Add to a Series", systemImage: "square.stack", action: onSeries)
+                .disabled(isLocked)
             Button(isInSeries ? "Folder and Tags" : "Tags", systemImage: "tag", action: onOrganize)
             Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
                    systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                 session.setFinished(!session.isFinished)
             }
+            .disabled(isLocked)
             Button("Restart Puzzle", systemImage: "arrow.counterclockwise", role: .destructive, action: onRestart)
+                .disabled(isLocked)
         }
     }
 }

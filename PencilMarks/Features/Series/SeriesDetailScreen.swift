@@ -133,6 +133,9 @@ struct SeriesDetailScreen: View {
     @ViewBuilder private func sections(of series: PuzzleSeries, record: SeriesRecord, page: SeriesPage,
                                        _ library: LibraryContents) -> some View {
         let isArchived = record.archivedAt != nil
+        // A newer version of the app changed it: it says so, and nothing is added to it here.
+        let isNewer = record.isFromNewerVersion
+        if isNewer { Section { SeriesLockLine() } }
         let isSetUp = record.isSetUp == true || !library.puzzles(in: seriesID).isEmpty || SeriesSetupGuide.isReady(series)
         SeriesTopSection(name: series.name, onNewPuzzle: isSetUp ? { startPuzzle(in: nil) } : nil,
                          continuing: isSetUp ? page.continuing : nil,
@@ -147,8 +150,8 @@ struct SeriesDetailScreen: View {
             Section {
                 CategoryRows(lists: series.lists, showsReadiness: false,
                              onOpen: { categoryEdit = .existing($0.id) }, onRemove: { listPendingRemoval = $0 })
-                AddCategoryButton { categoryEdit = .new() }
-                ImportCategoryButton { categoryEdit = .imported }
+                AddCategoryButton { categoryEdit = .new() }.disabled(isNewer)
+                ImportCategoryButton { categoryEdit = .imported }.disabled(isNewer)
             }
         } else {
             Section {
@@ -217,6 +220,7 @@ struct SeriesDetailScreen: View {
     private func optionsMenu(isArchived: Bool) -> some View {
         Menu("Series Options", systemImage: "ellipsis.circle") {
             Button("Rename Series", systemImage: "pencil") { nameEdit = .renameSeries }
+                .disabled(record?.isFromNewerVersion == true)
             if isArchived {
                 Button("Bring Back", systemImage: "arrow.up.bin") { bringBack(LibrarySelection(series: [seriesID])) }
             } else {
