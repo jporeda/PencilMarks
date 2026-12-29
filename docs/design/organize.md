@@ -38,7 +38,9 @@ Order: title and Built line, search field, Random, Series, In Progress, Finished
 - Series rows: slide left or long-press: Archive, Delete.
 - Always there: "Archive", detail "2 series, 1 folder, 2 puzzles" or "Nothing archived". Opens the Archive.
 - Last row: "Privacy Policy" (`PrivacyPolicyLink`).
-- In the bar: Options at the left (`OptionsMenu`: a line about iCloud, and Clue Lines Before Scrolling), Import and Export, and Add Puzzle.
+- In the bar: Options at the left (`OptionsMenu`: a line about iCloud, Appearance, and Clue Lines Before Scrolling), Import and Export, and Add Puzzle.
+  Appearance is Follow iPhone, Light or Dark (`Appearance`), at first the iPhone's. It counts for the whole app at once and is
+  remembered on this device.
 
 ## 4. Search (2 to 7, 40c)
 

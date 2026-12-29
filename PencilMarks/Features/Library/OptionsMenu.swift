@@ -1,10 +1,11 @@
-// The home screen's options, which hold for every puzzle.
+// The home screen's options, which hold for the whole app.
 
 import SwiftUI
 
-/// Says whether the puzzles are kept in iCloud, and chooses how many lines
-/// of a clue show before it scrolls.
+/// Says whether the puzzles are kept in iCloud, and chooses between light and dark
+/// and how many lines of a clue show before it scrolls.
 struct OptionsMenu: View {
+    @AppStorage(Appearance.key) private var appearance = Appearance.usual
     @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
     /// Nil in a preview or a test that shows the screen alone.
     @Environment(CloudStatus.self) private var cloud: CloudStatus?
@@ -15,7 +16,12 @@ struct OptionsMenu: View {
             if let line = cloud?.state?.line {
                 Section { Button(line) {}.disabled(true) }
             }
-            // Not a picker, which hides the section's title.
+            // Not pickers, which hide the sections' titles.
+            Section("Appearance") {
+                ForEach(Appearance.allCases) { choice in
+                    Toggle(choice.title, isOn: Binding { appearance == choice } set: { _ in appearance = choice })
+                }
+            }
             Section("Clue Lines Before Scrolling") {
                 ForEach(ClueLines.allCases) { lines in
                     Toggle(lines.title, isOn: Binding { clueLines == lines } set: { _ in clueLines = lines })

@@ -91,7 +91,8 @@ Screens: the home screen (`LibraryScreen`) shows when the app was built
 (`BuildTime`, written by the "Write Build Time" build phase), the field that
 opens Search, Random, then the series (`LibrarySeriesSection`, with a + that
 makes one), the saved puzzles that are in no series
-(`LibraryPuzzleSections`), the Archive and the Privacy Policy. Options is in its title bar. The person's own puzzles are typed in or
+(`LibraryPuzzleSections`), the Archive and the Privacy Policy. Options is in its title bar; `PencilMarksApp`
+puts the light or dark chosen there (`Appearance`) on the whole app. The person's own puzzles are typed in or
 imported from the Add Puzzle menu.
 
 Tapping a series opens `SeriesDetailScreen`. A new series is guided

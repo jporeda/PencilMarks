@@ -92,6 +92,53 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         XCTAssertLessThan(line.frame.minY, first.frame.minY, "it is at the top of the menu")
     }
 
+    /// Follow iPhone at first. A choice counts at once, on sheets too, and is still there after the app was ended.
+    func testOptionsChoosesLightOrDark() throws {
+        let driver = AppDriver.launch(environment: AppDriver.ownStore), device = XCUIDevice.shared, app = driver.app
+        let before = device.appearance
+        defer { device.appearance = before }
+        func choose(_ title: String, was: String) {
+            driver.tap("Options")
+            let now = app.buttons[was]
+            XCTAssertTrue(now.waitForExistence(timeout: 10), driver.onScreen)
+            XCTAssertTrue(now.isSelected, "\(was) is ticked")
+            app.buttons[title].tap()
+            XCTAssertTrue(now.waitForNonExistence(timeout: 10))
+        }
+        device.appearance = .light
+        try check(app, isDark: false, "follows the device")
+        choose("Dark", was: "Follow iPhone")
+        try check(app, isDark: true, "dark on a light device")
+        driver.tap("Privacy Policy")
+        try check(app, isDark: true, "sheets too")
+        driver.startAgain()
+        try check(app, isDark: true, "remembered")
+        device.appearance = .dark
+        choose("Light", was: "Dark")
+        try check(app, isDark: false, "light on a dark device")
+        choose("Follow iPhone", was: "Light")
+        try check(app, isDark: true, "follows the device again")
+        device.appearance = .light
+        try check(app, isDark: false, "and when that changes")
+    }
+
+    /// Whether most of the screen is dark, once it had time to change.
+    private func check(_ app: XCUIApplication, isDark: Bool, _ comment: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        var share = 0.0
+        for _ in 0..<10 {
+            let image = try XCTUnwrap(app.screenshot().image.cgImage)
+            // One small picture of the whole screen, in grey.
+            var grey = [UInt8](repeating: 0, count: 32 * 32)
+            let context = try XCTUnwrap(CGContext(data: &grey, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 32,
+                                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+            share = Double(grey.filter { $0 < 90 }.count) / Double(grey.count)
+            if isDark ? share > 0.6 : share < 0.4 { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTFail("\(comment): \(Int(share * 100))% of the screen is dark", file: file, line: line)
+    }
+
     /// The line with these words, once it shows.
     private func lockLine(_ driver: AppDriver, saying words: String, within time: TimeInterval = 6,
                           file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
