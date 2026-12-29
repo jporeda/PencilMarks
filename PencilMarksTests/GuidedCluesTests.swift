@@ -68,6 +68,22 @@ struct GuidedCluesTests {
         #expect(clues.split == .bullets)
     }
 
+    @Test(arguments: ["CLUES & EVIDENCE", "Clues and Statements", "CLUES 8 EVIDENCE", "The Clues:", "Evidence", "Hints"])
+    func aHeadingOverTheCluesIsNoNameForThePuzzle(heading: String) {
+        var work = GuidedImport()
+        work.takeClues(heading + "\n• Ada was in the Attic today.\n• Ben never had the Rope.")
+        #expect(work.name.isEmpty, "the person is asked for one")
+        #expect(work.clues.texts == ["Ada was in the Attic today.", "Ben never had the Rope."])
+        #expect(ImportDraftBuilder.draft(from: heading + "\n1. Ada came.\n2. Ben left.").title.isEmpty)
+        work.takeClues("The Garden Party\n" + heading + "\n1. Ada came.\n2. Ben left.", replacing: true)
+        #expect(work.name == "The Garden Party", "a real title over the heading still is")
+    }
+
+    @Test func otherLinesAreNoHeading() {
+        #expect(PageParts.heading("Statements & Evidence") == .statement)
+        for line in ["Clues in the Attic", "The Evidence Room", "Clues 12", "The", "Statement: Ada came."] { #expect(PageParts.heading(line) == nil) }
+    }
+
     // MARK: What a photo is
 
     @Test func numberedSentencesAreCluesAndAnyOtherTextIsAListOfItems() {

@@ -58,10 +58,13 @@ struct PageParts: Equatable {
         statements = parts.statements.joined(separator: "\n")
     }
 
-    /// What a line such as "Clues:" or "THE STATEMENTS" is the heading of; nil for any other line.
+    /// What a line such as "Clues:", "CLUES & EVIDENCE" or "THE STATEMENTS" is the heading of; nil for any other line.
     static func heading(_ line: String) -> Clue.Kind? {
-        if line.wholeMatch(of: /(?i)(the )?clues ?:?/) != nil { return .clue }
-        return line.wholeMatch(of: /(?i)(the )?statements ?:?/) != nil ? .statement : nil
+        // An "&" is sometimes read as an 8.
+        guard line.wholeMatch(of: /(?i)(the )?[a-z]+( ?(&|\+|\/|,|8|and) ?(the )?[a-z]+)* ?:?/) != nil else { return nil }
+        let words = line.lowercased().split { !$0.isLetter }.filter { !["the", "and"].contains($0) }
+        guard let first = words.first, words.allSatisfy({ ["clues", "evidence", "hints", "statements"].contains($0) }) else { return nil }
+        return first == "statements" && !words.contains("clues") ? .statement : .clue
     }
 
     /// The statements as lines for `Clue.init(line:)`. `split` says how they
