@@ -35,7 +35,7 @@ struct CategoryPage: View {
     var body: some View {
         let category = categories[index]
         VStack(spacing: 0) {
-            heading(category.name)
+            CategoryHeading(categories: categories, index: index)
             // The largest words that stay on one line and fit without scrolling;
             // then the usual size, which wraps, and scrolls when it must.
             ViewThatFits(in: [.horizontal, .vertical]) {
@@ -53,7 +53,7 @@ struct CategoryPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
             }
-            controls
+            CategorySteps(categories: categories, index: $index, onClose: onClose)
         }
         .accessibilityAction(.escape, onClose)
         .onAppear(perform: load)
@@ -79,21 +79,6 @@ struct CategoryPage: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
-    }
-
-    private func heading(_ name: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(name)
-                .font(.title2.bold())
-                .lineLimit(2, reservesSpace: false)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            Text("\(index + 1) of \(categories.count)")
-                .foregroundStyle(PageColor.quietText)
-                .accessibilityLabel("Category \(index + 1) of \(categories.count)")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
     }
 
     private func card(_ facts: CategoryFacts, of item: ItemRef, icon: ItemIcon, scale: CGFloat) -> some View {
@@ -147,26 +132,6 @@ struct CategoryPage: View {
         case .noItem, .shown: return nil
         case let other: return other.text
         }
-    }
-
-    /// Previous, Return and next, in reach of a thumb. The arrows go round, so neither is ever off.
-    private var controls: some View {
-        HStack(spacing: 8) {
-            step("Previous Category", symbol: "chevron.left", by: -1)
-            Button("Return", action: onClose)
-                .buttonStyle(PageButtonStyle(kind: .solid))
-            step("Next Category", symbol: "chevron.right", by: 1)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-    }
-
-    private func step(_ title: String, symbol: String, by step: Int) -> some View {
-        let next = (index + step + categories.count) % categories.count
-        return Button { index = next } label: { Image(systemName: symbol).font(.system(size: 20, weight: .bold)) }
-            .buttonStyle(PageButtonStyle(kind: .card))
-            .accessibilityLabel(title)
-            .accessibilityValue(categories[next].name)
     }
 
     private func load() {

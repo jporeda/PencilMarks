@@ -96,6 +96,11 @@ enum PageColor {
     /// The short line where the table of matches has no name yet.
     static let noMatch = quietText.opacity(0.5)
 
+    /// Behind the headings of the table of matches, and behind the names that lead its rows. `quietText` is at least 7:1 on it.
+    static let tableHead = adaptive(light: 0xEDEDF2, dark: 0x2C2C2E)
+    /// The lines between the rows and columns of that table, and around it.
+    static let tableLine = Color(.separator)
+
     // MARK: Boxes and bars over a page
 
     /// Behind what is in a box over a page.

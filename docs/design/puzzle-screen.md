@@ -38,7 +38,7 @@ change it is dimmed.
 
 ## 3. The clue box
 
-It has one of three parts, chosen with the buttons at the bottom: Clues, Matches or Notes.
+It has one of two parts, chosen with the buttons at the bottom: Clues or Notes. Matches, between them, opens a page (see 8).
 
 **Height.** As high as the puzzle's longest clue needs (`ClueBoxHeight`), but at most 3 lines (`ClueLines.usual`), and
 the same for every clue. "Clue Lines Before Scrolling" in Options on Home changes the 3 to 2 to 6 lines, or to the whole clue,
@@ -56,10 +56,10 @@ only another needs.
 - A statement comes after the last clue and goes on with its number: "11/15 Statement: …". True and False are where the circle
   is (`StatementButtons`). The chosen one is blue; a second tap takes the mark away. It is
   never done, hidden or passed over, so with statements "Every clue is done." doesn't show.
-- A puzzle without clues offers Type Clues and Paste Clues (`CluesEmptyView`), and opens on Matches.
+- A puzzle without clues offers Type Clues and Paste Clues (`CluesEmptyView`).
 
-**Matches** (`MatchesTable`) and **Notes** (`NotesEditor`) fill the box. With one section showing they take all the free
-height, and while notes are typed they take all the room.
+**Notes** (`NotesEditor`) fill the box. With one section showing they take all the free height, and while they are typed
+they take all the room.
 
 ## 4. One section's grid
 
@@ -231,6 +231,18 @@ second, with Cancel; a check that failed; and, on the whole grid, the two names 
 - One category at a time, with "1 of 3" and buttons for the previous and next, going round.
 - The items share the height, in the largest words that stay on one line, with their values. It scrolls only when the usual size doesn't fit.
 - Only the pencil of an item opens the item box. It has 44 pt and makes no card higher.
+
+**Matches** (`MatchesPage`), from Matches in both views
+- The usual answer table (`MatchesTable`): the items of one category down the side, a column for each other category, and in each cell the
+  match or a thin line. The heading and the row at the bottom are those of the category page (`CategoryHeading`, `CategorySteps`): the arrows
+  change which category is at the side and go round, and the others stay in the puzzle's order. It opens on the first.
+- The table fills the page (`MatchesLayout`). Names wrap at words on up to 3 lines, then the letters go from 24 pt down to 13, then narrow
+  ones from 15 down to 11. Only when a name still doesn't fit do the columns slide, beside names that stay. 6 categories
+  with words of up to 8 letters or so never slide.
+- A match goes to its square, an empty place to its section. The view stays: from the whole grid it is the whole grid. Return goes back to
+  what was there; Matches is never lit.
+- What no row shows is under the table as "Not placed yet", so it says the same whichever category leads. Help's matches are
+  lighter and italic, with a note.
 
 **Name page** (`NamePage`), from Find a Name on All Clues
 - The item's properties, with a pencil on each row and Edit Item over them, in at most half the room.

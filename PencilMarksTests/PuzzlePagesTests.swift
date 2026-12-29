@@ -76,13 +76,6 @@ struct MatchesListTests {
         #expect(list([roomAndThing, square((0, 0), (1, 0)), square((0, 0), (2, 1))]).notPlaced.isEmpty)
         #expect(list([square((0, 0), (1, 0))]).notPlaced.isEmpty)
     }
-
-    @Test func longNamesSplitAtASpace() {
-        #expect(TwoLineName.split("Alexandra Montgomery") == "Alexandra\nMontgomery")
-        #expect(TwoLineName.split("The Old Garden Room") == "The Old\nGarden Room")
-        #expect(TwoLineName.split("Hall") == "Hall")
-        #expect(TwoLineName.split("") == "")
-    }
 }
 
 /// Puts each page on screen at awkward sizes.
@@ -129,6 +122,7 @@ struct PuzzlePagesHostedTests {
             AnyView(NamePage(session: session, item: item, backTitle: "All Clues", onEdit: { _ in }, onClose: {}, onRead: {})),
             AnyView(ClueDetailPage(session: session, clueID: id, onClose: {}, onOpenAllClues: { _ in })),
             AnyView(CategoryPage(session: session, category: 0, first: 0, onEdit: { _ in }, onClose: {})),
+            AnyView(MatchesPage(session: session, onClose: {})),
             AnyView(PuzzleItemBox(session: session, request: PuzzleItemRequest(item: item)) {})
         ]
         for page in pages {
@@ -150,24 +144,6 @@ struct PuzzlePagesHostedTests {
             #expect(height(of: frame("Clues of " + Self.longName), size: size)
                     > height(of: frame("W"), size: size) + 20, "the title wraps instead of being cut off")
         }
-    }
-
-    /// `ViewThatFits` picks the table by its ideal width, so the table must
-    /// not come out wider than that when it is laid out.
-    @Test func theMatchesTableKeepsToTheWidthItIsGiven() {
-        let definition = GridDefinition(categories: [
-            PuzzleCategory(name: "Reader", items: ["Anya", "Alexandra Montgomery", "Della"]),
-            PuzzleCategory(name: "Book", items: ["Atlas", "Mystery", "Grandmothers Locketx"]),
-            PuzzleCategory(name: "Library card", items: ["Grey", "Green", "Yellow"]),
-            PuzzleCategory(name: "Arrived", items: ["noon", "1 pm", "2 pm"])
-        ])
-        let summary = ResultsSummary(definition: definition, evaluation: GridEvaluation())
-        let table = MatchesColumns(summary: summary, usesTwoLines: true, open: { _, _ in }).dynamicTypeSize(.large)
-        let host = UIHostingController(rootView: table)
-        let ideal = host.sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity)).width
-        #expect(ideal > 200)
-        #expect(ideal <= 358, "a table for this puzzle fits an iPhone's page")
-        #expect(host.sizeThatFits(in: CGSize(width: 358, height: 4000)).width <= 358.5)
     }
 
     @Test func pastedCluesAreAddedOneByOne() throws {

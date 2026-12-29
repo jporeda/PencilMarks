@@ -11,6 +11,8 @@ enum Corner {
     static let pageCard: CGFloat = 16
     /// A clue or its note on its own page, and the clue a hint is about.
     static let textCard: CGFloat = 12
+    /// The table of matches.
+    static let matchesTable: CGFloat = 12
     /// The card to move, archive or delete a puzzle.
     static let organizeCard: CGFloat = 24
     /// The guided import: a white card with rows.

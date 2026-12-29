@@ -14,6 +14,7 @@ struct ControlPanel: View {
     let kind: Kind
     let nextUndo: UndoPreview
     @Binding var tab: PuzzleTab
+    let onMatches: () -> Void
     /// The section's category names; nil for a whole grid, which always has them.
     let titles: TitlesButton.Titles?
     /// Goes from the whole grid to the open section.
@@ -27,7 +28,7 @@ struct ControlPanel: View {
                 VStack(spacing: ControlPanelMetrics.gap) {
                     HStack(spacing: ControlPanelMetrics.gap) {
                         PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
-                        PartButton(part: .matches, symbol: "tablecells", tab: $tab)
+                        MatchesButton(action: onMatches)
                         PartButton(part: .notes, symbol: "note.text", tab: $tab)
                         if kind == .wholePuzzle { Color.clear.accessibilityHidden(true) }
                     }
@@ -44,7 +45,7 @@ struct ControlPanel: View {
     }
 
     private var words: [String] {
-        PuzzleTab.allCases.map(\.rawValue) + ["Highlight", "Undo"] + (kind == .section ? ["Titles"] : ["Everything"])
+        PuzzleTab.allCases.map(\.rawValue) + [MatchesButton.word, "Highlight", "Undo"] + (kind == .section ? ["Titles"] : ["Everything"])
     }
 
     /// What marks the grid and what shows in it. Every tap on one section goes from blank to cross to match, so
@@ -171,6 +172,22 @@ struct PartButton: View {
         .buttonStyle(ControlButtonStyle())
         .accessibilityAddTraits(isShown ? .isSelected : [])
         .accessibilityHint("Shows them above the grid")
+    }
+}
+
+/// Opens the page with the table of matches. It looks like the buttons beside it, and is never lit.
+struct MatchesButton: View {
+    static let word = "Matches"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ControlLabel(title: Self.word, symbol: "tablecells", isLarge: false)
+                .foregroundStyle(PageColor.link)
+                .controlBackground(PageColor.card, isLarge: false)
+        }
+        .buttonStyle(ControlButtonStyle())
+        .accessibilityHint("Opens the table of matches")
     }
 }
 

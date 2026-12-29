@@ -120,7 +120,7 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         driver.checkSays("Clue 3 of 4")
     }
 
-    func testTheBoxShowsCluesMatchesOrNotesAndOpensAllClues() throws {
+    func testTheBoxShowsCluesOrNotesAndOpensAllClues() throws {
         let driver = try AppDriver.open(.garden())
         let notes = driver.app.textViews["Notes"]
         XCTAssertTrue(driver.app.buttons["Clues"].isSelected)
@@ -131,8 +131,9 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         driver.tap("Done")
         driver.tap("Matches")
         XCTAssertTrue(driver.app.buttons["Cy, Rooms"].waitForExistence(timeout: 10))
-        driver.tap("Notes")
-        XCTAssertEqual(notes.value as? String, "Ask Ben")
+        driver.tap("Return")
+        XCTAssertEqual(notes.value as? String, "Ask Ben", "the notes are still there")
+        XCTAssertFalse(driver.app.buttons["Matches"].isSelected)
         driver.tap("Clues")
         driver.tap("All Clues")
         driver.tap("Clue 4: Plum goes with Kitchen.")

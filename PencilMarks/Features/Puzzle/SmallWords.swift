@@ -75,7 +75,7 @@ extension WholeGridCorner.Control {
         case .labels: WholeGridLabels.each.map(\.word)
         case .zoom: ["Zoom"]
         case .clues: [PuzzleTab.clues.rawValue]
-        case .matches: [PuzzleTab.matches.rawValue]
+        case .matches: [MatchesButton.word]
         case .notes: [PuzzleTab.notes.rawValue]
         case .category: ["Category"]
         case .highlight: ["Highlight"]

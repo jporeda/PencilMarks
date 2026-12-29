@@ -1,5 +1,5 @@
-// What the results table shows, worked out from a grid's evaluation: one row
-// per item of the first category, with its match in every other category.
+// What a table of matches shows, worked out from a grid's evaluation: one row
+// per item of one category, with its match in every other category.
 
 import Foundation
 
@@ -16,9 +16,11 @@ struct ResultsSummary: Equatable {
         var choices: [String]
         /// The square the match is in, or nil when it is not settled.
         var square: CellAddress?
+        /// The section where the match is or would go.
+        var section: GridBlock?
     }
 
-    /// One item of the first category and its matches.
+    /// One item of the category that leads, and its matches.
     struct Row: Equatable, Identifiable {
         var id: Int
         var name: String
@@ -34,31 +36,36 @@ struct ResultsSummary: Equatable {
         }
     }
 
-    /// The first category's name, which heads the row names.
+    /// The name of the category that leads, which heads the row names.
     var rowTitle: String
-    /// Every item of the first category.
+    /// Every item of that category.
     var rowChoices: [String]
     var rows: [Row]
+
+    /// Every name that each column can hold, after its heading. The first column is the row names.
+    var columns: [[String]] { [[rowTitle] + rowChoices] + (rows.first?.cells ?? []).map { [$0.category] + $0.choices } }
 
     var hasHelpMatches: Bool {
         rows.contains { $0.cells.contains(where: \.isFromHelp) }
     }
 
-    init(definition: GridDefinition, evaluation: GridEvaluation) {
-        let first = definition.categories.first
+    /// `lead` is the category whose items are the rows. The others are the columns, in the puzzle's order.
+    init(definition: GridDefinition, evaluation: GridEvaluation, lead: Int = 0) {
+        let categories = definition.categories
+        let first = categories.indices.contains(lead) ? categories[lead] : nil
         rowTitle = first?.name ?? ""
         rowChoices = first?.items ?? []
         rows = rowChoices.indices.map { index in
-            let item = ItemRef(category: 0, item: index)
-            let cells = definition.columnCategories.map { category in
-                let match = evaluation.match(for: item, inCategory: category,
-                                             itemCount: definition.itemCount)
+            let item = ItemRef(category: lead, item: index)
+            let cells = categories.indices.filter { $0 != lead }.map { category in
+                let match = evaluation.match(for: item, inCategory: category, itemCount: definition.itemCount)
                 let other = match.map { ItemRef(category: category, item: $0) }
-                return Cell(category: definition.categories[category].name,
+                return Cell(category: categories[category].name,
                             value: other.map { definition.name(of: $0) },
                             isFromHelp: other.map { evaluation.mark(at: CellAddress(item, $0)).isFromHelp } ?? false,
-                            choices: definition.categories[category].items,
-                            square: other.map { CellAddress(item, $0) })
+                            choices: categories[category].items,
+                            square: other.map { CellAddress(item, $0) },
+                            section: definition.section(of: CellAddress(item, ItemRef(category: category, item: 0))))
             }
             return Row(id: index, name: definition.name(of: item), cells: cells)
         }

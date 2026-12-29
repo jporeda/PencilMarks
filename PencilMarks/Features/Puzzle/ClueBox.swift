@@ -1,5 +1,5 @@
-// The box at the top of the puzzle screen: the clue being read, the matches
-// so far, or the notes. The buttons at the bottom choose which.
+// The box at the top of the puzzle screen: the clue being read, or the notes.
+// The buttons at the bottom choose which.
 
 import SwiftUI
 
@@ -24,7 +24,6 @@ struct ClueBox: View {
                 } else {
                     AllCluesDone(session: session, onAllClues: { page = .allClues(.clues) })
                 }
-            case .matches: MatchesTable(session: session, onOpen: {})
             case .notes:
                 // The editor's own margins are for a page; here it fills the box.
                 NotesEditor(session: session).padding([.horizontal, .bottom], -16)

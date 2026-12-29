@@ -12,6 +12,8 @@ enum PuzzlePage: Hashable {
     case clue(Clue.ID)
     /// The items of a category and their values, with the one that was tapped first, if one was.
     case category(Int, first: Int?)
+    /// The table of matches.
+    case matches
     case solved(CheckResult)
 }
 
@@ -57,6 +59,7 @@ struct PuzzlePageView: View {
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
         case let .category(category, first): CategoryPage(session: session, category: category, first: first, onEdit: { edit($0, nil) }, onClose: close)
+        case .matches: MatchesPage(session: session, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,
                        onLeave: onLeave, onClose: close)

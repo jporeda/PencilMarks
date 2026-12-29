@@ -15,6 +15,7 @@ struct WholeGridControls: View {
     let angles: NameAngles
     @Binding var labels: WholeGridLabels
     @Binding var tab: PuzzleTab
+    let onMatches: () -> Void
 
     /// Every control is off, for another reason than choosing a section.
     @Environment(\.areControlsOff) private var isOff
@@ -60,7 +61,7 @@ struct WholeGridControls: View {
     private func button(_ control: WholeGridCorner.Control, size: CGSize) -> some View {
         switch control {
         case .clues: PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
-        case .matches: PartButton(part: .matches, symbol: "tablecells", tab: $tab)
+        case .matches: MatchesButton(action: onMatches)
         case .notes: PartButton(part: .notes, symbol: "note.text", tab: $tab)
         case .highlight: HighlightButton(session: session, isLarge: false)
         case .undo: UndoButton(session: session, nextUndo: nextUndo)

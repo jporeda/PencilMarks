@@ -103,9 +103,62 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         driver.tap("Matches")
         let cell = driver.app.buttons["Cy, Things"]
         XCTAssertTrue(cell.waitForExistence(timeout: 10))
-        // The size the app draws the word at.
-        let word = ("Lantern" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 15)])
+        // With so few names the letters are never smaller than this.
+        let word = ("Lantern" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 13)])
         XCTAssertGreaterThanOrEqual(cell.frame.width, word.width)
+    }
+
+    /// Matches opens a page of its own, whose arrows change the category at the side of the table.
+    func testMatchesOpensATableThatEachCategoryCanLead() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        driver.tap("Matches")
+        driver.checkSays("1 of 4")
+        let match = app.buttons["Cy, Things"]
+        XCTAssertTrue(match.waitForExistence(timeout: 10))
+        XCTAssertEqual(match.value as? String, "Lantern")
+        XCTAssertEqual(app.buttons["Ada, Rooms"].value as? String, "no match yet")
+        let steps = ["Previous Category", "Return", "Next Category"], places = steps.map { app.buttons[$0].frame }
+        for (left, right) in zip(places, places.dropFirst()) {
+            XCTAssertLessThan(left.maxX, right.minX)
+            XCTAssertEqual(left.midY, right.midY, accuracy: 1, "in one row")
+        }
+        // The table fills the page, all of it in view.
+        let last = app.buttons["Alexandra Montgomery, Cakes"].frame
+        XCTAssertGreaterThan(last.maxY, places[1].minY - 60)
+        XCTAssertLessThanOrEqual(last.maxY, places[1].minY)
+        XCTAssertLessThanOrEqual(last.maxX, app.frame.maxX)
+        XCTAssertEqual(app.buttons["Next Category"].value as? String, "Rooms")
+        driver.tap("Previous Category")
+        driver.checkSays("4 of 4")
+        XCTAssertTrue(app.buttons["Lemon, People"].exists)
+        driver.tap("Previous Category")
+        XCTAssertEqual(app.buttons["Lantern, People"].value as? String, "Cy", "the same match from the other side")
+        XCTAssertEqual(steps.map { app.buttons[$0].frame }, places, "no button moves")
+        // A place without a match opens its section, and the page is at its first category the next time.
+        app.buttons["Map, Cakes"].tap()
+        XCTAssertTrue(driver.square("Map, Lemon").waitForExistence(timeout: 10))
+        driver.tap("Matches")
+        driver.checkSays("1 of 4")
+        driver.tap("Return")
+        XCTAssertTrue(driver.square("Map, Lemon").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Clues"].isSelected)
+    }
+
+    func testAMatchTappedFromTheWholeGridStaysThere() throws {
+        let driver = try AppDriver.open(.manor())
+        driver.tap("Zoom Out")
+        driver.tap("Matches")
+        driver.tap("Cy, Things")
+        XCTAssertTrue(driver.app.buttons["Zoom"].waitForExistence(timeout: 10))
+        XCTAssertTrue(driver.square("Cy, Lantern").isHittable)
+    }
+
+    func testAPuzzleWithoutCluesOffersToAddThem() throws {
+        var seed = PuzzleSeed.garden()
+        seed.clues = []
+        let driver = try AppDriver.open(seed)
+        XCTAssertTrue(driver.app.buttons["Clues"].isSelected)
+        for button in ["Type Clues", "Paste Clues"] { XCTAssertTrue(driver.app.buttons[button].waitForExistence(timeout: 10)) }
     }
 
     func testEverySquareOfTheLargestGridIsInView() throws {

@@ -7,7 +7,6 @@ import UIKit
 /// What the box above the grid can show.
 enum PuzzleTab: String, CaseIterable {
     case clues = "Clues"
-    case matches = "Matches"
     case notes = "Notes"
 }
 
@@ -56,8 +55,7 @@ struct PuzzleWorkspace: View {
         self.choice = choice
         self.nameAngles = nameAngles
         self.nextUndo = nextUndo
-        // With no clues in the app, the matches are what there is to see.
-        _tab = State(initialValue: opensNotes ? .notes : session.clues.isEmpty ? .matches : .clues)
+        _tab = State(initialValue: opensNotes ? .notes : .clues)
         self.opensNotes = opensNotes
     }
 
@@ -292,9 +290,11 @@ struct PuzzleWorkspace: View {
         showsWholeGrid = true
     }
 
+    private func showMatches() { page = .matches }
+
     private func controls(_ slots: [WholeGridCorner.Slot], size: CGSize) -> some View {
         WholeGridControls(session: session, slots: slots, size: size, choice: choice, nextUndo: nextUndo, angles: angles,
-                          labels: Binding { shownLabels } set: { labels = $0 }, tab: $tab)
+                          labels: Binding { shownLabels } set: { labels = $0 }, tab: $tab, onMatches: showMatches)
             .padding(.horizontal, WholeGridRoom.margin)
             .accessibilitySortPriority(1)
     }
@@ -305,7 +305,7 @@ struct PuzzleWorkspace: View {
         case .usual:
             if whole == nil || whole?.hasArrows == true {
                 ControlPanel(session: session, height: room.controls, kind: whole != nil ? .wholeGrid : room.isWholeGrid ? .wholePuzzle : .section,
-                             nextUndo: nextUndo, tab: $tab, titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onZoom: { showSection(.withLargeText) })
+                             nextUndo: nextUndo, tab: $tab, onMatches: showMatches, titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onZoom: { showSection(.withLargeText) })
                     .fadesWithGrid(comes: sectionComes.controls, goes: Timing.ZoomOut.controlsFade)
             }
         case .card:

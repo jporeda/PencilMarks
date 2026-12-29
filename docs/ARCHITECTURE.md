@@ -393,7 +393,7 @@ and `+Check`. The rules and all wording are in `Core/`.
   grids, as pure maths, with the best angles in `bestAtTop` and `bestAtSide`; `NameStrip` is where one takes taps. `IconLetters` gives two letters to names whose icons
   look the same, and `SmallWords` one size of words to all the small buttons.
 - **Clue box.** `ClueBoxHeight` measures the largest clue, and the box is that
-  high for every clue. With one section, matches and notes take all the free room.
+  high for every clue. With one section, notes take all the free room.
 - **Done clues** are passed over above both grids (`openClue(by:)`), and
   `place.clueID` is nil once all are done. All Clues lists every clue, and one
   tapped there shows above the grid even if it is done.
@@ -479,7 +479,7 @@ page that is open (`PuzzlePage`, one full-screen cover whose content
 changes in place, without animation). `PuzzleWorkspace` is everything
 under the bar, in one column at most 600 points wide.
 
-- From the top: the box with one clue, the matches or the notes (`ClueBox`),
+- From the top: the box with one clue or the notes (`ClueBox`),
   `SectionBar`, the grid and `ControlPanel`. What a thumb needs is at the bottom.
 - `PuzzleRoom.fit` shares out the height. Its form is `.usual`, or `.card` at
   the accessibility text sizes (`ClueCard` and `MarkBar`). When the squares
@@ -520,6 +520,9 @@ uses only `Style` and `Import`, for adding clues from a photo or a file.
   step, as data. A solved puzzle closes the page and has no card.
 - `AllCluesPage`: tabs for the clues (`ClueList`), `MatchesTable` and
   `NotesEditor`. `NamePage` (one name) also opens over it.
+- `MatchesTable`: the matches, with one category in the lead. `ResultsSummary` and `MatchesList` are what it says, for any lead, and
+  `MatchesLayout` its sizes, as pure maths. `MatchesPage` in `Features/Puzzle/` is the page of its own, with the parts it shares with
+  `CategoryPage` in `CategorySteps.swift`.
 - `ClueDetailPage`: one clue; with `onOpenAllClues` it is also the "More"
   page of the largest text sizes.
 
