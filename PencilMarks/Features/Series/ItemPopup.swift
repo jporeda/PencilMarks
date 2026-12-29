@@ -44,7 +44,7 @@ struct ItemPopup: View {
 
     var body: some View {
         ScrollViewReader { scroller in
-            box.onChange(of: value) { _, id in if let id { scroller.showRow(id) } }
+            box.onChange(of: value) { _, id in if let id { scroller.showRow(id, after: Timing.Properties.itemRowWaits, with: Timing.Properties.scrollsToItemRow) } }
         }
         .onAppear {
             isTyping = !request.startsOnIcon && properties.isEmpty

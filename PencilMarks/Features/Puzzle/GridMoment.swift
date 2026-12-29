@@ -5,14 +5,6 @@ import SwiftUI
 /// Where the grid is and how large each part of it is. SwiftUI changes these numbers smoothly when the grid goes
 /// from one layout to another, so no layout is worked out for the moments between, and all of it moves as one piece.
 struct GridMoment: Equatable {
-    /// One movement for everything: the grid, what is beside it, and the buttons around it.
-    static let moving = Animation.easeInOut(duration: duration)
-    static let duration = 0.32
-    /// How long a grid that slides takes to show all its sections, which the person waits for to choose one.
-    static let shrinking = 0.18
-    /// The fade that takes its place with Reduce Motion.
-    static let fading = Animation.easeInOut(duration: 0.15)
-
     /// The size of a square.
     var square = CGSize(width: 1, height: 1)
     /// The room at the edges for titles, names and icons, from the outside in.

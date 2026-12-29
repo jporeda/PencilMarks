@@ -81,7 +81,7 @@ struct ClueList: View {
                 // Not always the last of the list: statements come after the clues.
                 guard typing != nil, let last = new.last(where: { !old.contains($0) }) else { return }
                 // Once the list has the new row; before that it can't be scrolled to.
-                Task { withAnimation { proxy.scrollTo(last, anchor: Self.aboveKeyboard) } }
+                Task { withAnimation(Timing.AllClues.scrollsToNewClue) { proxy.scrollTo(last, anchor: Self.aboveKeyboard) } }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let typing { newField(typing) }

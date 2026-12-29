@@ -4,12 +4,13 @@ import SwiftUI
 
 extension View {
     /// While `words` is not nil: blocks the controls at once, and after a
-    /// moment dims them under a spinner with the words. Quick work shows nothing.
-    func waiting(_ words: String?) -> some View { modifier(WaitOverlay(words: words)) }
+    /// moment (`wait`, in seconds) dims them under a spinner with the words. Quick work shows nothing.
+    func waiting(_ words: String?, after wait: Double) -> some View { modifier(WaitOverlay(words: words, wait: wait)) }
 }
 
 private struct WaitOverlay: ViewModifier {
     let words: String?
+    let wait: Double
     @State private var isShown = false
 
     func body(content: Content) -> some View {
@@ -36,7 +37,7 @@ private struct WaitOverlay: ViewModifier {
             .task(id: words) {
                 isShown = false
                 guard let words else { return }
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(for: .seconds(wait))
                 guard !Task.isCancelled else { return }
                 isShown = true
                 AccessibilityNotification.Announcement(words).post()

@@ -65,7 +65,7 @@ struct SeriesPuzzleSections: View {
         let isOpen = settings.openFolders.ids.contains(group.id)
         let takesPuzzles = page.series.archivedAt == nil && group.folder.archivedAt == nil
         FolderRow(group: group, isOpen: isOpen, ticked: settings.isSelecting ? settings.ticked.ids : nil, takesPuzzles: takesPuzzles,
-                  onToggle: { slide { settings.openFolders.toggle(group.id) } },
+                  onToggle: { slide(Timing.Series.folderOpens) { settings.openFolders.toggle(group.id) } },
                   onTick: { settings.ticked.ids = PuzzleTicks.toggling(group.puzzles.puzzleIDs, in: settings.ticked.ids) },
                   perform: perform)
         if isOpen {
@@ -103,7 +103,7 @@ struct SeriesPuzzleSections: View {
     @ViewBuilder private func finished(_ group: PuzzleGroup, isOpen: Binding<Bool>, _ place: Place) -> some View {
         if group.foldsFinished {
             FinishedPuzzlesRow(count: group.finished.count, isOpen: Binding { isOpen.wrappedValue } set: { new in
-                slide { isOpen.wrappedValue = new }
+                slide(Timing.Series.finishedOpens) { isOpen.wrappedValue = new }
             })
             .listRowInsets(EdgeInsets(top: 8, leading: indent(place), bottom: 8, trailing: 24))
         }
@@ -134,5 +134,5 @@ struct SeriesPuzzleSections: View {
 
     private func indent(_ place: Place) -> CGFloat { place == .folder && !typeSize.isAccessibilitySize ? 44 : 20 }
 
-    private func slide(_ change: () -> Void) { withAnimation(reduceMotion ? nil : .default, change) }
+    private func slide(_ animation: Animation, _ change: () -> Void) { withAnimation(reduceMotion ? nil : animation, change) }
 }

@@ -46,7 +46,7 @@ struct ExportScreen: View {
             }
             .sheet(item: $shared, onDismiss: SharedFiles.removeAll) { ShareSheet(files: $0) }
         }
-        .waiting(isExporting ? "Making the files" : nil)
+        .waiting(isExporting ? "Making the files" : nil, after: Timing.Waiting.exportingShows)
     }
 
     private func row(_ title: String, detail: String, _ choice: ExportChoice) -> some View {

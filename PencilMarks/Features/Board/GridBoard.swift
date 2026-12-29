@@ -60,10 +60,10 @@ struct GridBoard: View {
             squares.offset(x: layout.left, y: layout.top)
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
-        .onChange(of: session.place.section) { reveal(animated: false, fromTop: true) }
-        .onChange(of: session.place.square) { reveal(animated: true, fromTop: false) }
-        .onChange(of: nextUndo.shown) { reveal(animated: true, fromTop: false) }
-        .onAppear { reveal(animated: false, fromTop: true) }
+        .onChange(of: session.place.section) { reveal(with: nil, fromTop: true) }
+        .onChange(of: session.place.square) { reveal(with: Timing.SectionSlides.toMarkedSquare, fromTop: false) }
+        .onChange(of: nextUndo.shown) { reveal(with: Timing.SectionSlides.toUndo, fromTop: false) }
+        .onAppear { reveal(with: nil, fromTop: true) }
     }
 
     private func names(_ edge: NameLean.Edge) -> some View {
@@ -95,13 +95,13 @@ struct GridBoard: View {
 
     /// Scrolls the square last changed into view when it is in this section. From the top is for squares that
     /// just came on screen, which report another place until they are there.
-    private func reveal(animated: Bool, fromTop: Bool) {
+    private func reveal(with animation: Animation?, fromTop: Bool) {
         guard !scroll.isLeaving || fromTop else { return }
         guard layout.scrollsAcross || layout.scrollsDown else { return scroll.place(at: .zero) }
         let target = layout.offset(showing: nextUndo.squares.first(where: session.place.section.contains) ?? session.place.square, from: fromTop ? .zero : scroll.offset)
         guard fromTop || target != scroll.offset else { return }
         if fromTop { scroll.place(at: target) } else { scroll.follow() }
-        withAnimation(animated && !reduceMotion ? .default : nil) { position.scrollTo(point: target) }
+        withAnimation(reduceMotion ? nil : animation) { position.scrollTo(point: target) }
     }
 }
 

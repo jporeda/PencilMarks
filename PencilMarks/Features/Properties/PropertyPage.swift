@@ -37,7 +37,7 @@ struct PropertyPage: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: focus) { _, id in
-                if let id { withAnimation { scroller.scrollTo(id, anchor: .center) } }
+                if let id { withAnimation(Timing.Properties.scrollsToValue) { scroller.scrollTo(id, anchor: .center) } }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let focus { nextBar(after: focus, scroller) }

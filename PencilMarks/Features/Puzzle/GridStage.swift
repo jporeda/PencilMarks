@@ -13,14 +13,8 @@ struct GridStage: View {
     }
 
     /// What the picture moves for. Anything else, such as going to another section or sliding, shows at once.
-    private struct Movement: Hashable {
-        var isWhole: Bool
-        var isChoosing: Bool
-        var shows: Shows
-    }
-
     private struct Change: Equatable {
-        var movement: Movement
+        var shown: GridEvent.Shown
         var angles: NameAngles
     }
 
@@ -43,6 +37,7 @@ struct GridStage: View {
 
     /// How the picture looks and looked.
     @State private var looks = GridLookCache()
+    @State private var last = LastChange<Change>()
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.followsFinger) private var followsFinger
 
@@ -50,19 +45,25 @@ struct GridStage: View {
         GeometryReader { proxy in
             let pose = pose(in: proxy.size), shown = looks.showing(pose.look), rest = pose.moment(in: shown)
             let isChoosing = choice.isOn && whole != nil
-            let movement = Movement(isWhole: whole != nil, isChoosing: isChoosing, shows: shows)
+            let state = GridEvent.Shown(isWhole: whole != nil, isChoosing: isChoosing, shows: shows)
+            let change = Change(shown: state, angles: reducesMotion ? .best : angles)
             ZStack {
                 GridPicture(session: session, icons: icons, looks: shown, moment: rest, rest: rest, openSides: pose.openSides,
                             outlinesOpen: whole?.hasArrows == true, lit: isChoosing ? choice.pressed.map { [$0.rowCategory, $0.columnCategory] } ?? [] : [],
                             touch: touch, nextUndo: nextUndo)
                     // With Reduce Motion one picture fades into the next.
-                    .id(reducesMotion ? movement.hashValue : 0)
+                    .id(reducesMotion ? state.hashValue : 0)
                     .transition(.opacity)
             }
-            .animation(followsFinger ? nil : reducesMotion ? GridMoment.fading : isChoosing ? .easeOut(duration: GridMoment.shrinking) : GridMoment.moving, value: Change(movement: movement, angles: reducesMotion ? .best : angles))
+            .animation(followsFinger ? nil : animation(for: change), value: change)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func animation(for change: Change) -> Animation? {
+        let change = last.leading(to: change), event = GridEvent(from: change.old.shown, to: change.new.shown)
+        return reducesMotion ? event.fadesInstead : event.moves
     }
 
     /// Where the grid is at rest: over what is under it in the column.

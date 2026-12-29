@@ -39,7 +39,7 @@ private struct DeleteQuestionDialog: ViewModifier {
             // In the background, so it does not compete with the page's own alerts.
             .background { alertHost }
             .background { ErrorAlert(message: $problem) }
-            .waiting(wait)
+            .waiting(wait, after: Timing.Waiting.deletingShows)
             .onChange(of: chosen, initial: true) { ask() }
     }
 
@@ -76,7 +76,8 @@ private struct DeleteQuestionDialog: ViewModifier {
     }
 
     private func delete(_ asked: Asked) {
-        OrganizeWork.run("Deleting \(asked.name)…", puzzles: asked.puzzleCount, wait: $wait) {
+        OrganizeWork.run("Deleting \(asked.name)…", puzzles: asked.puzzleCount, wait: $wait,
+                         startsAfter: Timing.Waiting.deletingStarts, staysFor: Timing.Waiting.deletingStays) {
             do {
                 try PuzzleStore(context: modelContext).deleteForever(asked.chosen)
                 PageAnnouncement.say("Deleted \(asked.name)")
@@ -98,7 +99,7 @@ private struct DeleteQuestionDialog: ViewModifier {
     private func tell(_ error: Error) {
         Task {
             // SwiftUI drops an alert asked for while another is still closing.
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: .seconds(Timing.Organize.deleteProblemWaits))
             problem = error.localizedDescription
         }
     }

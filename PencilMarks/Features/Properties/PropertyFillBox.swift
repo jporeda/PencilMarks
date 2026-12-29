@@ -51,7 +51,7 @@ struct PropertyFillBox: View {
                     .id(start)
                     .onAppear { placeCursor(scroller) }
                     .onChange(of: focus) { _, id in
-                        if let id { scroller.showRow(id) }
+                        if let id { scroller.showRow(id, after: Timing.Properties.fillRowWaits, with: Timing.Properties.scrollsToFillRow) }
                     }
                 }
             }

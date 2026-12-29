@@ -63,15 +63,15 @@ struct LabeledGrid: View {
         // Not hidden as a whole: that would make it one element, which also covers the buttons in its empty corner.
         .environment(\.areControlsOff, isChoosing || isOff)
         .onAppear {
-            slide(to: slide.change(to: layout, view: view), isAnimated: false, isNew: true)
+            slide(to: slide.change(to: layout, view: view), with: nil, isNew: true)
         }
         .onChange(of: Place(section: session.place.section, square: session.place.square, nextUndo: nextUndo.shown)) { old, new in
             if old.nextUndo != new.nextUndo { showNextUndo() } else if old.square != new.square { follow(new.square) } else {
-                if !isFollowingTap { reveal(from: scroll.offset, isAnimated: !reducesMotion) }
+                if !isFollowingTap { reveal(with: Timing.WholeGridSlides.toOpenedSection) }
                 isFollowingTap = false
             }
         }
-        .onChange(of: layout) { slide(to: slide.change(to: layout, view: view), isAnimated: false, isNew: true) }
+        .onChange(of: layout) { slide(to: slide.change(to: layout, view: view), with: nil, isNew: true) }
     }
 
     private func names(_ edge: NameLean.Edge) -> some View {
@@ -95,9 +95,14 @@ struct LabeledGrid: View {
             ScrollView(axes) {
                 content.overlay(alignment: .topLeading) {
                     StaircaseCornerMap(session: session, layout: layout, view: view, scroll: scroll, onChoose: show)
-                        .modifier(MovesWithGrid(value: layout.labels))
+                        .modifier(MovesWithGrid(value: layout.labels) { _, _ in
+                            MoveTimes(moves: Timing.WholeGridSwitches.mapMoves, fadesInstead: Timing.WholeGridSwitches.mapFadesInstead)
+                        })
                         .opacity(isChoosing ? 0 : 1)
-                        .modifier(MovesWithGrid(value: isChoosing))
+                        .modifier(MovesWithGrid(value: isChoosing) { _, starts in
+                            starts ? MoveTimes(moves: Timing.ZoomStarts.mapFades, fadesInstead: Timing.ZoomStarts.mapFadesInstead)
+                                : MoveTimes(moves: Timing.ZoomCanceled.mapFades, fadesInstead: Timing.ZoomCanceled.mapFadesInstead)
+                        })
                         .accessibilityHidden(isChoosing)
                 }
             }
@@ -123,19 +128,18 @@ struct LabeledGrid: View {
         }
         let geometry = layout.geometry(of: session.definition)
         guard let hit = geometry.hit(for: square) else { return }
-        slide(to: geometry.offset(revealing: hit, in: view, from: scroll.offset), isAnimated: !reducesMotion)
+        slide(to: geometry.offset(revealing: hit, in: view, from: scroll.offset), with: Timing.WholeGridSlides.toMarkedSquare)
     }
 
     /// Goes to a section chosen on the map, also when it was open and has slid out of view.
     private func show(_ section: GridBlock) {
-        if section == session.place.section { reveal(from: scroll.offset, isAnimated: !reducesMotion) } else { session.open(section) }
+        if section == session.place.section { reveal(with: Timing.WholeGridSlides.backToOpenSection) } else { session.open(section) }
     }
 
     /// Slides so that the open section is in view, unless at least half of it is.
-    private func reveal(from offset: CGPoint, isAnimated: Bool) {
+    private func reveal(with animation: Animation) {
         guard let frame = layout.geometry(of: session.definition).frame(of: session.place.section) else { return }
-        slide(to: LabeledGridLayout.offset(returningTo: frame, in: view, of: layout.squares, from: offset),
-              isAnimated: isAnimated)
+        slide(to: LabeledGridLayout.offset(returningTo: frame, in: view, of: layout.squares, from: scroll.offset), with: animation)
     }
 
     /// Slides to what Undo would change in the section it opened, unless all of that is in view. A restart was everywhere.
@@ -144,18 +148,18 @@ struct LabeledGrid: View {
         let geometry = layout.geometry(of: session.definition), section = session.place.section
         let frames = nextUndo.squares.filter(section.contains).compactMap { geometry.hit(for: $0).flatMap(geometry.frame(of:)) }
         slide(to: LabeledGridLayout.offset(showing: frames, of: geometry.frame(of: section), in: view, of: layout.squares, from: scroll.offset),
-              isAnimated: !reducesMotion)
+              with: Timing.WholeGridSlides.toUndo)
     }
 
     /// `isNew` is for squares that just came on screen or got another size. Until they are where they were told to
     /// go, they report places that nobody sees.
-    private func slide(to target: CGPoint, isAnimated: Bool, isNew: Bool = false) {
+    private func slide(to target: CGPoint, with animation: Animation?, isNew: Bool = false) {
         guard isNew || !scroll.isLeaving else { return }
         guard !axes.isEmpty else { return scroll.place(at: .zero) }
         let target = layout.wholeSquares(target)
         guard isNew || target != scroll.offset else { return }
         if isNew { scroll.place(at: target) } else { scroll.follow() }
-        withAnimation(isAnimated ? .default : nil) { position.scrollTo(point: target) }
+        withAnimation(reducesMotion ? nil : animation) { position.scrollTo(point: target) }
     }
 }
 

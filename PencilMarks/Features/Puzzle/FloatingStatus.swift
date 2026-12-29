@@ -34,12 +34,12 @@ struct FloatingStatus: View {
         .onChange(of: session.place.clueID) { (message, hasFailed) = (nil, false) }
         .task(id: session.check == .failed) {
             hasFailed = session.check == .failed
-            guard hasFailed, (try? await Task.sleep(for: .seconds(10))) != nil else { return }
+            guard hasFailed, (try? await Task.sleep(for: .seconds(Timing.Clues.failedCheckStays))) != nil else { return }
             hasFailed = false
         }
         .task(id: session.check == .checking) {
             isWaiting = false
-            guard session.check == .checking, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            guard session.check == .checking, (try? await Task.sleep(for: .seconds(Timing.Clues.checkMessageWaits))) != nil else { return }
             isWaiting = true
         }
     }

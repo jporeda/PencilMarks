@@ -38,7 +38,7 @@ struct GuidedImportScreen: View {
                 if model.status == .open, model.work.box != nil { GuidedEditBox(model: model) }
             }
             .background { ErrorAlert(message: $problem) }
-            .waiting(waitingFor)
+            .waiting(waitingFor, after: Timing.Waiting.guidedImportShows)
             .fullScreenCover(isPresented: $isScanning) { scanner }
             .photosPicker(isPresented: $isChoosing, selection: $picked, maxSelectionCount: 8, matching: .images)
             .alert("Start this puzzle over?", isPresented: $isAskingToStartOver) {

@@ -43,7 +43,7 @@ private struct KeptPlace<Change: Equatable>: ViewModifier {
             .task(id: changing) {
                 guard changing != nil else { return }
                 // Until the rows have gone.
-                try? await Task.sleep(for: .milliseconds(700))
+                try? await Task.sleep(for: .seconds(Timing.Organize.listKeepsRoom))
                 guard !Task.isCancelled else { return }
                 changing = nil
                 shrinkRoom()

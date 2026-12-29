@@ -57,13 +57,14 @@ private struct UndoBarModifier: ViewModifier {
                 }
             }
             .background { ErrorAlert(message: $problem) }
-            .waiting(wait)
+            .waiting(wait, after: Timing.Waiting.undoingShows)
             .onChange(of: isCovered) { if isCovered { undo = nil } }
             .onDisappear { undo = nil }
     }
 
     private func run(_ action: OrganizeUndo) {
-        OrganizeWork.run("Undoing…", puzzles: action.puzzleCount, wait: $wait) {
+        OrganizeWork.run("Undoing…", puzzles: action.puzzleCount, wait: $wait,
+                         startsAfter: Timing.Waiting.undoingStarts, staysFor: Timing.Waiting.undoingStays) {
             // A second fast tap finds the bar gone or for something else.
             guard undo == action else { return }
             undo = nil
@@ -117,7 +118,7 @@ struct UndoBar: View {
         .task {
             // VoiceOver reads the bar by moving to it, which also makes Undo
             // the next thing. A menu or sheet that is closing would take the focus back.
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .seconds(Timing.Organize.undoBarIsRead))
             isHeard = true
         }
     }

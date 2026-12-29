@@ -183,7 +183,7 @@ struct CategorySheet: View {
     private func typeItems() {
         isImporting = false
         Task {
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .seconds(Timing.Category.typingItemsWaits))
             box = .adding
         }
     }

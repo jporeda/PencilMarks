@@ -3,6 +3,8 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: "Separate out each animation delay and timing. They should not be shared. Create a central file to manage delays. Individual screens will reference this file." This replaces "one movement and one curve for everything" of 2026-12-28 as far as numbers go. Morgan: the file is `Features/Style/Timing.swift`, by screen and by event, checked by `.swift-layers`. Rejected: working one time out from another, as changing one would change both.
+- 2026-12-29, owner: Only what a tap on Zoom starts is faster. Zooming into a section, Whole Grid and Cancel take as long as before. Morgan: `GridEvent` decides which times count from what the grid showed before and after, so a section tapped while the grid still shrinks opens at the usual pace.
 - 2026-12-29, owner: Whole Grid is as high as its row. Lead: it has a card of its own beside the name's, as on one card with it nothing showed how large it was; the row and the grid keep their size.
 - 2026-12-29, owner: Less delay between a tap on Zoom and the sections lighting up. Lead: at once where the grid stays as it is, which was 0.34 seconds, and within 0.2 where a large grid shrinks first, in 0.18 seconds and not 0.32.
 - 2026-12-29, owner: Light mode, dark mode or following the device can be chosen in the settings on the home page. Lead: it is a section of Options, Follow iPhone at first, for the whole app and remembered on this device only. Why: each device can be used in different light.

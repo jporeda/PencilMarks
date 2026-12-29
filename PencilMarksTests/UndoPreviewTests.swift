@@ -96,9 +96,9 @@ struct UndoPreviewTests {
 
     /// The second tap of a double tap is known by its time and place, before the screen shows that the first one canceled.
     @Test func aSecondTapIsKnownByItsTimeAndPlace() {
-        let tap = ScreenTap(time: 10, point: CGPoint(x: 100, y: 100))
-        #expect(tap.isFollowed(at: 10.02, CGPoint(x: 100, y: 100)) && tap.isFollowed(at: 10.3, CGPoint(x: 115, y: 90)))
-        #expect(!tap.isFollowed(at: 10.4, tap.point) && !tap.isFollowed(at: 10.02, CGPoint(x: 140, y: 100)))
+        let tap = ScreenTap(time: 10, point: CGPoint(x: 100, y: 100)), window = Timing.Undo.doubleTap
+        #expect(tap.isFollowed(at: 10, tap.point) && tap.isFollowed(at: 10 + window * 0.9, CGPoint(x: 115, y: 90)))
+        #expect(!tap.isFollowed(at: 10 + window * 1.1, tap.point) && !tap.isFollowed(at: 10, CGPoint(x: 140, y: 100)))
     }
 
     /// Red, but clear on every square it can be around, also on the pink of a mistake, and under the words of the button.

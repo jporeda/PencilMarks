@@ -16,8 +16,6 @@ struct SeriesNameField: View {
     /// The text when Return was last pressed, and when that was.
     @State private var returned: String?
     @State private var returnedAt = Date.distantPast
-    /// How long a busy phone may take to clear the field on screen, in seconds.
-    private static let clearingTime: TimeInterval = 1
 
     var body: some View {
         TextField(name, text: singleLineText,
@@ -38,7 +36,7 @@ struct SeriesNameField: View {
             text
         } set: { new in
             let result = SeriesNameText.singleLine(new, was: text, returned: returned,
-                                                   isClearing: Date.now.timeIntervalSince(returnedAt) < Self.clearingTime)
+                                                   isClearing: Date.now.timeIntervalSince(returnedAt) < Timing.Category.fieldClears)
             text = result.text
             if result.pressedReturn {
                 noteReturn(of: result.text)

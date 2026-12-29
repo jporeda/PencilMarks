@@ -30,14 +30,13 @@ struct ScreenTap {
     var time: TimeInterval
     var point: CGPoint
 
-    /// How soon the second tap of a double tap comes, and how far it can be from the first.
-    static let soon: TimeInterval = 0.35
+    /// How far the second tap of a double tap can be from the first.
     static let near: CGFloat = 24
 
     /// Whether a finger that comes down then and there is the second tap of a double tap. By the touches' own times,
     /// since the screen may not have been redrawn between the two.
     func isFollowed(at time: TimeInterval, _ point: CGPoint) -> Bool {
-        time - self.time <= Self.soon && abs(point.x - self.point.x) <= Self.near && abs(point.y - self.point.y) <= Self.near
+        time - self.time <= Timing.Undo.doubleTap && abs(point.x - self.point.x) <= Self.near && abs(point.y - self.point.y) <= Self.near
     }
 }
 

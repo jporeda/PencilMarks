@@ -41,9 +41,6 @@ final class GuidedImportModel {
         case failed(String)
     }
 
-    /// A second tap this soon after "Use All" is part of a double tap, and takes nothing out.
-    static let doubleTapInterval: TimeInterval = 0.35
-
     let seriesID: UUID
     private(set) var work = GuidedImport()
     private(set) var status = Status.open
@@ -126,7 +123,7 @@ final class GuidedImportModel {
     /// the saved list's "Use All" and "Take Out". The second tap of a double tap does nothing.
     func toggleUse(of list: SeriesList) {
         if let used = work.categoryUsing(listNamed: list.name) {
-            if let lastUse, lastUse.list == list.id, now().timeIntervalSince(lastUse.time) < Self.doubleTapInterval { return }
+            if let lastUse, lastUse.list == list.id, now().timeIntervalSince(lastUse.time) < Timing.GuidedImporting.doubleTap { return }
             change { $0.remove(used.id) }
         } else if work.canUseAll(list) {
             change { $0.use(list.items, of: list) }

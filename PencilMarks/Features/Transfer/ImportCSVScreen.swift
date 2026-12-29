@@ -71,7 +71,7 @@ struct ImportCSVScreen: View {
                 }
             }
         }
-        .waiting(isSaving ? "Importing" : nil)
+        .waiting(isSaving ? "Importing" : nil, after: Timing.Waiting.importingShows)
         .task { await read() }
     }
 
@@ -90,7 +90,7 @@ struct ImportCSVScreen: View {
         isSaving = true
         Task {
             // The store saves on the main thread, so the wait shows before that starts.
-            if plan.isLarge { try? await Task.sleep(for: .milliseconds(400)) }
+            if plan.isLarge { try? await Task.sleep(for: .seconds(Timing.Waiting.importingStarts)) }
             do {
                 try PuzzleStore(context: modelContext).save(plan)
                 AccessibilityNotification.Announcement("Imported").post()

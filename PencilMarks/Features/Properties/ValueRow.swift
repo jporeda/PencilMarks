@@ -136,10 +136,10 @@ struct LabelAndBox: Layout {
 extension ScrollViewProxy {
     /// Puts a value row at the top once the keyboard has taken its room.
     @MainActor
-    func showRow(_ id: String) {
+    func showRow(_ id: String, after wait: Double, with animation: Animation) {
         Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            withAnimation { scrollTo(id, anchor: .top) }
+            try? await Task.sleep(for: .seconds(wait))
+            withAnimation(animation) { scrollTo(id, anchor: .top) }
         }
     }
 }

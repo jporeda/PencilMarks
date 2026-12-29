@@ -41,13 +41,19 @@ struct WholeGridControls: View {
                     }
                 }
                 // Each glides to its new place when the labels change.
-                .modifier(MovesWithGrid(value: Change(labels: labels, angles: angles), place: place))
+                .modifier(MovesWithGrid(value: Change(labels: labels, angles: angles), place: place, times: times))
             }
         }
         .environment(\.areControlsOff, choice.isOn || isOff)
         .frame(width: 0, height: 0, alignment: .topLeading)
         .frame(width: size.width, height: size.height, alignment: .bottomTrailing)
         .accessibilityElement(children: .contain)
+    }
+
+    private func times(old: Change, new: Change) -> MoveTimes {
+        old.labels == new.labels && old.angles != new.angles
+            ? MoveTimes(moves: Timing.AnglesOfNames.buttonsGlide, fadesInstead: Timing.AnglesOfNames.buttonsFadeInstead)
+            : MoveTimes(moves: Timing.WholeGridSwitches.buttonsGlide, fadesInstead: Timing.WholeGridSwitches.buttonsFadeInstead)
     }
 
     @ViewBuilder

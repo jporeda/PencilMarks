@@ -108,7 +108,7 @@ struct SectionTile: View {
             shape.fill(PageColor.link.opacity(choice.pressed == section ? 0.75 : 0.16))
                 .phaseAnimator([false, true, false, true, false], trigger: choice.misses) { tint, isBright in
                     tint.overlay { shape.fill(PageColor.link.opacity(isBright ? 0.5 : 0)) }
-                } animation: { _ in .linear(duration: 0.17) }
+                } animation: { _ in .linear(duration: Timing.ZoomMissed.halfABlink) }
         }
         .overlay { shape.strokeBorder(PageColor.link, lineWidth: 3) }
     }

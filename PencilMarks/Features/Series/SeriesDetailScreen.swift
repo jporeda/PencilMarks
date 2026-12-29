@@ -272,7 +272,7 @@ private extension SeriesDetailScreen {
     func startSelecting() {
         undo = nil
         settings.ticked = IDSet()
-        withAnimation(reduceMotion ? nil : .default) { settings.isSelecting = true }
+        withAnimation(reduceMotion ? nil : Timing.Series.selectingStarts) { settings.isSelecting = true }
     }
 
     func openFolderAskedFor(in library: LibraryContents) {
@@ -289,8 +289,8 @@ private extension SeriesDetailScreen {
         guard let target else { return }
         Task {
             // Once the list has the rows of the change that asked for this.
-            try? await Task.sleep(for: .milliseconds(150))
-            withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(target, anchor: .center) }
+            try? await Task.sleep(for: .seconds(Timing.Series.scrollToFolderWaits))
+            withAnimation(reduceMotion ? nil : Timing.Series.scrollsToFolder) { proxy.scrollTo(target, anchor: .center) }
             scrollTarget = nil
         }
     }

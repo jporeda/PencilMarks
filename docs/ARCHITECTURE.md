@@ -369,7 +369,7 @@ and `+Check`. The rules and all wording are in `Core/`.
   behind the column of the puzzle's screen. `GridBoard`, `LabeledGrid` and `SectionChooser` lie over it, draw nothing of the grid, and are at once
   where it ends up, so a tap during a movement counts. `GridPose` turns a layout into a `GridMoment`, which is every number the picture is drawn
   by; SwiftUI goes from one moment to the next, and no layout is worked out in between. `GridLooks` are the two looks that take turns, for what
-  can't change little by little, such as a name in one line or two. `GridMoment.moving` is the one curve for everything: buttons glide with it by
+  can't change little by little, such as a name in one line or two. `GridEvent` is what moved the grid, such as a switch or a section that was chosen, and each event has its own times: buttons glide by
   `MovingSlot` and `MovesWithGrid`, and what appears or goes fades by `fadesWithGrid`. Where a grid slides to is decided before
   anything changes (`WholeGridScroll`), as a change halfway would jump. `BoardSquares.bleed` is how far the lines go past the squares.
 - **Choosing a section.** `SectionChoice` is whether Zoom waits for a section.
@@ -525,6 +525,15 @@ uses only `Style` and `Import`, for adding clues from a photo or a file.
 
 A page speaks its own results to VoiceOver (`PageAnnouncement`), so the
 screen under it should not speak `session.status` while a page is open.
+
+## Times
+
+`Features/Style/Timing.swift` holds every duration, delay and wait of the screens, in seconds, in a group for each screen or event. Each has a comment that says
+what the person sees.
+- One number has one use. None is shared and none is worked out from another, also where two are equal today.
+- A screen writes no time itself, also not `Animation.default`: the check of `.swift-layers` finds those that do.
+- Parts that move in one event have a number each. Their group says when different numbers would make them move apart.
+- A view that leaves fades as was decided when it was last drawn, so where it can't be known what makes it leave, one number serves both. Its comment says so.
 
 ## Rules for screens
 

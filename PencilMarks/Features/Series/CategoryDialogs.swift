@@ -84,7 +84,7 @@ struct CategoryDialogs: ViewModifier {
     private func typeCategory() {
         edit = nil
         Task {
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .seconds(Timing.Series.newCategoryWaits))
             edit = .new()
         }
     }
@@ -100,7 +100,7 @@ struct CategoryDialogs: ViewModifier {
         guard let problem else { return }
         Task {
             // SwiftUI drops an alert asked for while another is still closing.
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: .seconds(Timing.Series.deleteProblemWaits))
             errorMessage = problem
         }
     }

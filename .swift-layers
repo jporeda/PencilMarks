@@ -3,6 +3,7 @@
 #   Core      pure Swift puzzle rules: no persistence, no UI
 #   Model     SwiftData storage and every rule for editing it
 #   Services  system integrations (on-device text recognition)
+#   Timing    how long everything on the screens takes or waits, in one file
 #   Views     SwiftUI screens, one folder per feature
 #   App       the @main entry point and root view: may use anything
 
@@ -10,12 +11,14 @@ layer Core      PencilMarks/Core/
 layer Model     PencilMarks/Storage/
 layer Services  PencilMarks/Services/
 layer Views     PencilMarks/Features/
+layer Timing    PencilMarks/Features/Style/Timing.swift
 layer App       PencilMarks/
 
 allow Core:
 allow Model:    Core
 allow Services: Core
-allow Views:    Core Model Services
+allow Timing:
+allow Views:    Core Model Services Timing
 allow App:      *
 
 forbid-import Core Model Services: SwiftUI UIKit AppKit
@@ -23,6 +26,14 @@ forbid-import Core: CoreData CloudKit SwiftData
 
 forbid Views: \bcontext\.delete\( | Views delete through PuzzleStore, never context.delete
 forbid Views: \bmodelContext\.(insert|delete|save)\( | Views change stored data through PuzzleStore and GridPuzzleSession
+
+# Every duration, delay and wait has a name of its own in Timing.swift, also where it is the system's own.
+forbid Views: \b(duration|nanoseconds|minimumDuration|deadline):\s*[-.\d] | Name this time in Timing.swift
+forbid Views: \.(delay|speed|seconds|milliseconds|microseconds|nanoseconds)\(\s*[-.\d] | Name this time in Timing.swift
+forbid Views: :\s*(TimeInterval|Duration)\??\s*=\s*-?\.?\d | Name this time in Timing.swift
+forbid Views: \bwithAnimation\s*\{|(\bAnimation|\.animation\(|\bwithAnimation\(([^{}]*[(:])?)\s*\.default\b | Name this animation in Timing.swift
+forbid Views: \.(easeIn|easeOut|easeInOut|linear|smooth|snappy|bouncy|spring|interactiveSpring)\b(?!\((duration|response): *[A-Za-z]) | Give this animation a time from Timing.swift
+forbid Views: \bTiming\.\w+\.\w+\s*[-+*/]|[-+*/]\s*Timing\. | A time is not worked out from another: give it its own number in Timing.swift
 
 # Screens may compose other screens, but feature folders don't loop.
 no-cycles PencilMarks/Features/

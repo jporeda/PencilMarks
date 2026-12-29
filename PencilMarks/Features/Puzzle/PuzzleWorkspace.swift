@@ -30,6 +30,9 @@ struct PuzzleWorkspace: View {
     @State private var tab: PuzzleTab
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
+    /// What the parts around the grid come for, which says how long they take.
+    @State private var sectionComes = FadeIn.SectionComes.chosen
+    @State private var wholeGridComes = FadeIn.WholeGridComes.zoomedOut
     @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.atFirst()
     /// Whether one section has only icons beside its squares, or names too.
     @AppStorage(WholeGridLabels.sectionKey) private var sectionShowsIcons = false
@@ -86,6 +89,8 @@ struct PuzzleWorkspace: View {
         // The keyboard must not change which form fits. Notes make room for it themselves.
         .ignoresSafeArea(.keyboard)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            // The grid makes room for notes, and comes back after them.
+            if tab == .notes { (sectionComes, wholeGridComes) = (.afterNotes, .afterNotes) }
             keyboardHeight = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
@@ -93,7 +98,7 @@ struct PuzzleWorkspace: View {
         }
         // Works out the whole grid while the person looks at the section, so that zooming out starts at once.
         .task {
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .seconds(Timing.PuzzleOpens.wholeGridIsPrepared))
             _ = cache.wholeGrid(labels: labels)
         }
         .onChange(of: session.check) { _, check in checkChanged(check) }
@@ -136,7 +141,7 @@ struct PuzzleWorkspace: View {
                 return cache.limits(for: request, whole: whole == nil ? nil : cache.wholeGrid(for: request, labels: shownLabels), section: session.place.section)
             }
                 .padding(.horizontal, 8)
-                .transition(.opacity.animation(GridMoment.fading))
+                .transition(.opacity.animation(.easeInOut(duration: Timing.AnglesOfNames.panelFades)))
         }
     }
 
@@ -167,7 +172,8 @@ struct PuzzleWorkspace: View {
             if !isTyping {
                 Group {
                     if let whole {
-                        wholeGrid(whole).fadesWithGrid(leavesSooner: choice.isOn)
+                        wholeGrid(whole)
+                            .fadesWithGrid(comes: wholeGridComes.buttons, goes: choice.isOn ? Timing.ZoomIntoSection.wholeGridFades : Timing.ZoomWithLargeText.wholeGridFades)
                     } else {
                         section(room)
                     }
@@ -198,7 +204,7 @@ struct PuzzleWorkspace: View {
             SectionBar(session: session, room: room, onWholeGrid: showWholeGrid)
                 .frame(height: room.sectionBar)
                 .padding(.bottom, PuzzleRoom.gap)
-                .fadesWithGrid()
+                .fadesWithGrid(comes: sectionComes.bar, goes: Timing.ZoomOut.barFades)
         }
         // What the person chose for the whole grid stays as it is, but where that shows no button for it, it doesn't count.
         GridBoard(session: session, layout: board(room), touch: touch, tool: room.form == .usual && !room.isWholeGrid ? .everything : nil,
@@ -210,7 +216,7 @@ struct PuzzleWorkspace: View {
                         .accessibilitySortPriority(1)
                 }
             }
-            .fadesWithGrid()
+            .fadesWithGrid(comes: sectionComes.squares, goes: Timing.ZoomOut.namesButtonFades)
             .padding(.bottom, PuzzleRoom.gap)
     }
 
@@ -218,7 +224,7 @@ struct PuzzleWorkspace: View {
     private func wholeGrid(_ whole: WholeGridRoom) -> some View {
         VStack(spacing: PuzzleRoom.gap) {
             if whole.place == .row {
-                WholeGridRow(session: session, labels: $labels, onZoom: showSection).disabled(areControlsOff)
+                WholeGridRow(session: session, labels: $labels, onZoom: { showSection(.withLargeText) }).disabled(areControlsOff)
             }
             LabeledGrid(session: session, layout: whole.grid, room: whole.most, touch: touch, slide: wholeScroll, isChoosing: choice.isOn,
                         nextUndo: nextUndo, onName: open, onTitle: { page = .category($0, first: nil) })
@@ -226,7 +232,7 @@ struct PuzzleWorkspace: View {
                     if choice.isOn {
                         SectionChooser(session: session, layout: whole.grid(isChoosing: true, of: session.definition), choice: choice, onOpen: zoom,
                                        hasTitleButtons: whole.grid.labels == .titles)
-                            .fadesOverGrid(shrinks: whole.grid.slides(in: whole.grid.view(in: whole.most)))
+                            .fadesWithGrid(comes: .sections(shrinks: whole.grid.slides(in: whole.grid.view(in: whole.most))), goes: Timing.ZoomCanceled.sectionsFade)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -265,11 +271,12 @@ struct PuzzleWorkspace: View {
             AccessibilityNotification.Announcement(session.definition.sectionName(section)).post()
         }
         session.open(section)
-        showSection()
+        showSection(.chosen)
     }
 
     /// Goes from the whole grid to the open section, scrolled to where it is wanted before anything moves.
-    private func showSection() {
+    private func showSection(_ comes: FadeIn.SectionComes) {
+        sectionComes = comes
         if let room = cache.lastRoom { sectionScroll.place(at: board(room).offset(showing: session.place.square, from: .zero)) }
         wholeScroll.state.leave()
         showsWholeGrid = false
@@ -281,6 +288,7 @@ struct PuzzleWorkspace: View {
             wholeScroll.comeBack(to: session.place.section, in: whole.grid, view: whole.grid.view(in: whole.most), of: session.definition)
         }
         sectionScroll.leave()
+        wholeGridComes = .zoomedOut
         showsWholeGrid = true
     }
 
@@ -297,8 +305,8 @@ struct PuzzleWorkspace: View {
         case .usual:
             if whole == nil || whole?.hasArrows == true {
                 ControlPanel(session: session, height: room.controls, kind: whole != nil ? .wholeGrid : room.isWholeGrid ? .wholePuzzle : .section,
-                             nextUndo: nextUndo, tab: $tab, titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onZoom: showSection)
-                    .fadesWithGrid()
+                             nextUndo: nextUndo, tab: $tab, titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onZoom: { showSection(.withLargeText) })
+                    .fadesWithGrid(comes: sectionComes.controls, goes: Timing.ZoomOut.controlsFade)
             }
         case .card:
             MarkBar(session: session).frame(height: room.controls)

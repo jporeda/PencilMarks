@@ -87,9 +87,9 @@ struct CheckProgress: View {
         .task {
             // A cancelled wait means the check is over, so nothing is left to show.
             do {
-                try await Task.sleep(for: .milliseconds(500))
+                try await Task.sleep(for: .seconds(Timing.Clues.checkWordsWait))
                 isShown = true
-                try await Task.sleep(for: .milliseconds(9500))
+                try await Task.sleep(for: .seconds(Timing.Clues.slowCheckWaits))
                 isSlow = true
             } catch {}
         }

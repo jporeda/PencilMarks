@@ -33,7 +33,7 @@ final class HelpRequest {
     /// Goes up with every start and cancel, so an earlier result is known to be old.
     @ObservationIgnored private var turn = 0
 
-    init(waitingAfter: Duration = .milliseconds(500), slowAfter: Duration = .seconds(10)) {
+    init(waitingAfter: Duration = .seconds(Timing.Help.waitingShows), slowAfter: Duration = .seconds(Timing.Help.slowShows)) {
         self.waitingAfter = waitingAfter
         self.slowAfter = slowAfter
     }

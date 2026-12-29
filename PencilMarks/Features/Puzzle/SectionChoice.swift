@@ -11,9 +11,7 @@ import SwiftUI
 final class SectionChoice {
     /// The coordinate space of everything under the title bar.
     nonisolated static let space = "puzzle"
-    /// How soon the second tap of a double tap comes.
-    private static let doubleTap = Duration.milliseconds(350)
-    /// How far it can be from the first.
+    /// How far the second tap of a double tap can be from the first.
     private static let reach: CGFloat = 24
 
     private(set) var isOn = false
@@ -32,7 +30,7 @@ final class SectionChoice {
     /// Starts from a button, whose place is given.
     func start(from button: CGRect) {
         isOn = true
-        hold(button)
+        hold(button, for: Timing.ZoomStarts.doubleTap)
         Spoken.say("Choose a section")
     }
 
@@ -40,29 +38,29 @@ final class SectionChoice {
     /// The second tap of the double tap that started it doesn't: it can come before the shield is on screen.
     func cancel(from place: CGRect = .zero) {
         guard isOn, shield?.contains(CGPoint(x: place.midX, y: place.midY)) != true else { return }
-        end(at: place)
+        end(at: place, holdingFor: Timing.ZoomCanceled.doubleTap)
         Spoken.say("Zoom canceled")
     }
 
     func cancel(at point: CGPoint) { cancel(from: Self.around(point)) }
 
     /// Ends it with a section chosen by a tap, or by VoiceOver, which has no place.
-    func choose(at point: CGPoint?) { end(at: point.map(Self.around)) }
+    func choose(at point: CGPoint?) { end(at: point.map(Self.around), holdingFor: Timing.ZoomIntoSection.doubleTap) }
 
     func miss() { misses += 1 }
 
-    private func end(at place: CGRect?) {
+    private func end(at place: CGRect?, holdingFor time: Double) {
         isOn = false
         pressed = nil
-        if let place { hold(place) }
+        if let place { hold(place, for: time) }
     }
 
-    private func hold(_ place: CGRect) {
+    private func hold(_ place: CGRect, for time: Double) {
         shield = place
         changes += 1
         let change = changes
         Task {
-            try? await Task.sleep(for: Self.doubleTap)
+            try? await Task.sleep(for: .seconds(time))
             if change == changes { shield = nil }
         }
     }

@@ -197,7 +197,7 @@ private struct OneClue: View {
     private func rest(_ scroller: ScrollViewProxy) -> some View {
         Button {
             isAtEnd.toggle()
-            withAnimation { scroller.scrollTo(isAtEnd ? Part.end : Part.start, anchor: isAtEnd ? .bottom : .top) }
+            withAnimation(Timing.Clues.scrollsToEndOrBack) { scroller.scrollTo(isAtEnd ? Part.end : Part.start, anchor: isAtEnd ? .bottom : .top) }
         } label: {
             Image(systemName: isAtEnd ? "chevron.up" : "chevron.down")
                 .font(.system(size: 18, weight: .semibold))

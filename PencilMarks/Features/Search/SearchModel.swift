@@ -11,9 +11,9 @@ final class SearchModel {
     /// How long to wait; tests use other times.
     struct Pace {
         /// After the last letter.
-        var typing: Duration = .milliseconds(150)
+        var typing: Duration = .seconds(Timing.Search.typingPause)
         /// Until a search shows that it is running.
-        var slow: Duration = .milliseconds(500)
+        var slow: Duration = .seconds(Timing.Search.searchingShows)
     }
 
     /// What was found last. Kept, and faded by the page, while a new search runs.
