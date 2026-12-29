@@ -43,7 +43,7 @@ struct ToolMenu: View {
             }
         } label: {
             ControlLabel(title: chosen.title, symbol: chosen.symbol, isLarge: isLarge)
-                .foregroundStyle(.white)
+                .foregroundStyle(PageColor.solidText)
                 .controlBackground(PageColor.solid, isLarge: isLarge)
         }
         .menuOrder(.fixed)
@@ -157,7 +157,7 @@ private struct ControlBackground: ViewModifier {
     @Environment(\.restingPlace) private var restingPlace
 
     func body(content: Content) -> some View {
-        let round: CGFloat = isLarge ? 20 : small == nil ? 14 : 10
+        let round: CGFloat = isLarge ? Corner.largeControl : small == nil ? Corner.control : Corner.smallControl
         let shown = !isOff ? color : color == PageColor.shown ? PageColor.offShown : PageColor.offBack
         return content.background(shown, in: .rect(cornerRadius: round))
             .contentShape(RestingShape(place: restingPlace))

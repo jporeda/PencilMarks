@@ -71,7 +71,7 @@ struct SolvedPage: View {
         return stack {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: isLarge ? 44 : 76))
-                .foregroundStyle(.white, Color(red: 0.13, green: 0.48, blue: 0.23))
+                .foregroundStyle(PageColor.solvedCheck, PageColor.solved)
                 .accessibilityHidden(true)
             Text(result.headline)
                 .font(.largeTitle.bold())

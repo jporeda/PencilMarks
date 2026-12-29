@@ -114,9 +114,9 @@ struct PuzzleOrganizeSheet: View {
                 .foregroundStyle(PageColor.link)
             Divider().padding(.leading, 20)
             removalButton("Delete", symbol: "trash", detail: nil, .delete)
-                .foregroundStyle(.red)
+                .foregroundStyle(PageColor.delete)
         }
-        .background(PageColor.card, in: .rect(cornerRadius: 24))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.organizeCard))
     }
 
     private func removalButton(_ title: String, symbol: String, detail: String?, _ wanted: Removal) -> some View {
@@ -128,7 +128,7 @@ struct PuzzleOrganizeSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol).font(.title3).frame(minWidth: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(wanted == .delete ? Color.red : .primary)
+                    Text(title).foregroundStyle(wanted == .delete ? PageColor.delete : .primary)
                     if let detail { Text(detail).quietText() }
                 }
                 .multilineTextAlignment(.leading)

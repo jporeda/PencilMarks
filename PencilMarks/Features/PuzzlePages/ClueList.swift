@@ -104,12 +104,12 @@ struct ClueList: View {
     @ViewBuilder
     private func findAndHide(isWide: Bool) -> some View {
         Button("Find a Name", systemImage: "magnifyingglass") { isChoosingName = true }
-            .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
+            .buttonStyle(PageButtonStyle(kind: .card, isWide: isWide))
         if !isWide { Spacer(minLength: 0) }
         if session.doneClueCount > 0 {
             // Short, so that it stays on one line beside the other.
             Button("\(hidesDone ? "Show" : "Hide") Done (\(session.doneClueCount))") { hidesDone.toggle() }
-                .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
+                .buttonStyle(PageButtonStyle(kind: .card, isWide: isWide))
                 .accessibilityLabel("\(hidesDone ? "Show" : "Hide") Done Clues (\(session.doneClueCount))")
         }
     }

@@ -5,8 +5,8 @@ import SwiftUI
 /// Says whether the puzzles are kept in iCloud, and chooses between light and dark
 /// and how many lines of a clue show before it scrolls.
 struct OptionsMenu: View {
-    @AppStorage(Appearance.key) private var appearance = Appearance.usual
-    @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
+    @AppStorage(SavedSetting.appearance) private var appearance = Appearance.usual
+    @AppStorage(SavedSetting.clueLines) private var clueLines = ClueLines.usual
     /// Nil in a preview or a test that shows the screen alone.
     @Environment(CloudStatus.self) private var cloud: CloudStatus?
 

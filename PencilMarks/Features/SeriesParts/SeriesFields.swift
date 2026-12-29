@@ -60,7 +60,7 @@ struct SeriesProblemLabel: View {
         Label {
             Text(problem)
         } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PageColor.problemSign)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -76,9 +76,9 @@ struct SeriesDestructiveButton: View {
 
     var body: some View {
         Button(role: .destructive, action: action) {
-            Label(title, systemImage: systemImage).foregroundStyle(.red)
+            Label(title, systemImage: systemImage).foregroundStyle(PageColor.delete)
         }
-        .tint(.red)
+        .tint(PageColor.delete)
     }
 }
 
@@ -118,7 +118,7 @@ struct RowChevron: View {
         Image(systemName: "chevron.forward")
             .font(.footnote.weight(.semibold))
             // Not .tertiary: in a button that is a pale blue.
-            .foregroundStyle(Color(.tertiaryLabel))
+            .foregroundStyle(PageColor.rowArrow)
             .accessibilityHidden(true)
     }
 }

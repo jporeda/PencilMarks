@@ -28,11 +28,11 @@ struct StatementButtons: View {
             Text(truth.word)
                 .font(.subheadline.weight(.semibold))
                 .fixedSize()
-                .foregroundStyle(isOff ? PageColor.off : isChosen ? Color.white : PageColor.link)
+                .foregroundStyle(isOff ? PageColor.off : isChosen ? PageColor.solidText : PageColor.link)
                 .padding(.horizontal, aroundWords)
                 .frame(minWidth: 44)
                 .frame(height: 36)
-                .background(isOff ? (isChosen ? PageColor.offShown : PageColor.offBack) : isChosen ? PageColor.solid : PageColor.soft, in: .rect(cornerRadius: 12))
+                .background(isOff ? (isChosen ? PageColor.offShown : PageColor.offBack) : isChosen ? PageColor.solid : PageColor.soft, in: .rect(cornerRadius: Corner.statementButton))
                 .frame(height: 44)
                 .contentShape(Rectangle())
         }

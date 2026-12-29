@@ -7,8 +7,6 @@ enum ClueLines: Int, CaseIterable, Identifiable, Sendable {
     /// Room for the whole of the largest clue.
     case all = 0
 
-    /// Where the choice is remembered.
-    static let key = "clueLines"
     static let usual = ClueLines.three
 
     var id: Int { rawValue }

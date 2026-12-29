@@ -115,13 +115,13 @@ struct NameBox: View {
     /// Set once saved or cancelled, so a second Return does nothing.
     @State private var isClosed = false
     /// A half-typed name, kept should the system close the app meanwhile.
-    @SceneStorage("nameBoxDraft") private var draft = ""
+    @SceneStorage(SavedSetting.nameBoxDraft) private var draft = ""
     @FocusState private var isTyping: Bool
 
     var body: some View {
         GeometryReader { room in
             ZStack(alignment: .top) {
-                Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true)
+                PageColor.boxDimming.ignoresSafeArea().accessibilityHidden(true)
                 box
                     // On a small phone the largest text would put the buttons under the keyboard.
                     .dynamicTypeSize(...(room.size.height < 700 ? DynamicTypeSize.accessibility1 : .accessibility5))
@@ -172,7 +172,7 @@ struct NameBox: View {
         }
         .padding(isLarge ? 16 : 20)
         .frame(maxWidth: 480)
-        .background(PageColor.card, in: .rect(cornerRadius: 30))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.nameBox))
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nameBox")
@@ -205,7 +205,7 @@ struct NameBox: View {
         .padding(.leading, 12)
         .padding(.trailing, isLarge ? 12 : 4)
         .padding(.vertical, isLarge ? 4 : 0)
-        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 14))
+        .background(PageColor.field, in: .rect(cornerRadius: Corner.nameBoxField))
     }
 
     /// Room for the message from the start: two lines, or three of the largest text.
@@ -214,7 +214,7 @@ struct NameBox: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
                 if let message {
-                    Text(message).foregroundStyle(.red).minimumScaleFactor(0.6)
+                    Text(message).foregroundStyle(PageColor.nameProblem).minimumScaleFactor(0.6)
                 }
             }
             .font(.footnote.weight(.semibold))

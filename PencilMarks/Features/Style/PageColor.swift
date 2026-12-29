@@ -3,7 +3,8 @@
 import SwiftUI
 import UIKit
 
-/// The colors of every page, each with a light and a dark form.
+/// The colors of every page. Screens name what they mean and write no color themselves, which `.swift-layers` checks.
+/// Those of the grid are in `BoardColor`. Two that are equal today are still two where they mean different things.
 enum PageColor {
     /// Behind everything on a page.
     static let page = Color(.systemGroupedBackground)
@@ -40,6 +41,87 @@ enum PageColor {
     /// Behind such a control, and behind one that is on.
     static let offBack = adaptive(light: 0xE6E6EB, dark: 0x2C2C2E)
     static let offShown = adaptive(light: 0xD6D6DC, dark: 0x3A3A3C)
+
+    // MARK: Words and signs on a color
+
+    /// Words on the main button and on anything else that is filled with `solid`.
+    static let solidText = Color.white
+    /// Behind Cancel on the Zoom button, which is filled with `solid` then.
+    static let cancelOnSolid = Color.white
+
+    // MARK: Done, wrong, deleting
+
+    /// The check mark of what is finished or saved. Words beside it say the same.
+    static let check = Color.green
+    /// "Ready" beside a category that a puzzle can use.
+    static let ready = Color.green.mix(with: .primary, by: 0.35)
+    /// The bars over a new series' categories: one that is done, and one still to do.
+    static let stepDone = Color.green
+    static let stepToDo = Color(.systemFill)
+    /// The large check mark of a solved puzzle, and what is behind it.
+    static let solvedCheck = Color.white
+    static let solved = Color(red: 0.13, green: 0.48, blue: 0.23)
+    /// "New" beside an item in the guided import, and behind it.
+    static let newBadgeText = Color(red: 0.04, green: 0.42, blue: 0.18)
+    static let newBadge = Color(red: 0.87, green: 0.95, blue: 0.89)
+    /// Words, symbols and swipes that delete.
+    static let delete = Color.red
+    /// The sign beside words that say what is wrong with a name.
+    static let problemSign = Color.red
+    /// What is wrong with the name of a folder or a tag, in the box where it is typed.
+    static let nameProblem = Color.red
+
+    // MARK: Fields and small grey buttons
+
+    /// Behind a field to type in, in a box or a page.
+    static let field = Color(.tertiarySystemFill)
+    /// Behind the search field of the home page and of Search.
+    static let searchField = Color(.systemGray5)
+    /// Behind the words read from a page, to correct before they are used.
+    static let readText = Color(.secondarySystemBackground)
+    /// Behind a small button at the end of a row, and the one that chooses where a new puzzle goes.
+    static let smallButton = Color(.tertiarySystemFill)
+    /// Behind Bring Back and Undo in the Archive.
+    static let archiveButton = Color(.systemGray5)
+    /// Behind a box's second button, and its main one while that is off.
+    static let boxButton = Color(.secondarySystemFill)
+    /// Behind a page's button that is grey while it is off.
+    static let buttonOff = Color(.secondarySystemFill)
+    /// The line around a tag that isn't chosen.
+    static let tagEdge = Color(.separator)
+    /// The arrow at the end of a row that opens something.
+    static let rowArrow = Color(.tertiaryLabel)
+    /// The check mark on the color chosen for an icon.
+    static let iconColorCheck = Color.white
+    /// The short line where the table of matches has no name yet.
+    static let noMatch = quietText.opacity(0.5)
+
+    // MARK: Boxes and bars over a page
+
+    /// Behind what is in a box over a page.
+    static let box = Color(.secondarySystemGroupedBackground)
+    /// Over the page behind a box, so that the box stands out.
+    static let boxDimming = Color.black.opacity(0.4)
+    /// The same behind the guided import's box.
+    static let guidedBoxDimming = Color.black.opacity(0.3)
+    /// The same behind the box that asks to wait.
+    static let waitDimming = Color.black.opacity(0.2)
+    /// The bar with Undo, dark in light mode too: behind it, its words, its button and its shadow.
+    static let undoBar = Color(red: 0.17, green: 0.17, blue: 0.18)
+    static let undoBarText = Color.white
+    static let undoBarLink = Color(red: 0.55, green: 0.78, blue: 1)
+    static let undoBarShadow = Color.black.opacity(0.25)
+    /// Around the message over the clue, and its shadow.
+    static let statusEdge = link.opacity(0.35)
+    static let statusShadow = Color.black.opacity(0.15)
+    /// The strip at the side of the clue's card, with the largest text.
+    static let clueCardEdge = Color.yellow
+
+    // MARK: What a search found
+
+    /// Behind the letters that were found, the same yellow in dark mode, so the letters on it are always black.
+    static let found = Color(red: 1, green: 0.88, blue: 0.48)
+    static let foundText = Color.black
 
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(UIColor { traits in

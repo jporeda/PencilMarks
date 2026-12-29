@@ -55,7 +55,7 @@ struct HelpCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(PageColor.reading)
                     .overlay(alignment: .leading) { PageColor.readingEdge.frame(width: 4) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.textCard))
             }
             // The largest text leaves no room for these between the buttons.
             if typeSize.isAccessibilitySize {

@@ -39,7 +39,7 @@ struct SectionPad: View {
     var body: some View {
         ZStack {
             // Paler between the arms, so that no gap is beside the grid.
-            RoundedRectangle(cornerRadius: 12).fill(PageColor.card.opacity(0.55)).accessibilityHidden(true)
+            RoundedRectangle(cornerRadius: Corner.arrows).fill(BoardColor.betweenArrows).accessibilityHidden(true)
             PadCross().fill(PageColor.card).accessibilityHidden(true)
             ForEach(SectionDirection.allCases, id: \.self, content: arrow)
         }

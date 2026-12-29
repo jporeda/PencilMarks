@@ -31,7 +31,7 @@ struct StatusRow: View {
 
     private var finished: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(PageColor.check).accessibilityHidden(true)
             Text("Finished")
         }
         .font(font(17, weight: .semibold))
@@ -48,7 +48,7 @@ struct StatusRow: View {
     }
 
     private func button(_ offer: PuzzleOffer) -> some View {
-        OfferButton(session: session, offer: offer, kind: .white, isWide: false)
+        OfferButton(session: session, offer: offer, kind: .card, isWide: false)
             .font(font(15))
             .frame(maxWidth: 190)
             .layoutPriority(1)
@@ -78,7 +78,7 @@ struct CheckProgress: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Cancel", action: cancel)
-                    .buttonStyle(PageButtonStyle(kind: .white, isWide: false))
+                    .buttonStyle(PageButtonStyle(kind: .card, isWide: false))
                     .fixedSize()
             } else {
                 Color.clear.frame(height: 1)

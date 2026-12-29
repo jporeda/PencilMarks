@@ -55,7 +55,7 @@ private struct NameButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background { strip.fill(PageColor.link.opacity(configuration.isPressed ? 0.25 : 0)) }
+            .background { strip.fill(BoardColor.pressedName.opacity(configuration.isPressed ? 1 : 0)) }
             .contentShape([.interaction, .accessibility], strip)
     }
 }

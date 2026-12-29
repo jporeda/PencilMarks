@@ -23,7 +23,7 @@ struct CategoryRows: View {
                 // Not a destructive role: that removes the row before the person answers.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button("Delete", systemImage: "trash") { onRemove(list) }
-                        .tint(.red)
+                        .tint(PageColor.delete)
                 }
         }
     }
@@ -61,7 +61,7 @@ struct CategoryRow: View {
                 Text("Ready").fontWeight(.semibold)
             }
             .font(.subheadline)
-            .foregroundStyle(Color.green.mix(with: .primary, by: 0.35))
+            .foregroundStyle(PageColor.ready)
         }
     }
 
@@ -142,7 +142,7 @@ struct ImportCategoryButton: View {
 struct PropertiesRowLabel: View {
     let list: SeriesList?
     let categoryName: String
-    @AppStorage(RemovedSuggestions.storageKey) private var removed = RemovedSuggestions()
+    @AppStorage(SavedSetting.removedSuggestions) private var removed = RemovedSuggestions()
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {

@@ -10,7 +10,7 @@ struct PageButtonStyle: ButtonStyle {
         /// A second choice beside or under it, on a card.
         case soft
         /// A button on the grey page.
-        case white
+        case card
     }
 
     var kind: Kind
@@ -25,23 +25,23 @@ struct PageButtonStyle: ButtonStyle {
             .fontWeight(.semibold)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(isGrey ? Color.secondary : kind == .solid ? Color.white : PageColor.link)
+            .foregroundStyle(isGrey ? Color.secondary : kind == .solid ? PageColor.solidText : PageColor.link)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 48 : 44)
-            .background(background, in: RoundedRectangle(cornerRadius: 24))
-            .contentShape(RoundedRectangle(cornerRadius: 24))
+            .background(background, in: RoundedRectangle(cornerRadius: Corner.pageButton))
+            .contentShape(RoundedRectangle(cornerRadius: Corner.pageButton))
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
 
     private var isGrey: Bool { greysWhenOff && !isEnabled }
 
     private var background: Color {
-        if isGrey { return Color(.secondarySystemFill) }
+        if isGrey { return PageColor.buttonOff }
         return switch kind {
         case .solid: PageColor.solid
         case .soft: PageColor.soft
-        case .white: PageColor.card
+        case .card: PageColor.card
         }
     }
 }

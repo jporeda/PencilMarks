@@ -54,7 +54,7 @@ struct WholeGridLabelsToggles: View {
     }
 
     private func toggle(_ one: WholeGridLabels, place: CGRect?) -> some View {
-        let isOn = labels.contains(one), shape = RoundedRectangle(cornerRadius: 9)
+        let isOn = labels.contains(one), shape = RoundedRectangle(cornerRadius: Corner.labelSwitch)
         return Button { labels.formSymmetricDifference(one) } label: {
             ControlLabel(title: one.word, symbol: one.symbol, isLarge: false)
                 .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)

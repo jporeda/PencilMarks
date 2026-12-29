@@ -25,7 +25,7 @@ struct LibraryScreen: View {
     @Query private var folders: [FolderRecord]
     @Query private var tags: [TagRecord]
     /// Whether finished puzzles show when there are enough to fold, kept on this device.
-    @AppStorage("showsFinished.home") private var showsFinished = false
+    @AppStorage(SavedSetting.homeShowsFinished) private var showsFinished = false
     @State private var requests = OrganizeRequests()
     @State private var isNamingSeries = false
     /// The series just made, opened once the sheet that named it has closed.

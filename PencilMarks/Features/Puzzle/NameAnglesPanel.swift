@@ -55,7 +55,7 @@ struct NameAnglesPanel: View {
         .padding(.leading, 12)
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(PageColor.card, in: .rect(cornerRadius: 16))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.anglesPanel))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Name Angles")
         .onAppear { known = limits() }

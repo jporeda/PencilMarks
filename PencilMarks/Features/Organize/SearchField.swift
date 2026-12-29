@@ -22,7 +22,7 @@ struct SearchFieldLook<Content: View>: View {
         }
         .padding(.leading, 12)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 12))
+        .background(PageColor.searchField, in: RoundedRectangle(cornerRadius: Corner.searchField))
     }
 }
 

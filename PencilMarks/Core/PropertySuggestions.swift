@@ -64,8 +64,6 @@ enum PropertySuggestions {
 /// gone for every category like it, in every series, but not for Pets. The
 /// raw value is what is saved.
 struct RemovedSuggestions: RawRepresentable, Equatable, Sendable {
-    static let storageKey = "removedPropertySuggestions"
-
     private var keys: Set<String> = []
 
     init() {}

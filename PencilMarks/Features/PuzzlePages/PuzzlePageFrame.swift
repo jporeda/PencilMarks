@@ -44,7 +44,7 @@ struct PuzzlePageFrame<Menu: View, Content: View>: View {
                 HStack(spacing: 12) {
                     name
                     Button(backTitle, action: onClose)
-                        .buttonStyle(PageButtonStyle(kind: .white, isWide: false))
+                        .buttonStyle(PageButtonStyle(kind: .card, isWide: false))
                         .fixedSize()
                     menu
                 }

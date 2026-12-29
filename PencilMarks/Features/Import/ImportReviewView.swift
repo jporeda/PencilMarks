@@ -44,7 +44,7 @@ struct ImportReviewView: View {
                 .frame(height: min(editorHeight, 420))
                 .scrollContentBackground(.hidden)
                 .padding(8)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                .background(PageColor.readText, in: RoundedRectangle(cornerRadius: Corner.readText))
                 .accessibilityLabel("Text from the page")
             Text(isItems ? "Items found: \(count). Each item is on its own line."
                  : ClueSplitWording.found(model.clueCount, statements: model.statementCount, leftOut: model.linesLeftOut))

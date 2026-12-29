@@ -64,7 +64,7 @@ private struct SeriesToolLabel: View {
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
-        .background(PageColor.card, in: .rect(cornerRadius: 22))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.seriesTool))
         .contentShape(.rect)
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }

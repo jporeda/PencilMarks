@@ -90,7 +90,7 @@ struct SectionTile: View {
     let choice: SectionChoice
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11)
+        let shape = RoundedRectangle(cornerRadius: Corner.sectionTile)
         let words = SectionWords(names, tile: size.width)
         VStack(spacing: 1) {
             ForEach(names.indices, id: \.self) { index in
@@ -102,12 +102,12 @@ struct SectionTile: View {
         .foregroundStyle(PageColor.shownText)
         .padding(.horizontal, SectionWords.padding)
         .padding(.vertical, 4)
-        .background(PageColor.card, in: .rect(cornerRadius: 9))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.sectionNames))
         .frame(width: size.width, height: size.height)
         .background {
-            shape.fill(PageColor.link.opacity(choice.pressed == section ? 0.75 : 0.16))
+            shape.fill(choice.pressed == section ? BoardColor.pressedSection : BoardColor.section)
                 .phaseAnimator([false, true, false, true, false], trigger: choice.misses) { tint, isBright in
-                    tint.overlay { shape.fill(PageColor.link.opacity(isBright ? 0.5 : 0)) }
+                    tint.overlay { shape.fill(BoardColor.blinkingSection.opacity(isBright ? 1 : 0)) }
                 } animation: { _ in .linear(duration: Timing.ZoomMissed.halfABlink) }
         }
         .overlay { shape.strokeBorder(PageColor.link, lineWidth: 3) }

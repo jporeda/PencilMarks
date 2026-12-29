@@ -88,7 +88,7 @@ extension View {
         if isOn {
             swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 // Not a destructive role: that removes the row before the person answers.
-                Button("Delete", systemImage: "trash", action: onDelete).tint(.red)
+                Button("Delete", systemImage: "trash", action: onDelete).tint(PageColor.delete)
                 Button("Archive", systemImage: "archivebox", action: onArchive).tint(PageColor.solid)
             }
             .contextMenu {

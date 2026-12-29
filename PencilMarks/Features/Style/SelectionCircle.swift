@@ -19,7 +19,7 @@ struct SelectionCircle: View {
         Image(systemName: mark == .all ? "checkmark.circle.fill" : mark == .some ? "minus.circle.fill" : "circle")
             .resizable()
             .symbolRenderingMode(mark == .none ? .monochrome : .palette)
-            .foregroundStyle(mark == .none ? PageColor.quietText : Color.white, PageColor.solid)
+            .foregroundStyle(mark == .none ? PageColor.quietText : PageColor.solidText, PageColor.solid)
             .frame(width: min(size, 44), height: min(size, 44))
             .accessibilityHidden(true)
     }

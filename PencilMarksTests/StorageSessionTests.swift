@@ -271,10 +271,10 @@ struct StorageSessionTests {
         let name = "closing-\(UUID().uuidString)"
         let settings = try #require(UserDefaults(suiteName: name))
         defer { settings.removePersistentDomain(forName: name) }
-        settings.set(record.id.uuidString, forKey: AppCloseWatcher.openPuzzleKey)
+        settings.set(record.id.uuidString, forKey: SavedSetting.openPuzzle)
         let watcher = AppCloseWatcher()
         watcher.settings = settings
         watcher.applicationWillTerminate(.shared)
-        #expect(settings.string(forKey: AppCloseWatcher.openPuzzleKey) == nil)
+        #expect(settings.string(forKey: SavedSetting.openPuzzle) == nil)
     }
 }

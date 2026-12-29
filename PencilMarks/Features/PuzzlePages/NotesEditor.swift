@@ -27,7 +27,7 @@ struct NotesEditor: View {
                     .focused($isTyping)
                     .scrollContentBackground(.hidden)
                     .padding(8)
-                    .background(PageColor.card, in: RoundedRectangle(cornerRadius: 12))
+                    .background(PageColor.card, in: RoundedRectangle(cornerRadius: Corner.textCard))
                     .overlay(alignment: .topLeading) { placeholder }
                     .padding([.horizontal, .bottom])
                     .accessibilityLabel("Notes")
@@ -47,7 +47,7 @@ struct NotesEditor: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(13)
         }
-        .background(PageColor.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(PageColor.card, in: RoundedRectangle(cornerRadius: Corner.textCard))
         .padding([.horizontal, .bottom])
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Notes")

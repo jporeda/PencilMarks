@@ -108,7 +108,7 @@ struct ArchiveRow: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 34)
                 .frame(maxWidth: .infinity)
-                .background(Color(.systemGray5), in: Capsule())
+                .background(PageColor.archiveButton, in: Capsule())
                 .frame(minHeight: 44)
         }
     }

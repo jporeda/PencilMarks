@@ -68,7 +68,7 @@ struct ValueRow: View {
             }
         }
         .frame(minHeight: 44)
-        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+        .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
     }
 
     // MARK: Changes

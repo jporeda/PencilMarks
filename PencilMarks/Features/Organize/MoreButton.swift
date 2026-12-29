@@ -15,7 +15,7 @@ struct MoreButtonLabel: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(PageColor.link)
                 .frame(width: 34, height: 34)
-                .background(Color(.tertiarySystemFill), in: .circle)
+                .background(PageColor.smallButton, in: .circle)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }

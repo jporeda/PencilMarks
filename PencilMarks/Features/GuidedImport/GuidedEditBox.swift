@@ -15,7 +15,7 @@ struct GuidedEditBox: View {
         let fields = work.boxFields
         let problem = work.boxProblem(lists: model.lists)
         ZStack(alignment: .top) {
-            Color.black.opacity(0.3).ignoresSafeArea()
+            PageColor.guidedBoxDimming.ignoresSafeArea()
                 // Takes the taps meant for the page under the box.
                 .contentShape(.rect)
                 .accessibilityHidden(true)
@@ -42,7 +42,7 @@ struct GuidedEditBox: View {
                 }
             }
             .padding(16)
-            .background(PageColor.page, in: .rect(cornerRadius: 22))
+            .background(PageColor.page, in: .rect(cornerRadius: Corner.guidedBox))
             .padding(.horizontal, 20)
             .padding(.top, 56)
             .accessibilityAddTraits(.isModal)
@@ -75,7 +75,7 @@ struct GuidedEditBox: View {
             .focused($focus, equals: field.id)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(PageColor.card, in: .rect(cornerRadius: 12))
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedField))
         }
     }
 
@@ -93,7 +93,7 @@ struct GuidedEditBox: View {
     private func button(_ title: String, isMain: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.body.weight(.semibold))
-                .foregroundStyle(isMain ? Color.white : PageColor.link)
+                .foregroundStyle(isMain ? PageColor.solidText : PageColor.link)
                 .frame(maxWidth: .infinity)
                 .frame(height: GuidedSize.smallButton)
                 .background(isMain ? PageColor.solid : PageColor.soft, in: .capsule)

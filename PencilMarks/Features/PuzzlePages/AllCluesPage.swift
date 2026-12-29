@@ -135,7 +135,7 @@ private struct AllCluesTabs: View {
                 Text(item.rawValue)
                     .fontWeight(.semibold)
                     .fixedSize()
-                    .foregroundStyle(tab == item ? Color.white : PageColor.link)
+                    .foregroundStyle(tab == item ? PageColor.solidText : PageColor.link)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
                     .background(tab == item ? PageColor.solid : Color.clear, in: Capsule())

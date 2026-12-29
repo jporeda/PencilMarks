@@ -8,8 +8,6 @@ enum Appearance: String, CaseIterable, Identifiable, Sendable {
     /// Goes along with the device, also when that changes by itself at night.
     case device, light, dark
 
-    /// Where the choice is remembered.
-    static let key = "appearance"
     static let usual = Appearance.device
 
     var id: String { rawValue }

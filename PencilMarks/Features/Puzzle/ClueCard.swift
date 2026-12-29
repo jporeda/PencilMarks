@@ -28,8 +28,8 @@ struct ClueCard: View {
         .padding([.trailing, .vertical], 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(PageColor.card)
-        .overlay(alignment: .leading) { Color.yellow.frame(width: 7) }
-        .clipShape(.rect(cornerRadius: 20))
+        .overlay(alignment: .leading) { PageColor.clueCardEdge.frame(width: 7) }
+        .clipShape(.rect(cornerRadius: Corner.largeTextCard))
         .padding(.horizontal, 8)
         .onChange(of: session.status) { _, status in
             message = status.flatMap { Self.isWorthShowing($0, in: session) ? $0 : nil }
@@ -138,7 +138,7 @@ private extension View {
     func cardButton() -> some View {
         frame(height: PuzzleRoom.cardButtons)
             .foregroundStyle(PageColor.link)
-            .background(PageColor.soft, in: .rect(cornerRadius: 18))
+            .background(PageColor.soft, in: .rect(cornerRadius: Corner.largeTextButton))
             .contentShape(Rectangle())
     }
 }

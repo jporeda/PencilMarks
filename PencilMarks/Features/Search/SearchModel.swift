@@ -127,9 +127,6 @@ extension SearchResults {
 
 /// What the Search page keeps when iOS closes the app: the words, tags and ticks.
 struct SearchMemory: Codable, Hashable {
-    /// The key it is kept under for the window.
-    static let key = "search"
-
     var seriesID: UUID?
     var text = ""
     var tagIDs: Set<UUID> = []

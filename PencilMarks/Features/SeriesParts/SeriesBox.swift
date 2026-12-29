@@ -12,14 +12,14 @@ struct SeriesBox<Content: View, Buttons: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
 
-    @AppStorage(KeyboardRoom.heightKey) private var keyboardHeight = KeyboardRoom.usualHeight
+    @AppStorage(SavedSetting.keyboardHeight) private var keyboardHeight = KeyboardRoom.usualHeight
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
         GeometryReader { room in
             ZStack {
-                Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true)
+                PageColor.boxDimming.ignoresSafeArea().accessibilityHidden(true)
                 VStack(spacing: isLarge ? 8 : 16) {
                     content.frame(maxHeight: .infinity, alignment: .top)
                     HStack(spacing: 10) { buttons }
@@ -27,7 +27,7 @@ struct SeriesBox<Content: View, Buttons: View>: View {
                 .padding(.vertical, isLarge ? 10 : 20)
                 .padding(.horizontal, isLarge ? 8 : 20)
                 .frame(maxWidth: 480)
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 28))
+                .background(PageColor.box, in: .rect(cornerRadius: Corner.seriesBox))
                 .padding(.horizontal, isLarge ? 4 : 14)
                 .padding(.bottom, isTyping ? max(keyboardHeight - room.safeAreaInsets.bottom, 0) + 12 : 0)
             }
@@ -39,10 +39,9 @@ struct SeriesBox<Content: View, Buttons: View>: View {
 
 /// Remembers how tall the keyboard is, for a box that opens before it comes up.
 struct KeyboardRoom: ViewModifier {
-    static let heightKey = "keyboardHeight"
     static let usualHeight = 336.0
 
-    @AppStorage(Self.heightKey) private var height = Self.usualHeight
+    @AppStorage(SavedSetting.keyboardHeight) private var height = Self.usualHeight
 
     func body(content: Content) -> some View {
         content.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
@@ -75,7 +74,7 @@ struct SeriesBoxButton: View {
                 .foregroundStyle(words)
                 .fixedSize()
                 .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize && !isOfThree ? 60 : 48)
-                .background(isMain && isEnabled ? AnyShapeStyle(PageColor.solid) : AnyShapeStyle(Color(.secondarySystemFill)),
+                .background(isMain && isEnabled ? AnyShapeStyle(PageColor.solid) : AnyShapeStyle(PageColor.boxButton),
                             in: .capsule)
                 .contentShape(.capsule)
         }
@@ -85,6 +84,6 @@ struct SeriesBoxButton: View {
 
     private var words: AnyShapeStyle {
         guard isEnabled else { return AnyShapeStyle(.secondary) }
-        return isMain ? AnyShapeStyle(.white) : AnyShapeStyle(.tint)
+        return isMain ? AnyShapeStyle(PageColor.solidText) : AnyShapeStyle(.tint)
     }
 }

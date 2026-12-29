@@ -65,7 +65,7 @@ struct AddingBox: View {
             title
             HStack(spacing: 12) {
                 iconTile
-                nameField.padding(10).background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                nameField.padding(10).background(PageColor.field, in: .rect(cornerRadius: Corner.field))
             }
             // As tall as either, so a short message moves nothing.
             Group {
@@ -86,7 +86,7 @@ struct AddingBox: View {
             nameField
                 .lineLimit(1...4)
                 .padding(4)
-                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
                 .layoutPriority(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {

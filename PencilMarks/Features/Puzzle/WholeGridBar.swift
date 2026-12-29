@@ -36,7 +36,7 @@ struct WholeGridLabelButton: View {
                 .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)
                 .controlBackground(isOn ? PageColor.shown : PageColor.card, isLarge: false)
                 // An outline, so that being on doesn't depend on a shade of color.
-                .overlay { if isOn { RoundedRectangle(cornerRadius: 10).strokeBorder(PageColor.shownText, lineWidth: 2.5) } }
+                .overlay { if isOn { RoundedRectangle(cornerRadius: Corner.largeLabelSwitch).strokeBorder(PageColor.shownText, lineWidth: 2.5) } }
         }
         .buttonStyle(ControlButtonStyle())
         .labelsAccessibility(title, isOn: isOn)

@@ -151,6 +151,6 @@ private struct GridTitle: View, Equatable {
             .minimumScaleFactor(0.5)
             .frame(width: width, height: look.height)
             .foregroundStyle(isLit ? PageColor.card : .primary)
-            .background { if isLit { RoundedRectangle(cornerRadius: 6).fill(PageColor.link) } }
+            .background { if isLit { RoundedRectangle(cornerRadius: Corner.gridTitle).fill(PageColor.link) } }
     }
 }

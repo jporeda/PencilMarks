@@ -7,10 +7,7 @@ import UIKit
 /// tells an app it has paused nothing: closing it then can't be told from
 /// iOS closing it to free memory, and the puzzle opens again.
 final class AppCloseWatcher: NSObject, UIApplicationDelegate {
-    /// The saved id of the puzzle on screen, which `RootView` keeps.
-    static let openPuzzleKey = "openPuzzle"
-
-    /// Where the open puzzle is kept.
+    /// Where `RootView` keeps the id of the open puzzle.
     var settings = UserDefaults.standard
     private var extraTime = UIBackgroundTaskIdentifier.invalid
 
@@ -23,7 +20,7 @@ final class AppCloseWatcher: NSObject, UIApplicationDelegate {
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
-        settings.removeObject(forKey: Self.openPuzzleKey)
+        settings.removeObject(forKey: SavedSetting.openPuzzle)
         // The app ends right after this, before a save in its own time.
         settings.synchronize()
     }

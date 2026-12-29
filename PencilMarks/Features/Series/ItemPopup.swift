@@ -87,7 +87,7 @@ struct ItemPopup: View {
                 SeriesNameField(name: "Item name", text: $entry.text, onReturn: save)
                     .focused($isTyping)
                     .padding(typeSize.isAccessibilitySize ? 4 : 10)
-                    .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                    .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
             }
             if let problem = entry.problem { SeriesProblemLabel(problem: problem) }
         }

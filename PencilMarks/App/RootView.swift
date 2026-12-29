@@ -12,11 +12,11 @@ struct RootView: View {
     @State private var sheet: RootSheet?
     /// What the home screen's Undo bar shows.
     @State private var homeUndo: OrganizeUndo?
-    @SceneStorage(SearchMemory.key) private var searchMemory: Data?
+    @SceneStorage(SavedSetting.search) private var searchMemory: Data?
     @State private var isChoosingFiles = false
     /// The id of the puzzle on screen, to open it again after the system has
     /// closed the app. `AppCloseWatcher` forgets it when the person closes the app.
-    @AppStorage(AppCloseWatcher.openPuzzleKey) private var openPuzzle: String?
+    @AppStorage(SavedSetting.openPuzzle) private var openPuzzle: String?
     /// The guided photo imports that are open or still reading. The only one the app makes.
     @State private var guided = GuidedImportHost.makeModels()
     @Environment(\.scenePhase) private var scenePhase

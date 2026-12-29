@@ -19,7 +19,7 @@ struct SectionBar: View {
     private var usual: some View {
         HStack(spacing: SectionBarMetrics.beforeButton) {
             heading
-                .background(PageColor.card, in: .rect(cornerRadius: 12))
+                .background(PageColor.card, in: .rect(cornerRadius: Corner.sectionBar))
             wholeGrid
                 .frame(width: SectionBarMetrics.button)
                 .environment(\.smallWords, SmallWords(words: ["Zoom Out"], width: SectionBarMetrics.button))
@@ -65,7 +65,7 @@ struct SectionBar: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, SectionBarMetrics.padding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .background(PageColor.card, in: .rect(cornerRadius: 16))
+                .background(PageColor.card, in: .rect(cornerRadius: Corner.largeSectionBar))
                 .accessibilityElement()
                 .accessibilityLabel(name)
                 .accessibilityAddTraits(.isHeader)
@@ -76,8 +76,8 @@ struct SectionBar: View {
                     .foregroundStyle(PageColor.link)
                     .frame(width: SectionBarMetrics.largeButton)
                     .frame(maxHeight: .infinity)
-                    .background(PageColor.card, in: .rect(cornerRadius: 16))
-                    .contentShape(.rect(cornerRadius: 16))
+                    .background(PageColor.card, in: .rect(cornerRadius: Corner.largeSectionBar))
+                    .contentShape(.rect(cornerRadius: Corner.largeSectionBar))
             }
             .buttonStyle(.plain)
         }

@@ -31,17 +31,9 @@ struct WholeGridLabels: OptionSet, Hashable {
 
     // MARK: Remembered for every puzzle
 
-    static let key = "wholeGridShows"
-    /// Where versions before this one keep one of three words, and still find it.
-    static let earlierKey = "wholeGridLabels"
-    /// Whether one section shows its icons without names.
-    static let sectionKey = "sectionShowsIcons"
-    /// Where it is remembered whether one section shows its categories' names.
-    static let titlesKey = "sectionShowsTitles"
-
     /// What shows until the person changes it: what an earlier version showed, or titles.
     static func atFirst(in defaults: UserDefaults = .standard) -> WholeGridLabels {
-        switch defaults.string(forKey: earlierKey) {
+        switch defaults.string(forKey: SavedSetting.earlierWholeGridShows) {
         case "icons": [.titles, .icons]
         case "names": [.titles, .names]
         default: .titles

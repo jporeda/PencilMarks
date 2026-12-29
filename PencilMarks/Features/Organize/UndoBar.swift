@@ -92,7 +92,7 @@ struct UndoBar: View {
         layout {
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.white)
+                .foregroundStyle(PageColor.undoBarText)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityFocused($isHeard)
@@ -100,7 +100,7 @@ struct UndoBar: View {
             Button(action: onUndo) {
                 Text("Undo")
                     .font(.headline)
-                    .foregroundStyle(Color(red: 0.55, green: 0.78, blue: 1))
+                    .foregroundStyle(PageColor.undoBarLink)
                     .fixedSize()
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
@@ -110,8 +110,8 @@ struct UndoBar: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 6)
         .frame(minHeight: UndoBarSize.least)
-        .background(Color(red: 0.17, green: 0.17, blue: 0.18), in: RoundedRectangle(cornerRadius: 18))
-        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+        .background(PageColor.undoBar, in: RoundedRectangle(cornerRadius: Corner.undoBar))
+        .shadow(color: PageColor.undoBarShadow, radius: 8, y: 2)
         // Any larger, the bar would cover most of the page.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .accessibilityElement(children: .contain)

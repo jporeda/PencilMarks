@@ -21,13 +21,13 @@ private struct WaitOverlay: ViewModifier {
             .overlay {
                 if let words, isShown {
                     ZStack {
-                        Color.black.opacity(0.2).ignoresSafeArea()
+                        PageColor.waitDimming.ignoresSafeArea()
                         VStack(spacing: 16) {
                             ProgressView().controlSize(.large)
                             Text(words).font(.headline).multilineTextAlignment(.center)
                         }
                         .padding(24)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 20))
+                        .background(.regularMaterial, in: .rect(cornerRadius: Corner.waitBox))
                         .padding(40)
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isModal)

@@ -119,7 +119,7 @@ struct NamePage: View {
                         archivedRow(property, value: list.value(of: property.id, for: name) ?? "")
                     }
                 }
-                .background(PageColor.card, in: .rect(cornerRadius: 16))
+                .background(PageColor.card, in: .rect(cornerRadius: Corner.pageCard))
                 Text("Changes stay in this puzzle. These are not clues.").quietText()
             }
         }

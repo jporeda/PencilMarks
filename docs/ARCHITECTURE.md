@@ -380,7 +380,7 @@ and `+Check`. The rules and all wording are in `Core/`.
   its scroll position does too; the picture of a grid that slides goes to `LabeledGridLayout.everySection` meanwhile.
   `BoardScrollState` keeps where the whole grid was while one section shows.
 - **Choosing the names' angles.** `NameAnglesChoice` is whether the panel is open, and a finger on a slider. The angles are two optional numbers in the
-  app's settings (`NameAngles.topKey` and `sideKey`), and part of `PuzzleRoomRequest`. `PuzzleRoomCache` keeps `PuzzleRoom.Upright`, which is the
+  app's settings (`SavedSetting.topNamesAngle` and `sideNamesAngle`), and part of `PuzzleRoomRequest`. `PuzzleRoomCache` keeps `PuzzleRoom.Upright`, which is the
   same for every angle, and under a finger works out only the grid that shows where the buttons can't move (`WholeGridRoom.leaning`), so
   each step fits in a frame or two. All combinations are worked out when the finger lifts. `followsFinger` turns off the movements meanwhile.
 - **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
@@ -534,6 +534,19 @@ what the person sees.
 - A screen writes no time itself, also not `Animation.default`: the check of `.swift-layers` finds those that do.
 - Parts that move in one event have a number each. Their group says when different numbers would make them move apart.
 - A view that leaves fades as was decided when it was last drawn, so where it can't be known what makes it leave, one number serves both. Its comment says so.
+
+## Colors, corners and saved settings
+
+What several screens name but one file decides, as with the times:
+- **Colors:** `PageColor` for every page and `BoardColor` for the grid and its small maps, both in `Features/Style/`. A screen writes no color itself, neither
+  one of the system's by name nor how much shows through one of these. `.primary`, `.secondary`, `.tint` and materials are no colors in this sense. The colors of
+  icons are in `ItemIconTile.swift`, whose tile makes its own tints of them.
+- **Corners:** `Corner` in `Features/Style/`, by what has them. A small shape whose size changes works its corners out from that.
+- **Saved settings:** `SavedSetting` in `Core/` has the name of everything in `UserDefaults` and of what a window keeps (`SceneStorage`), and what is stored there.
+  `SavedSettingTests` holds each name to the letter, as people's choices are stored under them.
+
+An entry has one meaning and serves every place that means it. Two that mean different things stay two, also where they are equal. `.swift-layers` finds
+a color, a corner or a setting's name that is written elsewhere.
 
 ## Rules for screens
 

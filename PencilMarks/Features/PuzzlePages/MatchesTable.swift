@@ -177,7 +177,7 @@ private struct MatchButton: View {
                         .foregroundStyle(cell.isFromHelp ? PageColor.quietText : .primary)
                         .multilineTextAlignment(.leading)
                 } else {
-                    PageColor.quietText.opacity(0.5).frame(width: 34, height: 1)
+                    PageColor.noMatch.frame(width: 34, height: 1)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

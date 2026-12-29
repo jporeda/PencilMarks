@@ -74,7 +74,7 @@ struct ItemIconImage: View {
     let name: String
 
     var body: some View {
-        ItemIconTile(icon: icon, name: name, fontSize: 20, side: 40, corner: 10)
+        ItemIconTile(icon: icon, name: name, fontSize: 20, side: 40, corner: Corner.icon)
             .frame(width: 44, height: 44)
             .contentShape(.rect)
     }

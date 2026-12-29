@@ -16,7 +16,7 @@ struct SearchScreen: View {
     @Query private var folders: [FolderRecord]
     @Query private var puzzles: [PuzzleRecord]
     @Query private var tags: [TagRecord]
-    @SceneStorage(SearchMemory.key) private var saved: Data?
+    @SceneStorage(SavedSetting.search) private var saved: Data?
     @State private var memory: SearchMemory
     @State private var model: SearchModel?
     @State private var requests = OrganizeRequests()

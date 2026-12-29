@@ -33,14 +33,13 @@ struct SeriesPageSettings: DynamicProperty {
     @SceneStorage var ticked: IDSet
 
     init(seriesID: UUID) {
-        let id = seriesID.uuidString
-        _sort = AppStorage(wrappedValue: .lastWorkedOn, "puzzleSort.\(id)")
-        _showsFolders = AppStorage(wrappedValue: true, "showsFolders.\(id)")
-        _openFolders = AppStorage(wrappedValue: IDSet(), "openFolders.\(id)")
-        _openFinished = AppStorage(wrappedValue: IDSet(), "openFinished.\(id)")
-        _showsFinished = AppStorage(wrappedValue: false, "showsFinished.\(id)")
-        _isSelecting = SceneStorage(wrappedValue: false, "isSelecting.\(id)")
-        _ticked = SceneStorage(wrappedValue: IDSet(), "ticked.\(id)")
+        _sort = AppStorage(wrappedValue: .lastWorkedOn, SavedSetting.puzzleSort(series: seriesID))
+        _showsFolders = AppStorage(wrappedValue: true, SavedSetting.showsFolders(series: seriesID))
+        _openFolders = AppStorage(wrappedValue: IDSet(), SavedSetting.openFolders(series: seriesID))
+        _openFinished = AppStorage(wrappedValue: IDSet(), SavedSetting.openFinished(series: seriesID))
+        _showsFinished = AppStorage(wrappedValue: false, SavedSetting.showsFinished(series: seriesID))
+        _isSelecting = SceneStorage(wrappedValue: false, SavedSetting.isSelecting(series: seriesID))
+        _ticked = SceneStorage(wrappedValue: IDSet(), SavedSetting.ticked(series: seriesID))
     }
 }
 

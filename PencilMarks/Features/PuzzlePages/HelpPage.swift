@@ -56,7 +56,7 @@ struct HelpPage: View {
             HelpWaitingRow(isSlow: request.phase == .slow, cancel: cancel)
         } else {
             Button("Give Me a Hint", systemImage: "lightbulb", action: askForHint)
-                .buttonStyle(PageButtonStyle(kind: .white))
+                .buttonStyle(PageButtonStyle(kind: .card))
         }
     }
 
@@ -71,7 +71,7 @@ struct HelpPage: View {
             HelpWaitingRow(isSlow: request.phase == .slow, cancel: cancel)
         } else {
             Button("Check My Marks", systemImage: "magnifyingglass", action: check)
-                .buttonStyle(PageButtonStyle(kind: .white))
+                .buttonStyle(PageButtonStyle(kind: .card))
         }
     }
 

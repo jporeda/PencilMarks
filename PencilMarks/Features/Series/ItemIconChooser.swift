@@ -55,7 +55,7 @@ struct ItemIconChooser<Footer: View>: View {
                 .accessibilityLabel("Search icons")
         }
         .padding(10)
-        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+        .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
     }
 
     private var symbols: some View {
@@ -113,7 +113,7 @@ struct ItemIconChooser<Footer: View>: View {
             .fill(color.color)
             .frame(width: 34, height: 34)
             .overlay {
-                if isChosen { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white) }
+                if isChosen { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(PageColor.iconColorCheck) }
             }
             .frame(width: 44, height: 44)
             .overlay { Circle().strokeBorder(.tint, lineWidth: isChosen ? 3 : 0) }
@@ -121,7 +121,7 @@ struct ItemIconChooser<Footer: View>: View {
     }
 
     private func ring(isOn: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: isOn ? 3 : 0)
+        RoundedRectangle(cornerRadius: Corner.iconChoice).strokeBorder(.tint, lineWidth: isOn ? 3 : 0)
     }
 }
 

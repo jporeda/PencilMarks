@@ -33,15 +33,15 @@ struct PuzzleWorkspace: View {
     /// What the parts around the grid come for, which says how long they take.
     @State private var sectionComes = FadeIn.SectionComes.chosen
     @State private var wholeGridComes = FadeIn.WholeGridComes.zoomedOut
-    @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.atFirst()
+    @AppStorage(SavedSetting.wholeGridShows) private var labels = WholeGridLabels.atFirst()
     /// Whether one section has only icons beside its squares, or names too.
-    @AppStorage(WholeGridLabels.sectionKey) private var sectionShowsIcons = false
+    @AppStorage(SavedSetting.sectionShowsIcons) private var sectionShowsIcons = false
     /// Whether one section has its two categories' names at its edges.
-    @AppStorage(WholeGridLabels.titlesKey) private var sectionShowsTitles = true
+    @AppStorage(SavedSetting.sectionShowsTitles) private var sectionShowsTitles = true
     /// The angles that were chosen for the names of every puzzle, if any were.
-    @AppStorage(NameAngles.topKey) private var topAngle: Double?
-    @AppStorage(NameAngles.sideKey) private var sideAngle: Double?
-    @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
+    @AppStorage(SavedSetting.topNamesAngle) private var topAngle: Double?
+    @AppStorage(SavedSetting.sideNamesAngle) private var sideAngle: Double?
+    @AppStorage(SavedSetting.clueLines) private var clueLines = ClueLines.usual
     private let opensNotes: Bool
     @State private var hasOpenedNotes = false
     @State private var keyboardHeight: CGFloat = 0

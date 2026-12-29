@@ -63,7 +63,7 @@ struct UndoPreviewOutlines: View {
         ZStack(alignment: .topLeading) {
             ForEach(nextUndo.squares, id: \.self) { square in
                 if let frame = geometry.hit(for: square).flatMap(geometry.frame(of:)) {
-                    RoundedRectangle(cornerRadius: 3)
+                    RoundedRectangle(cornerRadius: Corner.undoneSquare)
                         .strokeBorder(PageColor.undo, lineWidth: line)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)

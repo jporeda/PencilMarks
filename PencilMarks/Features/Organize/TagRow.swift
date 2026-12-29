@@ -32,7 +32,7 @@ struct TagRow: View {
         _chosen = chosen
         self.onOpen = onOpen
         self.onDone = onDone
-        _kept = AppStorage(wrappedValue: KeptTagOrder(), "tagOrder.\(seriesID?.uuidString ?? "all")")
+        _kept = AppStorage(wrappedValue: KeptTagOrder(), SavedSetting.tagOrder(series: seriesID))
     }
 
     var body: some View {

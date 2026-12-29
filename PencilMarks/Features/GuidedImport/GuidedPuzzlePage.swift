@@ -70,7 +70,7 @@ private struct GuidedNameField: View {
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 50)
-        .background(PageColor.card, in: .rect(cornerRadius: 25))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedLargeCard))
         .padding(.horizontal, GuidedSize.margin)
         .onChange(of: isTyping) { _, isTyping in
             if !isTyping { typed = nil }
@@ -149,7 +149,7 @@ struct GuidedPuzzleRowView: View {
 
     private func badge(_ text: Text, isNow: Bool) -> some View {
         text.font(.footnote.weight(.bold))
-            .foregroundStyle(isNow ? Color.white : PageColor.quietText)
+            .foregroundStyle(isNow ? PageColor.solidText : PageColor.quietText)
             .frame(width: 28, height: 28)
             .background(isNow ? PageColor.solid : Color.clear, in: .circle)
             .overlay { Circle().strokeBorder(isNow ? PageColor.solid : PageColor.quietText, lineWidth: 2) }

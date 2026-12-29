@@ -11,12 +11,8 @@ struct NameAngles: Equatable, Hashable {
     /// From level, for the names beside the rows.
     var side: CGFloat?
 
+    /// Nothing is remembered until a person chooses, so that who never does gets what later versions find best.
     static let best = NameAngles()
-
-    /// Where each is remembered for every puzzle. Nothing is there until a person chooses, so that who never does
-    /// gets what later versions find best.
-    static let topKey = "nameAngleTop"
-    static let sideKey = "nameAngleSide"
 
     subscript(edge: NameLean.Edge) -> CGFloat? {
         get { edge == .top ? top : side }

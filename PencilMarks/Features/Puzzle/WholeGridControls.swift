@@ -91,8 +91,8 @@ struct ChooseSectionButton: View {
             Group { if isOn { choosing } else { zoom } }
                 .padding(ZoomWords.around)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .foregroundStyle(isOn ? Color.white : isOff ? PageColor.off : PageColor.link)
-                .background(isOn ? PageColor.solid : isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: 10))
+                .foregroundStyle(isOn ? PageColor.solidText : isOff ? PageColor.off : PageColor.link)
+                .background(isOn ? PageColor.solid : isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: Corner.zoomButton))
                 .contentShape(RestingShape(place: restingPlace))
         }
         .buttonStyle(ControlButtonStyle())
@@ -132,7 +132,7 @@ struct ChooseSectionButton: View {
             Text(ZoomWords.cancel).font(Font(words.cancelFont)).lineLimit(1).fixedSize()
                 .foregroundStyle(PageColor.solid)
                 .frame(width: words.pill.width, height: words.pill.height)
-                .background(.white, in: .capsule)
+                .background(PageColor.cancelOnSolid, in: .capsule)
         }
     }
 

@@ -60,7 +60,7 @@ private struct PressedSquares: View {
     var body: some View {
         let frames = (touch.press?.run ?? []).compactMap { geometry.hit(for: $0) }.compactMap(geometry.frame(of:))
         Path { path in frames.forEach { path.addRect($0) } }
-            .fill(BoardColor.blue.opacity(0.25))
+            .fill(BoardColor.pressedSquares)
             .allowsHitTesting(false)
     }
 }

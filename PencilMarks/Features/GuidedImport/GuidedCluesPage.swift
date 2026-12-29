@@ -77,7 +77,7 @@ struct GuidedCluesTextPage: View {
                 .focused($isTyping)
                 .scrollContentBackground(.hidden)
                 .padding(8)
-                .background(PageColor.card, in: .rect(cornerRadius: 16))
+                .background(PageColor.card, in: .rect(cornerRadius: Corner.pageCard))
                 .padding(.horizontal, GuidedSize.margin)
                 .accessibilityLabel("The clues")
             Text(ClueCount.words(model.work.clues.texts) + " found. Statements come after a line that says Statements.")

@@ -12,7 +12,7 @@ struct PencilMarksApp: App {
     /// Whether the store is in iCloud, for the home screen's Options.
     private let cloud: CloudStatus
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(Appearance.key) private var appearance = Appearance.usual
+    @AppStorage(SavedSetting.appearance) private var appearance = Appearance.usual
 
     init() {
         store = Result {

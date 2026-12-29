@@ -112,7 +112,7 @@ struct ImportPuzzleScreen: View {
                 }
             }
             .overlay {
-                if isCheckingCards { cards.background(Color(.systemGroupedBackground)) }
+                if isCheckingCards { cards.background(PageColor.page) }
             }
             .alert(isCheckingCards || !model.hasEdits ? "Discard what was read?" : "Discard your changes to the text?", isPresented: isAskingToDiscard) {
                 Button(isCheckingCards || !model.hasEdits ? "Discard" : "Discard Changes", role: .destructive) { performDiscard() }

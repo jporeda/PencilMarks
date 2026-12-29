@@ -163,7 +163,7 @@ struct ArchiveScreen: View {
         Button("Bring Back") { bringBackChosen(ids, in: shown) }
             .buttonStyle(ArchiveBarButtonStyle(color: PageColor.link))
         Button("Delete Forever", role: .destructive) { requests.deleting = shown.selection(of: ids) }
-            .buttonStyle(ArchiveBarButtonStyle(color: .red))
+            .buttonStyle(ArchiveBarButtonStyle(color: PageColor.delete))
     }
 }
 

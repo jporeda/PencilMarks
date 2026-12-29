@@ -135,7 +135,7 @@ private struct PuzzleFolderRow: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
                 .frame(minHeight: 44)
-                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 22))
+                .background(PageColor.smallButton, in: .rect(cornerRadius: Corner.placeButton))
                 .contentShape(.rect)
             }
             .accessibilityLabel("Put it in")

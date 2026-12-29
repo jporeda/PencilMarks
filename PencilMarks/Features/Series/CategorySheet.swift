@@ -139,7 +139,7 @@ struct CategorySheet: View {
                     Label {
                         Text("Saved. Everything here is kept as you add it.")
                     } icon: {
-                        Image(systemName: "checkmark.circle").foregroundStyle(.green)
+                        Image(systemName: "checkmark.circle").foregroundStyle(PageColor.check)
                     }
                 } else {
                     Text("Still saved as “\(saved.name)”.")

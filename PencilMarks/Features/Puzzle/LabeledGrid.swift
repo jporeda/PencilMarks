@@ -198,7 +198,7 @@ private struct LabeledGridTitleButtons: View {
 /// Tints the band beside a section while its title is pressed.
 private struct TitleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.background(PageColor.link.opacity(configuration.isPressed ? 0.25 : 0), in: .rect(cornerRadius: 6))
+        configuration.label.background(BoardColor.pressedName.opacity(configuration.isPressed ? 1 : 0), in: .rect(cornerRadius: Corner.gridTitle))
     }
 }
 

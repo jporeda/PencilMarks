@@ -8,9 +8,8 @@ extension MarkedText {
         pieces.reduce(into: AttributedString()) { text, piece in
             var part = AttributedString(piece.text)
             if piece.isMarked {
-                part.backgroundColor = Color(red: 1, green: 0.88, blue: 0.48)
-                // The yellow is the same in dark mode, so the letters on it are always black.
-                part.foregroundColor = .black
+                part.backgroundColor = PageColor.found
+                part.foregroundColor = PageColor.foundText
                 part.inlinePresentationIntent = .stronglyEmphasized
             }
             text += part

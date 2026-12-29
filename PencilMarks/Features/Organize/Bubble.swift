@@ -30,7 +30,7 @@ struct Bubble: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.subheadline)
-            .foregroundStyle(mark == .all ? Color.white : isButton ? PageColor.link : Color.primary)
+            .foregroundStyle(mark == .all ? PageColor.solidText : isButton ? PageColor.link : Color.primary)
             .padding(.leading, 14)
             .padding(.trailing, canBeMarked ? max(14, badge.width - badge.overhang + 2) : 14)
             .padding(.vertical, 6)
@@ -51,11 +51,11 @@ struct Bubble: View {
     /// How wide the badge is, and how much of that is past the bubble's edge.
     private var badge: (width: CGFloat, overhang: CGFloat) { (min(badgeSize, 40), 5) }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Corner.tag) }
 
     private var edge: Color {
         if mark == .all { return PageColor.solid }
-        return isButton || mark == .some ? PageColor.link : Color(.separator)
+        return isButton || mark == .some ? PageColor.link : PageColor.tagEdge
     }
 
     @ViewBuilder private var badgeCircle: some View {

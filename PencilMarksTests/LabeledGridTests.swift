@@ -39,10 +39,10 @@ struct LabeledGridTests {
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(WholeGridLabels.atFirst(in: defaults) == .titles)
         for (word, labels) in [("none", WholeGridLabels.titles), ("icons", [.titles, .icons]), ("names", [.titles, .names]), ("other", .titles)] {
-            defaults.set(word, forKey: WholeGridLabels.earlierKey)
+            defaults.set(word, forKey: SavedSetting.earlierWholeGridShows)
             #expect(WholeGridLabels.atFirst(in: defaults) == labels)
         }
-        #expect(WholeGridLabels.key != WholeGridLabels.earlierKey, "a number there would mean nothing to the earlier version")
+        #expect(SavedSetting.wholeGridShows != SavedSetting.earlierWholeGridShows, "a number there would mean nothing to the earlier version")
         #expect(WholeGridLabels(rawValue: 12) == .names, "what a later version adds is left out")
     }
 

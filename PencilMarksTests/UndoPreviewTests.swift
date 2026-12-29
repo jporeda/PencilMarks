@@ -117,8 +117,8 @@ struct UndoPreviewTests {
         func contrast(_ one: [CGFloat], _ other: [CGFloat]) -> CGFloat {
             (max(light(one), light(other)) + 0.05) / (min(light(one), light(other)) + 0.05)
         }
-        let undo = parts(PageColor.undo), paper = parts(BoardColor.paper), wash = CGFloat(BoardPainter.wrongWash)
-        let wrong: [CGFloat] = zip(parts(.red), paper).map { $0 * wash + $1 * (1 - wash) }
+        let undo = parts(PageColor.undo), paper = parts(BoardColor.paper), wash = CGFloat(BoardColor.wrongShare)
+        let wrong: [CGFloat] = zip(parts(BoardColor.wrong), paper).map { $0 * wash + $1 * (1 - wash) }
         #expect(contrast(undo, paper) >= 3 && contrast(undo, wrong) >= 3)
         #expect(contrast(undo, parts(PageColor.undoText)) >= 4.5)
     }

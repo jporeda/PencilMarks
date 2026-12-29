@@ -23,7 +23,7 @@ struct GuidedBarButton: View {
     var body: some View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold))
-                .foregroundStyle(isMain ? Color.white : Color.primary)
+                .foregroundStyle(isMain ? PageColor.solidText : Color.primary)
                 .fixedSize()
                 .padding(.horizontal, 14)
                 .frame(minHeight: 38)
@@ -174,7 +174,7 @@ struct GuidedDockView: View {
                 Text(button.title).lineLimit(1).minimumScaleFactor(0.7)
             }
             .font(isMain ? .body.weight(.semibold) : .callout.weight(.semibold))
-            .foregroundStyle(isMain ? Color.white : PageColor.link)
+            .foregroundStyle(isMain ? PageColor.solidText : PageColor.link)
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity)
             .frame(height: isMain ? GuidedSize.mainButton : GuidedSize.smallButton)
@@ -194,8 +194,8 @@ struct GuidedCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(PageColor.card, in: .rect(cornerRadius: 22))
-            .clipShape(.rect(cornerRadius: 22))
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedCard))
+            .clipShape(.rect(cornerRadius: Corner.guidedCard))
             .padding(.horizontal, GuidedSize.margin)
     }
 }
@@ -233,11 +233,11 @@ struct GuidedPill: View {
     var body: some View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold))
-                .foregroundStyle(isMain ? Color.white : PageColor.link)
+                .foregroundStyle(isMain ? PageColor.solidText : PageColor.link)
                 .fixedSize()
                 .padding(.horizontal, 14)
                 .frame(minHeight: isMain ? 40 : 36)
-                .background(isMain ? PageColor.solid : Color(.tertiarySystemFill), in: .capsule)
+                .background(isMain ? PageColor.solid : PageColor.smallButton, in: .capsule)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }

@@ -33,7 +33,7 @@ struct NamesButton: View {
                 .foregroundStyle(areShown ? PageColor.shownText : PageColor.link)
                 .controlBackground(areShown ? PageColor.shown : PageColor.card, isLarge: false)
                 // An outline, so that being on doesn't depend on a shade of color.
-                .overlay { if areShown { RoundedRectangle(cornerRadius: 10).strokeBorder(isOff ? PageColor.off : PageColor.shownText, lineWidth: 2) } }
+                .overlay { if areShown { RoundedRectangle(cornerRadius: Corner.namesButton).strokeBorder(isOff ? PageColor.off : PageColor.shownText, lineWidth: 2) } }
                 .padding(EdgeInsets(top: shown.minY - touch.minY, leading: shown.minX, bottom: touch.maxY - shown.maxY, trailing: touch.maxX - shown.maxX))
                 .contentShape(Rectangle())
         }

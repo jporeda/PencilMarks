@@ -71,7 +71,7 @@ struct OrganizeSheet<Content: View>: View {
 
     private var button: some View {
         Button(closing == .done ? "Done" : "Cancel") { dismiss() }
-            .buttonStyle(PageButtonStyle(kind: .white, isWide: false))
+            .buttonStyle(PageButtonStyle(kind: .card, isWide: false))
             .fixedSize()
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }

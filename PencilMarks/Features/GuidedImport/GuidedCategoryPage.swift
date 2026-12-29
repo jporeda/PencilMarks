@@ -55,7 +55,7 @@ struct GuidedCategoryContent: View {
             }
             .padding(.horizontal, 20)
             .frame(minHeight: 50)
-            .background(PageColor.card, in: .rect(cornerRadius: 25))
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedLargeCard))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -73,7 +73,7 @@ struct GuidedCategoryContent: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
-        .background(PageColor.card, in: .rect(cornerRadius: 22))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedCard))
         .padding(.horizontal, GuidedSize.margin)
     }
 
@@ -288,9 +288,9 @@ struct GuidedItemRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 if let status {
                     Text(status).font(.footnote.weight(.semibold))
-                        .foregroundStyle(status == "New" ? Color(red: 0.04, green: 0.42, blue: 0.18) : PageColor.quietText)
+                        .foregroundStyle(status == "New" ? PageColor.newBadgeText : PageColor.quietText)
                         .padding(.horizontal, 7).padding(.vertical, 1)
-                        .background(status == "New" ? Color(red: 0.87, green: 0.95, blue: 0.89) : Color.clear, in: .rect(cornerRadius: 9))
+                        .background(status == "New" ? PageColor.newBadge : Color.clear, in: .rect(cornerRadius: Corner.badge))
                 }
                 switch end {
                 case .none: EmptyView()
@@ -321,7 +321,7 @@ struct GuidedItemIcon: View, Equatable {
     let name: String
 
     var body: some View {
-        ItemIconTile(icon: icon, name: name, fontSize: 18, side: 36, corner: 10)
+        ItemIconTile(icon: icon, name: name, fontSize: 18, side: 36, corner: Corner.icon)
             .accessibilityHidden(true)
     }
 }

@@ -31,7 +31,7 @@ struct ClueBox: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(.rect(cornerRadius: 16))
+        .clipShape(.rect(cornerRadius: Corner.clueBox))
         .nothingToPasteAlert(isPresented: $isPasteEmpty)
     }
 }
@@ -94,7 +94,7 @@ private struct AllCluesButton: View {
                 .foregroundStyle(isOff ? PageColor.off : PageColor.link)
                 .padding(.horizontal, 14)
                 .frame(height: 36)
-                .background(isOff ? PageColor.offBack : PageColor.soft, in: .rect(cornerRadius: 12))
+                .background(isOff ? PageColor.offBack : PageColor.soft, in: .rect(cornerRadius: Corner.clueButton))
                 .frame(height: ClueBoxMetrics.button)
                 .contentShape(Rectangle())
         }

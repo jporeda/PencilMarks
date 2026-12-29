@@ -50,7 +50,7 @@ struct ClueDoneButton: View {
                 Text("Done")
             }
         }
-        .buttonStyle(PageButtonStyle(kind: isDone ? .solid : .white, isWide: isWide))
+        .buttonStyle(PageButtonStyle(kind: isDone ? .solid : .card, isWide: isWide))
         .changesPuzzle(session)
         .accessibilityAddTraits(isDone ? [.isSelected] : [])
     }

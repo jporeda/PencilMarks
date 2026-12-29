@@ -61,12 +61,12 @@ struct StaircasePicture: View {
                         context.fill(Path(roundedRect: middle, cornerRadius: min(middle.width, middle.height) / 4), with: .color(PageColor.crossing))
                     }
                 } else if crossing.contains(section) {
-                    context.fill(box, with: .color(PageColor.crossing.opacity(0.35)))
+                    context.fill(box, with: .color(BoardColor.mapCrossing))
                     context.stroke(box, with: .color(PageColor.crossing), lineWidth: 3)
                 } else if highlighted.contains(section) {
                     context.stroke(box, with: .color(PageColor.readingEdge), lineWidth: 3)
                 } else {
-                    context.stroke(box, with: .color(PageColor.quietText.opacity(0.6)), lineWidth: 1)
+                    context.stroke(box, with: .color(BoardColor.mapLine), lineWidth: 1)
                 }
             }
         }
@@ -109,7 +109,7 @@ struct StaircaseCornerMap: View {
                 }
         }
         .padding(8)
-        .background(isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: 12))
+        .background(isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: Corner.cornerMap))
         .saturation(isOff ? 0 : 1)
         .allowsHitTesting(!isOff)
         .accessibilityElement(children: .ignore)

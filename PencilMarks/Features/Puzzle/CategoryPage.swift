@@ -99,7 +99,7 @@ struct CategoryPage: View {
     private func card(_ facts: CategoryFacts, of item: ItemRef, icon: ItemIcon, scale: CGFloat) -> some View {
         let size = wordSize * scale, side = iconSide * scale
         let words = HStack(alignment: .top, spacing: 12) {
-            ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: 9 * scale).accessibilityHidden(true)
+            ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: Corner.categoryIcon * scale).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(facts.item).font(.system(size: size, weight: .semibold)).fixedSize(horizontal: false, vertical: true).frame(minHeight: side)
                 ForEach(facts.values, id: \.self) { value in
@@ -121,7 +121,7 @@ struct CategoryPage: View {
         }
         .frame(maxHeight: .infinity)
         .foregroundStyle(Color.primary)
-        .background(PageColor.card, in: .rect(cornerRadius: 16))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.pageCard))
     }
 
     /// The pencil at a card's right end, as high as its first line with the space around it, so the card is no higher for it.
@@ -164,7 +164,7 @@ struct CategoryPage: View {
     private func step(_ title: String, symbol: String, by step: Int) -> some View {
         let next = (index + step + categories.count) % categories.count
         return Button { index = next } label: { Image(systemName: symbol).font(.system(size: 20, weight: .bold)) }
-            .buttonStyle(PageButtonStyle(kind: .white))
+            .buttonStyle(PageButtonStyle(kind: .card))
             .accessibilityLabel(title)
             .accessibilityValue(categories[next].name)
     }

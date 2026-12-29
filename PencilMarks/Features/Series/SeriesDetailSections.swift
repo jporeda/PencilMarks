@@ -165,7 +165,7 @@ struct SeriesGuideSections: View {
             Text(guide.progressText).font(.subheadline.weight(.bold))
             HStack(spacing: 6) {
                 ForEach(0..<SeriesSetupGuide.neededCount, id: \.self) { part in
-                    Capsule().fill(part < guide.readyCount ? Color.green : Color(.systemFill)).frame(height: 8)
+                    Capsule().fill(part < guide.readyCount ? PageColor.stepDone : PageColor.stepToDo).frame(height: 8)
                 }
             }
             .accessibilityHidden(true)

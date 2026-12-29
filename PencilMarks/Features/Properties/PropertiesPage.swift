@@ -16,7 +16,7 @@ struct PropertiesPage: View {
     @State private var entry = AddingEntry()
     @State private var opened: ItemProperty?
     @State private var failure: String?
-    @AppStorage(RemovedSuggestions.storageKey) private var removed = RemovedSuggestions()
+    @AppStorage(SavedSetting.removedSuggestions) private var removed = RemovedSuggestions()
     /// The suggestions just removed, for Undo.
     @State private var removal: SuggestionRemoval?
     @FocusState private var isTyping: Bool

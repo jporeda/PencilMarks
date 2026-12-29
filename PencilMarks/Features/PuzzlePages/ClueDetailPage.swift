@@ -75,7 +75,7 @@ struct ClueDetailPage: View {
                     .accessibilityLabel("Note: \(clue.note)")
             }
             Button(clue.note.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text") { isEditingNote = true }
-                .buttonStyle(PageButtonStyle(kind: .white))
+                .buttonStyle(PageButtonStyle(kind: .card))
                 .changesPuzzle(session)
         }
     }
@@ -87,10 +87,10 @@ struct ClueDetailPage: View {
                 session.read(shortcut.clueID)
                 onClose()
             }
-            .buttonStyle(PageButtonStyle(kind: .white))
+            .buttonStyle(PageButtonStyle(kind: .card))
         }
-        Button("All Clues") { onOpenAllClues(.clues) }.buttonStyle(PageButtonStyle(kind: .white))
-        Button("Matches") { onOpenAllClues(.matches) }.buttonStyle(PageButtonStyle(kind: .white))
-        Button("Notes") { onOpenAllClues(.notes) }.buttonStyle(PageButtonStyle(kind: .white))
+        Button("All Clues") { onOpenAllClues(.clues) }.buttonStyle(PageButtonStyle(kind: .card))
+        Button("Matches") { onOpenAllClues(.matches) }.buttonStyle(PageButtonStyle(kind: .card))
+        Button("Notes") { onOpenAllClues(.notes) }.buttonStyle(PageButtonStyle(kind: .card))
     }
 }
