@@ -206,7 +206,7 @@ extension GuidedImport {
         switch nextStep(lists: lists) {
         case .decide(let page): .unknownPage(page)
         case .check(let id): category(id)?.openQuestion == nil ? .category(id) : .question(id)
-        case .fix, .photo, .clues, .save: .puzzle
+        case .fix, .photo, .clues, .statements, .save: .puzzle
         }
     }
 }

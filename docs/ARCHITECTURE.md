@@ -752,7 +752,10 @@ and from New Puzzle with "Start Over with Photos".
 
 - `GuidedImport` (`Core/GuidedImport.swift`, `Core/GuidedImportReady.swift`) is the unfinished puzzle
   of one series, as a value: name, folder, categories, clues, the photos that wait and the page
-  that is open. `blocks(lists:)` says what stops saving and `nextStep(lists:)` what comes next.
+  that is open. `blocks(lists:)` says what stops saving and `nextStep(lists:)` what comes next:
+  the categories, the clues, the statements. The person can go to the clues from the first category; what is
+  left of the categories then comes after the statements. `CategoryImport.skipQuestions(from:lists:)` goes on
+  without answers: values stay blank, and only a name with nothing read is still asked for.
 - `GuidedCategory` is one category: what was read (`CategoryImport`, which the category import in
   the typing form uses too), ticks, items left out, and the choices made where the series says
   something else. `GuidedDifference` has no choice until the person makes one, and

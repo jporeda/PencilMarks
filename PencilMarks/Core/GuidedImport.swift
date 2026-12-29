@@ -278,18 +278,24 @@ struct GuidedImport: Codable, Hashable, Sendable {
         fillName()
     }
 
-    /// Whether the person can go on to the clues: from the third category, with nothing left to check or read.
-    var canGoToClues: Bool {
-        inPuzzle.count >= GridDefinition.categoryCountRange.lowerBound && checking.isEmpty && waiting.isEmpty && unknownPages.isEmpty
-    }
+    /// Whether the person can go on to the clues: from the first category, also with one still to check. What is
+    /// left of the categories is asked for after the clues and the statements.
+    var canGoToClues: Bool { !categories.isEmpty && waiting.isEmpty && unknownPages.isEmpty }
 
-    /// "No, Go to Clues": no more categories are asked for.
+    /// "No, Go to Clues": the clues come next, whatever is left of the categories.
     mutating func goToClues() {
         if canGoToClues, clues.state == .notYet { clues.state = .asked }
     }
 
     mutating func useClues() { clues.state = .used }
     mutating func skipClues() { clues.state = .skipped }
+    mutating func skipStatements() { clues.skipsStatements = true }
+
+    /// Opens the clues' text at a line that says Statements, to type them under it.
+    mutating func typeStatements() {
+        clues.addStatementsHeading()
+        place = .cluesText
+    }
 
     /// The clues that still have a name which was in the puzzle and isn't now, such as one
     /// corrected or unticked since. A name counts only as whole words, and the longest name
@@ -312,9 +318,14 @@ struct GuidedImport: Codable, Hashable, Sendable {
     /// asked for go to the clues when the photo is one of several, and are asked about otherwise.
     mutating func take(_ read: GuidedRead, for photo: GuidedPhoto, lists: [SeriesList]) -> GuidedTaken {
         waiting.removeAll { $0.id == photo.id }
-        if photo.purpose == .clues || photo.purpose == .cluesAgain {
+        if photo.purpose.isForClues {
             guard !read.text.trimmed.isEmpty else { return .noWords }
-            takeClues(read.text, replacing: photo.purpose == .cluesAgain)
+            if photo.purpose == .statements {
+                clues.takeStatements(read.text)
+                fillName()
+            } else {
+                takeClues(read.text, replacing: photo.purpose == .cluesAgain)
+            }
             return .clues(count: clues.texts.count)
         }
         switch read.kind(lists: lists) {

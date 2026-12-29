@@ -48,6 +48,7 @@ struct CardImportView: View {
                                    onBack: answered == 0 ? nil : { answered -= 1 },
                                    laterName: laterName(for: question),
                                    onLeaveOut: { found.leaveOut(question.subject) },
+                                   onSkip: found.canSkipQuestions(from: answered) ? { found.skipQuestions(from: answered, lists: lists) } : nil,
                                    onNext: { answered += 1 })
                     .id(question.id)
             } else {

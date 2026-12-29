@@ -150,6 +150,9 @@ struct GuidedCategory: Codable, Hashable, Identifiable, Sendable {
     /// Answers a question, or corrects the same words later.
     mutating func setText(_ text: String, for subject: CategoryImport.Question.Subject) { found[subject] = text }
 
+    /// Goes on without answering the questions that are left (`CategoryImport.skipQuestions(from:lists:)`).
+    mutating func skipQuestions(lists: [SeriesList]) { found.skipQuestions(from: answered, lists: lists) }
+
     /// Leaves out what a question is about. An item keeps its row (`leaveOut(_:)`).
     mutating func leaveOut(_ subject: CategoryImport.Question.Subject) {
         if case .item(let id) = subject { return leaveOut(id) }

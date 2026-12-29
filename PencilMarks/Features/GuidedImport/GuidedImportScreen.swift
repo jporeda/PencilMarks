@@ -109,7 +109,8 @@ struct GuidedImportScreen: View {
                 puzzlePage
             case .question(let id):
                 if let category = model.work.category(id), let question = category.openQuestion {
-                    GuidedQuestionPage(model: model, category: category, question: question, onStartOver: { perform(.startOver) }).id(question.id)
+                    GuidedQuestionPage(model: model, category: category, question: question, onStartOver: { perform(.startOver) },
+                                       onClues: model.work.canGoToClues ? { perform(.goToClues) } : nil).id(question.id)
                 }
             case .category(let id), .editItem(let id, _):
                 categoryPage(id)
@@ -138,8 +139,7 @@ struct GuidedImportScreen: View {
     /// The puzzle page, or, after a photo that gave nothing to check, what to do about that.
     @ViewBuilder private var puzzlePage: some View {
         if let nothing = model.readProblem {
-            let isClues = nothing.purpose == .clues || nothing.purpose == .cluesAgain
-            GuidedPage(bar: bar(isClues ? "Clues" : "Category \(model.work.categories.count + 1)", back: .puzzle),
+            GuidedPage(bar: bar(nothing.purpose == .statements ? "Statements" : nothing.purpose.isForClues ? "Clues" : "Category \(model.work.categories.count + 1)", back: .puzzle),
                        fileProblem: model.fileProblem, dock: .make(for: .puzzle, facts), perform: perform, onStartOver: startOver) {
                 GuidedNotice.nothingRead(reason: nothing.reason)
             }
@@ -198,6 +198,8 @@ struct GuidedImportScreen: View {
                 $0.place = hasClues ? .clues : .puzzle
             }
         case .skipClues: model.change { $0.skipClues() }
+        case .skipStatements: model.change { $0.skipStatements() }
+        case .typeStatements: model.change { $0.typeStatements() }
         case .useClues:
             model.change {
                 $0.useClues()
@@ -275,7 +277,7 @@ struct GuidedImportScreen: View {
     /// page of clues are waited for on the puzzle page, so that is where the person is when
     /// the camera is closed without a photo, or can't be used.
     private func goWhereItIsRead(_ purpose: GuidedPhotoPurpose) {
-        if purpose == .category || (purpose == .clues && model.work.shownPlace != .clues) { show(.puzzle) }
+        if purpose == .category || purpose == .statements || (purpose == .clues && model.work.shownPlace != .clues) { show(.puzzle) }
     }
 
     private func takePhoto(_ purpose: GuidedPhotoPurpose) {

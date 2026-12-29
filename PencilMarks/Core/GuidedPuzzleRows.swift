@@ -1,5 +1,5 @@
 // The rows of the guided photo import's puzzle page: one for each category
-// there is or may come, and one for the clues. Pure rules.
+// there is or may come, one for the clues and one for the statements. Pure rules.
 
 import Foundation
 
@@ -50,11 +50,12 @@ struct GuidedPuzzleRow: Hashable, Identifiable, Sendable {
 
 extension GuidedImport {
     /// The puzzle page's rows: the categories in their order, the ones that may still come
-    /// up to the three a puzzle needs, and the clues.
+    /// up to the three a puzzle needs, the clues and the statements.
     func puzzleRows(lists: [SeriesList]) -> [GuidedPuzzleRow] {
         var rows = categories.enumerated().map { index, category in row(for: category, number: index + 1) }
         var number = categories.count + 1
         let range = GridDefinition.categoryCountRange
+        let step = nextStep(lists: lists)
         let photos = waiting.count { $0.purpose == .category }
         if photos > 0 {
             rows.append(.init(id: "reading", mark: .reading(number), title: "Category \(number)",
@@ -65,7 +66,7 @@ extension GuidedImport {
             rows.append(.init(id: "next", mark: .now(asked), title: "Is there a category \(asked)?",
                               pill: .init(title: "No, Go to Clues", action: .goToClues), spoken: "Category \(asked), next. Is there a category \(asked)?"))
             number += 1
-        } else if clues.state == .notYet, checking.isEmpty, number <= range.upperBound {
+        } else if checking.isEmpty, number <= range.upperBound, step == .photo(category: number) {
             rows.append(.init(id: "next", mark: .now(number), title: "Category \(number)",
                               detail: number == 1 ? "People, places, things and so on" : "", spoken: "Category \(number), next"))
             number += 1
@@ -73,14 +74,16 @@ extension GuidedImport {
         if number <= range.lowerBound {
             rows += (number...range.lowerBound).map { .init(id: "later \($0)", mark: .later($0), title: "Category \($0)", spoken: "Category \($0), later") }
         }
-        return rows + [cluesRow]
+        return rows + [cluesRow, statementsRow]
     }
 
     private func row(for category: GuidedCategory, number: Int) -> GuidedPuzzleRow {
         let label = label(for: category.id)
         guard category.isIn else {
             let place: GuidedPlace = category.openQuestion == nil ? .category(category.id) : .question(category.id)
-            return .init(id: category.id.uuidString, mark: .now(number), title: label, detail: "To check",
+            // Left for after the clues and the statements, it isn't what comes next.
+            let isNext = clues.state == .notYet || clues.isDecided && clues.isStatementsDecided
+            return .init(id: category.id.uuidString, mark: isNext ? .now(number) : .later(number), title: label, detail: "To check",
                          action: .open(place), spoken: "\(label), to check")
         }
         let names = category.tickedNames
@@ -92,10 +95,12 @@ extension GuidedImport {
     }
 
     private var cluesRow: GuidedPuzzleRow {
-        let count = clues.texts.count
+        // Statements have a row of their own.
+        let own = clues.texts.filter { Clue.statementWords(of: $0) == nil }, texts = own.isEmpty ? clues.texts : own
+        let count = texts.count
         let stale = staleNames
         let warning = stale.first.map { stale.count == 1 ? $0.text : "\($0.text), and \(stale.count - 1) more" }
-        let counted = ClueCount.words(clues.texts)
+        let counted = ClueCount.words(texts)
         if count > 0 {
             let isDone = clues.isDecided
             return .init(id: "clues", mark: isDone ? .done : .cluesNow, title: "Clues", detail: isDone ? counted : "\(counted), to check",
@@ -104,7 +109,9 @@ extension GuidedImport {
         }
         switch clues.state {
         case .notYet:
-            return .init(id: "clues", mark: .cluesLater, title: "Clues", detail: "After the last category", spoken: "Clues, after the last category")
+            return .init(id: "clues", mark: .cluesLater, title: "Clues", detail: "After the last category",
+                         pill: canGoToClues && checking.isEmpty && categoryAskedFor == nil ? .init(title: "Go to Clues", action: .goToClues) : nil,
+                         spoken: "Clues, after the last category")
         case .asked:
             return .init(id: "clues", mark: .cluesNow, title: "Clues", detail: "Can be added later",
                          pill: .init(title: "Skip Clues", action: .skipClues), spoken: "Clues, next. They can be added later.")
@@ -112,5 +119,23 @@ extension GuidedImport {
             return .init(id: "clues", mark: .done, title: "Clues", detail: "None. They can be added later.",
                          action: .open(.clues), spoken: "Clues, none. They can be added later.")
         }
+    }
+
+    private var statementsRow: GuidedPuzzleRow {
+        let texts = clues.texts.filter { Clue.statementWords(of: $0) != nil }
+        if !texts.isEmpty {
+            let isDone = clues.isDecided, counted = ClueCount.words(texts)
+            return .init(id: "statements", mark: isDone ? .done : .cluesLater, title: "Statements", detail: isDone ? counted : "\(counted), to check",
+                         action: .open(.clues), spoken: "Statements, \(isDone ? "done" : "to check"), \(counted)")
+        }
+        if clues.skipsStatements == true {
+            return .init(id: "statements", mark: .done, title: "Statements", detail: "None. They can be added later.",
+                         action: .open(.clues), spoken: "Statements, none. They can be added later.")
+        }
+        guard clues.isDecided else {
+            return .init(id: "statements", mark: .cluesLater, title: "Statements", detail: "After the clues", spoken: "Statements, after the clues")
+        }
+        return .init(id: "statements", mark: .cluesNow, title: "Statements", detail: "If the puzzle has any",
+                     pill: .init(title: "No Statements", action: .skipStatements), spoken: "Statements, next, if the puzzle has any")
     }
 }

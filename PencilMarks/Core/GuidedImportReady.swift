@@ -35,6 +35,7 @@ enum GuidedStep: Hashable, Sendable {
     /// Take a photo of the category with this number, from 1.
     case photo(category: Int)
     case clues
+    case statements
     case save
 }
 
@@ -102,14 +103,16 @@ extension GuidedImport {
     }
 
     /// What the puzzle page's main button does. A category is asked for until the sixth, or
-    /// until the person goes on to the clues.
+    /// until the person goes on to the clues. Then come the statements, and then what is left of the categories.
     func nextStep(lists: [SeriesList]) -> GuidedStep {
         if let page = unknownPages.first { return .decide(page.id) }
+        if clues.state == .asked { return .clues }
+        if clues.isDecided, !clues.isStatementsDecided { return .statements }
         if let waiting = checking.first { return .check(waiting.id) }
         if let wrong = inPuzzle.first(where: { problem(with: $0.id) != nil }) { return .fix(wrong.id) }
-        if clues.isDecided { return .save }
-        let isFull = inPuzzle.count >= GridDefinition.categoryCountRange.upperBound
-        return clues.state == .asked || isFull ? .clues : .photo(category: inPuzzle.count + 1)
+        let count = inPuzzle.count, range = GridDefinition.categoryCountRange
+        if clues.isDecided { return count < range.lowerBound ? .photo(category: count + 1) : .save }
+        return count >= range.upperBound ? .clues : .photo(category: count + 1)
     }
 
     /// The number in "Is there a category 4?": asked from the third category to the sixth,
@@ -132,8 +135,7 @@ extension GuidedImport {
                 : "The \(others.count) others are saved in \(series) only. Leave Out keeps them out of \(series) too."
             return ("\(count) ticked. \(saved)", false)
         }
-        let minimum = GridDefinition.categoryCountRange.lowerBound
-        return ("Next adds these \(count) to the puzzle." + (inPuzzle.count + 1 < minimum ? " Clues can come after \(minimum) categories." : ""), false)
+        return ("Next adds these \(count) to the puzzle.", false)
     }
 
     /// A category's name, or "Category 2" while it has none.

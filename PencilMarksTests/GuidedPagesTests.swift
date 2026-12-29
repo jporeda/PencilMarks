@@ -26,8 +26,8 @@ struct GuidedPagesTests {
 
     @Test func anEmptyPuzzleShowsThreeCategoriesToComeAndTheClues() {
         let rows = GuidedImport().puzzleRows(lists: [])
-        #expect(rows.map(\.title) == ["Category 1", "Category 2", "Category 3", "Clues"])
-        #expect(rows.map(\.mark) == [.now(1), .later(2), .later(3), .cluesLater])
+        #expect(rows.map(\.title) == ["Category 1", "Category 2", "Category 3", "Clues", "Statements"])
+        #expect(rows.map(\.mark) == [.now(1), .later(2), .later(3), .cluesLater, .cluesLater])
         #expect(rows[0].detail == "People, places, things and so on" && rows[0].spoken == "Category 1, next")
         #expect(rows[3].detail == "After the last category" && rows.allSatisfy { $0.action == nil })
     }
@@ -36,13 +36,13 @@ struct GuidedPagesTests {
         var work = GuidedImport()
         work.waiting = [GuidedPhoto(purpose: .category)]
         let rows = work.puzzleRows(lists: [])
-        #expect(rows.map(\.mark) == [.reading(1), .later(2), .later(3), .cluesLater] && rows[0].detail == "Reading the photo")
+        #expect(rows.map(\.mark) == [.reading(1), .later(2), .later(3), .cluesLater, .cluesLater] && rows[0].detail == "Reading the photo")
     }
 
     @Test func doneCategoriesSayTheirItemsAndTheFourthIsAsked() {
         let work = three()
         let rows = work.puzzleRows(lists: [])
-        #expect(rows.map(\.title) == ["People", "Places", "Things", "Is there a category 4?", "Clues"])
+        #expect(rows.map(\.title) == ["People", "Places", "Things", "Is there a category 4?", "Clues", "Statements"])
         #expect(rows[0].mark == .done && rows[0].detail == "Ada, Ben, Cy, Dot")
         #expect(rows[0].spoken == "People, done, 4 items, Ada, Ben, Cy, Dot")
         #expect(rows[0].action == .open(.category(work.inPuzzle[0].id)), "a tap opens it to fix")
@@ -54,11 +54,31 @@ struct GuidedPagesTests {
         var work = three()
         work.goToClues()
         var rows = work.puzzleRows(lists: [])
-        #expect(rows.map(\.title) == ["People", "Places", "Things", "Clues"])
+        #expect(rows.map(\.title) == ["People", "Places", "Things", "Clues", "Statements"])
         #expect(rows[3].mark == .cluesNow && rows[3].detail == "Can be added later" && rows[3].pill?.action == .skipClues)
         work.skipClues()
         rows = work.puzzleRows(lists: [])
         #expect(rows[3].mark == .done && rows[3].detail == "None. They can be added later." && rows[3].pill == nil)
+        #expect(rows[4].mark == .cluesNow && rows[4].pill == .init(title: "No Statements", action: .skipStatements))
+        work.skipStatements()
+        rows = work.puzzleRows(lists: [])
+        #expect(rows[4].mark == .done && rows[4].detail == "None. They can be added later." && !rows.contains(where: \.isNow))
+    }
+
+    @Test func theCluesAreOfferedFromTheFirstCategory() {
+        var work = GuidedImport()
+        _ = work.next(Guided.check(Guided.read("People", Guided.people), in: &work), lists: [])
+        var rows = work.puzzleRows(lists: [])
+        #expect(rows.map(\.title) == ["People", "Category 2", "Category 3", "Clues", "Statements"])
+        #expect(rows[3].pill == .init(title: "Go to Clues", action: .goToClues) && !rows[3].isNow)
+        work.goToClues()
+        rows = work.puzzleRows(lists: [])
+        #expect(rows.map(\.mark) == [.done, .later(2), .later(3), .cluesNow, .cluesLater])
+        work.takeClues("1. Ada likes tea.\nSTATEMENTS\nBen: I like tea.\nCy: I don't.")
+        work.useClues()
+        rows = work.puzzleRows(lists: [])
+        #expect(rows.map(\.mark) == [.done, .now(2), .later(3), .done, .done], "then the categories go on")
+        #expect(rows[3].detail == "1 clue" && rows[4].detail == "2 statements")
     }
 
     @Test func aCategoryWithTheWrongNumberSaysHowManyMore() {
@@ -77,7 +97,7 @@ struct GuidedPagesTests {
         work.edit(places.id) { $0.changeItem(Guided.id(of: "Attic", in: places), name: "Loft") }
         let id = Guided.check(Guided.read("Suppers", ["Pie", "Soup", "Stew", "Cake"]), in: &work)
         let rows = work.puzzleRows(lists: [])
-        #expect(rows.map(\.title) == ["People", "Places", "Things", "Suppers", "Clues"])
+        #expect(rows.map(\.title) == ["People", "Places", "Things", "Suppers", "Clues", "Statements"])
         #expect(rows[3].mark == .now(4) && rows[3].detail == "To check" && rows[3].action == .open(.category(id)))
         #expect(rows[4].detail == "2 clues" && rows[4].warning == "Clue 1 still says Attic" && rows[4].action == .open(.clues))
         #expect(rows[1].detail == "Loft, Garden, Cellar, Hall")

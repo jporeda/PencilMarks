@@ -92,7 +92,18 @@ struct GuidedDockTests {
         let id = Guided.check(Guided.read("Places", Guided.places), in: &work)
         let dock = GuidedDock.make(for: .puzzle, facts(work))
         #expect(dock.message == "Places is not in the puzzle yet." && dock.main.title == "Check Places")
-        #expect(dock.main.action == .open(.category(id)) && isOn(dock) == [true, false, false])
+        #expect(dock.main.action == .open(.category(id)) && isOn(dock) == [true, false, true] && dock.second.action == .goToClues)
+    }
+
+    @Test func theStatementsComeAfterTheClues() {
+        var work = puzzle(1)
+        work.skipClues()
+        var dock = GuidedDock.make(for: .puzzle, facts(work))
+        #expect(dock.message == "Next: the statements" && titles(dock) == ["Take Photo of the Statements", "Choose Photo", "Type Them"])
+        #expect(dock.main.action == .camera(.statements) && dock.first.action == .choosePhoto(.statements) && dock.second.action == .typeStatements)
+        work.skipStatements()
+        dock = GuidedDock.make(for: .puzzle, facts(work))
+        #expect(dock.message == "Next: category 2" && dock.main.title == "Take Photo of Category 2")
     }
 
     @Test func aWrongNumberOffersTheFixAndTheWayBack() throws {
@@ -131,19 +142,19 @@ struct GuidedDockTests {
 
     // MARK: A category's page
 
-    @Test func nextCategoryIsTheMainButtonUntilTheSixthAndCluesWorkFromTheThird() {
+    @Test func nextCategoryIsTheMainButtonUntilTheSixthAndCluesWorkFromTheFirst() {
         var work = puzzle(0)
         var id = Guided.check(Guided.read("People", Guided.people), in: &work)
         var dock = GuidedDock.make(for: .category(id), facts(work))
-        #expect(dock.message == "Next adds these 4 to the puzzle. Clues can come after 3 categories.")
-        #expect(titles(dock) == ["Next Category", "Next from Saved", "Go to Clues"] && isOn(dock) == [true, true, false])
+        #expect(dock.message == "Next adds these 4 to the puzzle.")
+        #expect(titles(dock) == ["Next Category", "Next from Saved", "Go to Clues"] && isOn(dock) == [true, true, true])
         #expect(dock.main.action == .next(id, then: .camera) && dock.first.action == .next(id, then: .saved))
-        #expect(dock.second.reason == "Clues can come after 3 categories.")
+        #expect(dock.second.action == .next(id, then: .clues))
 
         work = puzzle(2)
         id = Guided.check(Guided.read("Things", Guided.things), in: &work)
         dock = GuidedDock.make(for: .category(id), facts(work))
-        #expect(isOn(dock) == [true, true, true] && dock.second.action == .next(id, then: .clues), "the third category can go on to the clues")
+        #expect(isOn(dock) == [true, true, true] && dock.second.action == .next(id, then: .clues))
 
         work = puzzle(5)
         id = Guided.check(Guided.read("Pets", ["Cat", "Dog", "Hen", "Owl"]), in: &work)
@@ -151,16 +162,17 @@ struct GuidedDockTests {
         #expect(titles(dock) == ["Go to Clues", "Next from Saved", "Next Category"] && isOn(dock) == [true, false, false], "after the sixth only the clues are left")
     }
 
-    @Test func tooManyOrTooFewItemsDimAllThreeAndSayHowMany() {
+    @Test func tooManyOrTooFewItemsLeaveOnlyTheCluesAndSayHowMany() {
         var work = puzzle(3)
         let five = Guided.check(Guided.read("Suppers", ["Pie", "Soup", "Stew", "Cake", "Loaf"]), in: &work)
         var dock = GuidedDock.make(for: .category(five), facts(work))
         #expect(dock.message == "5 ticked, and the others have 4. Untick the one that isn't in this puzzle." && dock.isProblem)
-        #expect(isOn(dock) == [false, false, false] && titles(dock) == ["Next Category", "Next from Saved", "Go to Clues"])
+        #expect(isOn(dock) == [false, false, true] && titles(dock) == ["Next Category", "Next from Saved", "Go to Clues"])
+        #expect(dock.second.action == .goToClues, "the category stays to be checked")
         work.remove(five)
         let three = Guided.check(Guided.read("Suppers", ["Pie", "Soup", "Stew"]), in: &work)
         dock = GuidedDock.make(for: .category(three), facts(work))
-        #expect(dock.message == "3 ticked, and the others have 4. One more is needed." && isOn(dock) == [false, false, false])
+        #expect(dock.message == "3 ticked, and the others have 4. One more is needed." && isOn(dock) == [false, false, true])
     }
 
     @Test func whilePhotosWaitTheMainButtonIsNextPhotoAndTheOthersAreDimmed() {
@@ -207,14 +219,14 @@ struct GuidedDockTests {
 
     // MARK: Differences
 
-    @Test func differencesDimEverythingUntilEachHasAChoice() throws {
+    @Test func differencesDimAllButTheCluesUntilEachHasAChoice() throws {
         let list = SeriesList(name: "People", items: ["Ada", "Benjamin", "Cy", "Dot"])
         var work = GuidedImport()
         let id = Guided.check(Guided.read("People", ["Ada", "Benjamim", "Cy", "Dot"]), in: &work)
         #expect(work.next(id, lists: [list]) == .differences)
         var dock = GuidedDock.make(for: .differences(id), facts(work, lists: [list]))
         #expect(dock.message == "Choose one for the difference." && !dock.isProblem)
-        #expect(titles(dock) == ["Next Category", "Next from Saved", "Go to Clues"] && isOn(dock) == [false, false, false])
+        #expect(titles(dock) == ["Next Category", "Next from Saved", "Go to Clues"] && isOn(dock) == [false, false, true])
         let difference = try #require(work.category(id)?.differences(from: list).first)
         guard case .name(let conflict, let chosen) = difference.kind else {
             Issue.record("a name was expected to differ")
@@ -241,7 +253,7 @@ struct GuidedDockTests {
         #expect(work.next(id, lists: [list]) == .differences, "it opens where the choices are, and nothing is added")
         #expect(work.category(id)?.isIn == false)
         let dock = GuidedDock.make(for: .differences(id), facts(work, lists: [list]))
-        #expect(dock.message == said && dock.isProblem && isOn(dock) == [false, false, false])
+        #expect(dock.message == said && dock.isProblem && isOn(dock) == [false, false, true])
 
         work.edit(id) { $0.choose(.addBoth, for: conflicts[1]) }
         #expect(work.category(id)?.sharedItemProblem(in: list) == nil)
@@ -255,6 +267,7 @@ struct GuidedDockTests {
         #expect(work.next(id, lists: []) == .added)
         work.typeName("Supper")
         work.skipClues()
+        work.skipStatements()
         #expect(work.blocks(lists: []).isEmpty)
         // Another device adds Benjamin to the series meanwhile.
         let list = SeriesList(name: "People", items: ["Benjamin"])

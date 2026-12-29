@@ -13,6 +13,8 @@ struct ImportQuestionView: View {
     /// The name the values get until the person gives them one; nil for any other question.
     let laterName: String?
     let onLeaveOut: () -> Void
+    /// Goes on without answering this and the questions after it; nil when that isn't offered.
+    let onSkip: (() -> Void)?
     let onNext: () -> Void
 
     @State private var isDone = false
@@ -46,13 +48,17 @@ struct ImportQuestionView: View {
                         goOn()
                     }
                 }
-                if question.subject != .category {
+                if isValue {
+                    Button("Leave It Blank", systemImage: "square.dashed", action: onLeaveOut)
+                } else if question.subject != .category {
                     SeriesDestructiveButton(title: leaveOutTitle, systemImage: "trash", action: onLeaveOut)
                 }
+                if let onSkip { Button("Skip the Rest", systemImage: "forward.end", action: onSkip) }
                 if let onBack { Button("Back to the One Before", systemImage: "arrow.uturn.backward", action: onBack) }
             } footer: {
-                if let laterName {
-                    Text("\(ImportQuestionWording.keptEitherWay(category: found.category, count: found.items.count)) With Name It Later the values are added as “\(laterName)”. You can change that name in the category's Properties.")
+                VStack(alignment: .leading, spacing: 8) {
+                    if onSkip != nil { Text("Skip the Rest keeps what was read, and leaves blank what couldn't be read.") }
+                    if let laterName { Text("\(ImportQuestionWording.keptEitherWay(category: found.category, count: found.items.count)) With Name It Later the values are added as “\(laterName)”. You can change that name in the category's Properties.") }
                 }
             }
         }
@@ -75,7 +81,10 @@ struct ImportQuestionView: View {
         }
     }
 
-    private var isEmpty: Bool { found[question.subject].trimmed.isEmpty }
+    private var isValue: Bool { if case .value = question.subject { true } else { false } }
+
+    /// Whether an answer is missing. A value can stay blank.
+    private var isEmpty: Bool { !isValue && found[question.subject].trimmed.isEmpty }
 
     private func goOn() {
         // One press of Return can be reported twice.
@@ -121,8 +130,7 @@ struct ImportQuestionView: View {
 
     private var leaveOutTitle: String {
         switch question.subject {
-        case .category, .item: "Leave Out This Item"
-        case .value: "Leave Out This Value"
+        case .category, .item, .value: "Leave Out This Item"
         case .column(let column): ImportQuestionWording.leaveOutTitle(values: values(of: column))
         }
     }

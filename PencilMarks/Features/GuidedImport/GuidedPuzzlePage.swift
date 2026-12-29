@@ -1,5 +1,5 @@
 // The puzzle page of the guided photo import: the puzzle's name, a row for
-// each category and one for the clues. It is the start, the progress and
+// each category, one for the clues and one for the statements. It is the start, the progress and
 // the last check before saving.
 
 import SwiftUI
@@ -102,7 +102,7 @@ struct GuidedPuzzleRowView: View {
             } else {
                 words(opens: false).accessibilityElement(children: .ignore).accessibilityLabel(row.spoken)
             }
-            if let pill = row.pill { GuidedPill(title: pill.title, isMain: pill.action == .goToClues) { perform(pill.action) } }
+            if let pill = row.pill { GuidedPill(title: pill.title, isMain: pill.action == .goToClues && row.isNow) { perform(pill.action) } }
         }
         .padding(.leading, GuidedSize.margin)
         .padding(.trailing, 14)

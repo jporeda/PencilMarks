@@ -28,7 +28,7 @@ enum Guided {
         return category.id
     }
 
-    /// A puzzle with People, Places and Things in it, four items each, named, with its clues used.
+    /// A puzzle with People, Places and Things in it, four items each, named, with its clues used and no statements.
     static func ready(clues: String = "1. Ada was in the Attic today.\n2. Ben never had the Rope.") -> GuidedImport {
         var work = GuidedImport()
         for (name, items) in [("People", people), ("Places", places), ("Things", things)] {
@@ -37,6 +37,7 @@ enum Guided {
         work.typeName("Supper")
         work.takeClues(clues)
         work.useClues()
+        work.skipStatements()
         return work
     }
 

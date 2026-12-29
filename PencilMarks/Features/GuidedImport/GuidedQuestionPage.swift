@@ -12,15 +12,18 @@ struct GuidedQuestionPage: View {
     let question: CategoryImport.Question
     /// Asks to start the puzzle over.
     let onStartOver: () -> Void
+    /// Goes to the clues, with the category still to check; nil when that can't be done yet.
+    let onClues: (() -> Void)?
 
     /// The category as read, with what is typed for this question.
     @State private var found: CategoryImport
     /// Names what is typed for this question and no other, in `GuidedImport.typed`.
     private var typedKey: String { GuidedImport.typedKey(for: question) }
 
-    init(model: GuidedImportModel, category: GuidedCategory, question: CategoryImport.Question, onStartOver: @escaping () -> Void) {
+    init(model: GuidedImportModel, category: GuidedCategory, question: CategoryImport.Question, onStartOver: @escaping () -> Void, onClues: (() -> Void)?) {
         self.model = model
         self.onStartOver = onStartOver
+        self.onClues = onClues
         id = category.id
         self.question = question
         var found = category.found
@@ -35,7 +38,8 @@ struct GuidedQuestionPage: View {
         let subject = question.subject
         NavigationStack {
             ImportQuestionView(found: $found, question: question, number: answered + 1, count: category?.found.questions.count ?? 1,
-                               onBack: onBack, laterName: laterName, onLeaveOut: { leaveOut() }, onNext: { next() })
+                               onBack: onBack, laterName: laterName, onLeaveOut: { leaveOut() },
+                               onSkip: category?.found.canSkipQuestions(from: answered) == true ? { skip() } : nil, onNext: { next() })
                 .navigationTitle("Check " + model.work.label(for: id))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -45,6 +49,7 @@ struct GuidedQuestionPage: View {
                     // A menu, since the title has a category's name and needs the room.
                     ToolbarItem(placement: .primaryAction) {
                         Menu("More", systemImage: "ellipsis") {
+                            if let onClues { Button("Go to Clues", systemImage: "list.bullet", action: onClues) }
                             Button("Start Over", systemImage: "arrow.counterclockwise", role: .destructive, action: onStartOver)
                         }
                     }
@@ -81,6 +86,19 @@ struct GuidedQuestionPage: View {
         model.change { work in
             work.typed[key] = nil
             work.edit(id) { $0.leaveOut(subject) }
+            Self.goOn(in: &work, id)
+        }
+    }
+
+    /// Goes on without the answers that are left, with what is typed here.
+    private func skip() {
+        let subject = question.subject, text = found[subject], key = typedKey, lists = model.lists
+        model.change { work in
+            work.typed[key] = nil
+            work.edit(id) {
+                $0.setText(text, for: subject)
+                $0.skipQuestions(lists: lists)
+            }
             Self.goOn(in: &work, id)
         }
     }

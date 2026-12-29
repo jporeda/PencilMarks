@@ -120,6 +120,10 @@ final class GuidedImportWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.button(startingWith: "Clue 2. Ben never had the Coin today.").exists, driver.onScreen)
         part(driver, "main").tap()
 
+        // The statements, which this puzzle has none of.
+        XCTAssertEqual(dock(driver, main: "Take Photo of the Statements"), frames, "after the clues")
+        driver.tap("No Statements")
+
         saveAndOpen(driver, frames)
     }
 

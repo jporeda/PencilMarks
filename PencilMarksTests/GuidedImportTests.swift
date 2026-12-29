@@ -281,6 +281,8 @@ struct GuidedImportTests {
         #expect(work.blocks(lists: []).map(\.text) == ["Type a name for the puzzle to save it."])
         work.typeName("Supper")
         #expect(work.blocks(lists: []).isEmpty)
+        #expect(work.nextStep(lists: []) == .statements)
+        work.skipStatements()
         #expect(work.nextStep(lists: []) == .save)
         #expect(work.summary == "3 categories, 4 items each, no clues yet")
 
@@ -289,25 +291,69 @@ struct GuidedImportTests {
         #expect(!work.canGoToClues)
     }
 
-    @Test func cluesCanComeFromTheThirdCategory() {
+    @Test func cluesAndStatementsCanComeBeforeTheCategoriesAreDone() {
         var work = GuidedImport()
-        for (name, items) in [("People", Guided.people), ("Places", Guided.places)] {
-            _ = work.next(Guided.check(Guided.read(name, items), in: &work), lists: [])
-        }
-        #expect(!work.canGoToClues)
+        #expect(!work.canGoToClues, "a category comes first")
+        let people = Guided.check(Guided.read("People", Guided.people), in: &work)
+        #expect(work.nextStep(lists: []) == .check(people) && work.canGoToClues)
         work.goToClues()
-        #expect(work.clues.state == .notYet)
-        let things = Guided.check(Guided.read("Things", Guided.things), in: &work)
-        #expect(work.message(for: things, series: "Manor").text == "Next adds these 4 to the puzzle.")
-        #expect(!work.canGoToClues, "one is still being checked")
-        _ = work.next(things, lists: [])
-        #expect(work.canGoToClues)
+        #expect(work.nextStep(lists: []) == .clues)
+        work.takeClues("1. Ada was in the Attic today.")
+        work.useClues()
+        #expect(work.nextStep(lists: []) == .statements)
+        let photo = GuidedPhoto(purpose: .statements)
+        #expect(work.take(GuidedRead(text: "Ada: I like tea.\nBen: I never had the Rope."), for: photo, lists: []) == .clues(count: 3))
+        #expect(work.clues.texts.count { Clue.statementWords(of: $0) != nil } == 2)
+        #expect(work.nextStep(lists: []) == .check(people), "what is left of the categories comes back")
+        #expect(work.next(people, lists: []) == .added)
+        #expect(work.nextStep(lists: []) == .photo(category: 2) && work.blocks(lists: []).first?.kind == .tooFewCategories)
+    }
+
+    @Test func aPageOfStatementsIsStatementsWithoutAHeadingAndAlsoWithoutClues() {
+        var clues = GuidedClues()
+        clues.state = .skipped
+        clues.takeStatements("I was in the Attic all day.\nI never saw the Rope there.")
+        #expect(clues.texts.count == 2 && clues.texts.allSatisfy { Clue.statementWords(of: $0) != nil })
+        #expect(clues.isStatementsDecided)
+        var typed = GuidedClues()
+        typed.addStatementsHeading()
+        typed.addStatementsHeading()
+        #expect(typed.text == "STATEMENTS\n" && typed.texts.isEmpty && !typed.isStatementsDecided)
+    }
+
+    @Test func skippingTheRestKeepsWhatWasReadAndLeavesTheOthersBlank() throws {
+        var found = Guided.read("People", Guided.people, hair: ["Red", "", "Grey?", ""])
+        let hair = found.columns[0].id, other = CategoryImport.Column(name: "")
+        found.columns.append(other)
+        found.items[0].values[other.id] = "Left"
+        found.items[3].name = ""
+        found.questions = [.init(subject: .value(found.items[1].id, hair)), .init(subject: .column(other.id)),
+                           .init(subject: .value(found.items[2].id, hair)), .init(subject: .item(found.items[3].id)),
+                           .init(subject: .value(found.items[3].id, hair))]
+        #expect(found.canSkipQuestions(from: 0) && !found.canSkipQuestions(from: 4))
+        var work = GuidedImport()
+        let id = Guided.check(found, in: &work)
+        work.edit(id) { $0.skipQuestions(lists: []) }
+        let category = try #require(work.category(id))
+        #expect(category.found.questions.map(\.subject) == [.item(found.items[3].id)], "a name nobody could read is still asked for")
+        #expect(category.found.items.map { $0.values[hair] } == ["Red", "", "Grey?", ""] && category.found.columns[1].name == "Value 1")
+        #expect(!category.found.canSkipQuestions(from: 0))
+
+        work.edit(id) {
+            $0.setText("Dot", for: .item(found.items[3].id))
+            $0.answered += 1
+        }
+        #expect(work.next(id, lists: []) == .added, "blank values stop nothing")
+        var list = SeriesList(name: "People")
+        try #require(work.category(id)?.plan(into: list)).apply(to: &list)
+        let property = try #require(list.properties.first { $0.name == "Hair" })
+        #expect(list.items.map { list.value(of: property.id, for: $0) } == ["Red", nil, "Grey?", nil])
     }
 
     @Test func theMessageSaysWhereAnUntickedItemGoes() throws {
         var work = GuidedImport()
         let id = Guided.check(Guided.read("People", Guided.people + ["Eve"]), in: &work)
-        #expect(work.message(for: id, series: "Manor").text == "Next adds these 5 to the puzzle. Clues can come after 3 categories.")
+        #expect(work.message(for: id, series: "Manor").text == "Next adds these 5 to the puzzle.")
         let category = try #require(work.category(id))
         work.edit(id) { $0.setTicked(false, Guided.id(of: "Eve", in: category)) }
         #expect(work.message(for: id, series: "Manor").text == "4 ticked. Eve is saved in Manor only. Leave Out keeps it out of Manor too.")

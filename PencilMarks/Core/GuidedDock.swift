@@ -27,6 +27,8 @@ enum GuidedAction: Hashable, Sendable {
     case goToClues
     case skipClues
     case useClues
+    case skipStatements
+    case typeStatements
     /// "Back to 4 Each".
     case useCountBefore
     case next(GuidedCategory.ID, then: GuidedFollow)
@@ -132,8 +134,7 @@ struct GuidedDock: Hashable, Sendable {
     private static func goToClues(_ work: GuidedImport) -> GuidedDockButton {
         let button = GuidedDockButton(title: "Go to Clues", symbol: "list.bullet", action: .goToClues)
         if work.canGoToClues { return button }
-        let minimum = GridDefinition.categoryCountRange.lowerBound
-        return button.off(work.inPuzzle.count < minimum ? "Clues can come after \(minimum) categories." : "Check what waits first.")
+        return button.off(work.categories.isEmpty ? "The first category comes before the clues." : "Check what waits first.")
     }
 
     private static let readingReason = "A photo is being read."
@@ -162,7 +163,7 @@ struct GuidedDock: Hashable, Sendable {
             let place: GuidedPlace = work.category(id)?.openQuestion == nil ? .category(id) : .question(id)
             return GuidedDock(message: "\(label) is not in the puzzle yet.",
                               main: .init(title: "Check \(label)", symbol: "checkmark", action: .open(place)),
-                              first: photo.off(reason), second: saved.off(reason))
+                              first: photo.off(reason), second: goToClues(work))
         case .fix(let id):
             let text = work.blocks(lists: facts.lists).first { if case .categories = $0.kind { true } else { false } }?.text
             let back = work.countBefore.map { GuidedDockButton(title: "Back to \($0) Each", action: .useCountBefore) }
@@ -172,7 +173,7 @@ struct GuidedDock: Hashable, Sendable {
         case .photo(let number):
             let message = work.isUntouched ? facts.saved : nil
             let minimum = GridDefinition.categoryCountRange.lowerBound
-            return GuidedDock(message: message ?? (number <= minimum ? "Next: category \(number)" : "Take or choose category \(number), or go to the clues."),
+            return GuidedDock(message: message ?? (number <= minimum ? "Next: category \(number)" : work.clues.isDecided ? "Next: category \(number)" : "Take or choose category \(number), or go to the clues."),
                               main: takePhoto("Take Photo of Category \(number)", .category, facts), first: photo, second: saved)
         case .clues:
             let type = GuidedDockButton(title: "Type Them", symbol: "keyboard", action: .open(.cluesText))
@@ -184,6 +185,9 @@ struct GuidedDock: Hashable, Sendable {
             return GuidedDock(message: ClueCount.words(work.clues.texts) + " found",
                               main: .init(title: count == 1 ? "Check the Clue" : work.clues.hasStatements ? "Check All \(count)" : "Check the \(count) Clues", symbol: "checkmark", action: .open(.clues)),
                               first: choosePhoto(.clues), second: type)
+        case .statements:
+            return GuidedDock(message: "Next: the statements", main: takePhoto("Take Photo of the Statements", .statements, facts),
+                              first: choosePhoto(.statements), second: .init(title: "Type Them", symbol: "keyboard", action: .typeStatements))
         case .save:
             return saving(facts)
         }
@@ -191,11 +195,11 @@ struct GuidedDock: Hashable, Sendable {
 
     /// After a photo with no words, or one that couldn't be read: the same step again.
     private static func afterNothingRead(_ purpose: GuidedPhotoPurpose, _ facts: GuidedFacts) -> GuidedDock {
-        let isClues = purpose == .clues || purpose == .cluesAgain
+        let isClues = purpose.isForClues, isStatements = purpose == .statements
         let number = facts.work.categories.count + 1
-        return GuidedDock(message: isClues ? "Next: the clues" : "Next: category \(number)",
+        return GuidedDock(message: isStatements ? "Next: the statements" : isClues ? "Next: the clues" : "Next: category \(number)",
                           main: takePhoto("Take Photo Again", purpose, facts), first: choosePhoto(purpose),
-                          second: isClues ? .init(title: "Type Them", symbol: "keyboard", action: .open(.cluesText)) : useSaved(facts))
+                          second: isClues ? .init(title: "Type Them", symbol: "keyboard", action: isStatements ? .typeStatements : .open(.cluesText)) : useSaved(facts))
     }
 
     /// The last check: Save and Open, Add Category, Save and Next Puzzle.
@@ -249,8 +253,15 @@ struct GuidedDock: Hashable, Sendable {
                               first: untick, second: newName)
         }
         let buttons = nextButtons(for: id, work)
-        return GuidedDock(message: message, isProblem: isProblem,
-                          main: buttons.main.off(if: reason), first: buttons.first.off(if: reason), second: buttons.second.off(if: reason))
+        return GuidedDock(message: message, isProblem: isProblem, main: stopped(buttons.main, by: reason, work),
+                          first: stopped(buttons.first, by: reason, work), second: stopped(buttons.second, by: reason, work))
+    }
+
+    /// A way on from a category that something stops. Going to the clues needn't wait: the category stays to be checked after them.
+    private static func stopped(_ button: GuidedDockButton, by reason: String?, _ work: GuidedImport) -> GuidedDockButton {
+        guard let reason else { return button }
+        if case .next(_, then: .clues) = button.action, button.isOn { return goToClues(work) }
+        return button.off(reason)
     }
 
     /// The three ways on from a category read or typed here, before anything that stops them.
@@ -270,7 +281,7 @@ struct GuidedDock: Hashable, Sendable {
                     fromSaved.off(if: after >= range.upperBound ? full : nil), clues)
         }
         if after >= range.upperBound { return (clues, fromSaved.off(full), camera.off(full)) }
-        return (camera, fromSaved, clues.off(if: after < range.lowerBound ? "Clues can come after \(range.lowerBound) categories." : nil))
+        return (camera, fromSaved, clues)
     }
 
     // MARK: Differences
@@ -286,9 +297,9 @@ struct GuidedDock: Hashable, Sendable {
         guard open > 0 || shared != nil else { return dock }
         dock.message = shared ?? (open == 1 ? "Choose one for the difference." : "Choose one for each of the \(open) differences.")
         dock.isProblem = shared != nil
-        dock.main = dock.main.off(dock.message)
-        dock.first = dock.first.off(dock.message)
-        dock.second = dock.second.off(dock.message)
+        dock.main = stopped(dock.main, by: dock.message, facts.work)
+        dock.first = stopped(dock.first, by: dock.message, facts.work)
+        dock.second = stopped(dock.second, by: dock.message, facts.work)
         return dock
     }
 
@@ -298,7 +309,7 @@ struct GuidedDock: Hashable, Sendable {
         let work = facts.work, count = work.clues.texts.count
         let text = GuidedDockButton(title: "Edit as Text", symbol: "keyboard", action: .open(.cluesText))
         let page = takePhoto(count == 0 ? "Take Photo" : "Next Page", .clues, facts)
-        if work.waiting.contains(where: { $0.purpose == .clues || $0.purpose == .cluesAgain }) { return reading(work, first: text, second: page) }
+        if work.waiting.contains(where: \.purpose.isForClues) { return reading(work, first: text, second: page) }
         let stale = work.staleNames.first.map { "Clue \($0.clue + 1) says \($0.name), which isn’t in the puzzle now." }
         let found = count == 0 ? "No clues yet. Take a photo of them, or type them." : ClueCount.words(work.clues.texts) + " found"
         let use = GuidedDockButton(title: count == 0 ? "Use These Clues" : count == 1 ? "Use This Clue"

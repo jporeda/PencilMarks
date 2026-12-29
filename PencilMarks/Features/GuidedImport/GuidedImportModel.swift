@@ -183,7 +183,7 @@ final class GuidedImportModel {
         switch purpose {
         case .again(let id): .rest(of: id)
         case .cluesAgain: .clues
-        case .category, .rest, .clues: purpose
+        case .category, .rest, .clues, .statements: purpose
         }
     }
 
@@ -253,7 +253,7 @@ final class GuidedImportModel {
             if work.place == .puzzle { change { $0.place = category.openQuestion == nil ? .category(id) : .question(id) } }
         case .clues:
             announcement = ClueCount.words(work.clues.texts) + " found"
-            if work.place == .puzzle, photo.purpose == .clues || photo.purpose == .cluesAgain { change { $0.place = .clues } }
+            if work.place == .puzzle, photo.purpose.isForClues { change { $0.place = .clues } }
         case .asked(let page):
             announcement = "This looks like clues"
             if work.place == .puzzle { change { $0.place = .unknownPage(page) } }

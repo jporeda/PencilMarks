@@ -184,6 +184,32 @@ struct CategoryImport: Codable, Hashable, Sendable {
         return "Value \(number)"
     }
 
+    /// Whether a question can go without an answer. Only a name with nothing read has to be given: a value can
+    /// stay blank, and values nobody named get a name as `laterName(for:in:)` has it.
+    private func canGoWithout(_ question: Question) -> Bool {
+        switch question.subject {
+        case .category, .item: !self[question.subject].trimmed.isEmpty
+        case .value, .column: true
+        }
+    }
+
+    /// Whether "Skip the Rest" is offered: several questions are left from `index` on, and it would skip one.
+    func canSkipQuestions(from index: Int) -> Bool {
+        let rest = questions.dropFirst(index)
+        return rest.count > 1 && rest.contains(where: canGoWithout)
+    }
+
+    /// Goes on without the answers from `index` on: what was read stays as it is, and what
+    /// couldn't be read stays blank. A name with nothing read is still asked for.
+    mutating func skipQuestions(from index: Int, lists: [SeriesList]) {
+        for question in questions.dropFirst(index) {
+            if case .column(let id) = question.subject, self[question.subject].trimmed.isEmpty {
+                self[question.subject] = laterName(for: id, in: lists)
+            }
+        }
+        questions = questions.prefix(index) + questions.dropFirst(index).filter { !canGoWithout($0) }
+    }
+
     /// Leaves out what a question is about, and the questions that go with it.
     mutating func leaveOut(_ subject: Question.Subject) {
         switch subject {

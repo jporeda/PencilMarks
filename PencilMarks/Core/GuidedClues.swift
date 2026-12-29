@@ -20,6 +20,8 @@ struct GuidedClues: Codable, Hashable, Sendable {
     private(set) var text = ""
     var split = ClueSplit.lines
     var state = State.notYet
+    /// The person said that the puzzle has no statements. Nil in a file from before statements had a step.
+    var skipsStatements: Bool?
 
     /// The clues, told apart by `split`, and then the statements, without the page's title.
     var texts: [String] { draft.clueTexts }
@@ -32,6 +34,9 @@ struct GuidedClues: Codable, Hashable, Sendable {
     /// Whether the person has decided about the clues.
     var isDecided: Bool { state == .used || state == .skipped }
 
+    /// Whether there are statements, or the person said that there are none.
+    var isStatementsDecided: Bool { hasStatements || skipsStatements == true }
+
     private var draft: PuzzleDraft { ImportDraftBuilder.draft(from: text, split: split) }
 
     /// Takes the text of a clue page, cleaned already: after what is there, or in its place.
@@ -40,7 +45,7 @@ struct GuidedClues: Codable, Hashable, Sendable {
         let wasEmpty = text.trimmed.isEmpty || replacing
         let hadClues = !PageParts(text, as: .both).clues.trimmed.isEmpty
         let read = PageContents.found(in: read) == .statements && !PageParts(read, as: .both).hasStatementsHeading
-            ? "STATEMENTS\n" + read : read
+            ? Self.statementsHeading + "\n" + read : read
         // Clues go on from the clues, not from the statements after them.
         let goesOn = !wasEmpty && PageParts(text, as: .both).hasStatementsHeading && !read.components(separatedBy: .newlines)
             .contains { PageParts.heading($0.trimmed) != nil }
@@ -48,6 +53,20 @@ struct GuidedClues: Codable, Hashable, Sendable {
         if wasEmpty || !hadClues { split = .found(in: PageParts(text, as: .both).clues) }
         if state == .skipped { state = .asked }
     }
+
+    /// Takes the text of a page of statements, cleaned already. Without a heading of its own, all of it is statements.
+    mutating func takeStatements(_ read: String) {
+        let hasHeading = read.components(separatedBy: .newlines).contains { PageParts.heading($0.trimmed) != nil }
+        take(hasHeading ? read : Self.statementsHeading + "\n" + read)
+    }
+
+    /// Makes room for typed statements after what is there: a line that says Statements.
+    mutating func addStatementsHeading() {
+        guard !PageParts(text, as: .both).hasStatementsHeading else { return }
+        text = (text.trimmed.isEmpty ? "" : text + "\n") + Self.statementsHeading + "\n"
+    }
+
+    private static let statementsHeading = "STATEMENTS"
 
     /// The whole text as the person edited it.
     mutating func setText(_ edited: String) { text = edited }
@@ -79,6 +98,11 @@ enum GuidedPhotoPurpose: Codable, Hashable, Sendable {
     case clues
     /// The clues again, in place of those there are.
     case cluesAgain
+    /// A page of statements, after the clues.
+    case statements
+
+    /// Whether the photo is of clues or statements, and not of a category.
+    var isForClues: Bool { self == .clues || self == .cluesAgain || self == .statements }
 }
 
 /// A photo that waits to be read. Its picture is in a file with its id.
