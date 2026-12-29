@@ -232,15 +232,19 @@ private struct RoomFitting {
         let height = least.height + min(least.height, max(0, free - forSquares))
         let width = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.button
         let names = request.definition.blocks.map(request.definition.sectionName)
-        // As large as fits without breaking a word.
-        let size = [24, 22, 20, 17, 15].map { $0 * buttonScale }.first { size in
+        // As large as fits without breaking a word. The picture grows with the bar and takes from the
+        // name's width, so the name may have to be smaller than in the least bar.
+        let larger = [24, 22, 20, 17, 15].map { $0 * buttonScale }.filter { $0 > least.font }
+        let smaller = stride(from: least.font, through: SectionBarMetrics.leastFont, by: -1)
+        let size = (larger + smaller).first { size in
             let text = measurer(size)
-            return size > least.font && names.allSatisfy { name in
+            return names.allSatisfy { name in
                 BoardTextFitting.words(of: name).allSatisfy { text.wordWidth($0) <= width }
                     && CGFloat(BoardTextFitting.lineCount(of: name, width: width, text: text)) * text.lineHeight + 8 <= height
             }
         }
-        return SectionBarSize(height: height.rounded(.down), font: size ?? least.font)
+        guard let size else { return least }
+        return SectionBarSize(height: height.rounded(.down), font: size)
     }
 
     /// The room that shows the largest clue whole, but no more than squares are made smaller for.

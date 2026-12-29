@@ -14,7 +14,7 @@ enum PageColor {
     static let quietText = adaptive(light: 0x48484A, dark: 0xC7C7CC)
     /// The only red used for words: what is wrong, and what deletes, with the signs beside them. At least 7:1 on pages and cards, and
     /// 4.5:1 on fields and bars.
-    static let problem = adaptive(light: 0x9A0F0A, dark: 0xFFA39E)
+    static let problem = adaptive(light: 0x9A0F0A, dark: 0xFFB0AB)
     /// Words and symbols that can be tapped.
     static let link = adaptive(light: 0x0062CC, dark: 0x6CB4FF)
     /// Behind the white words of the main button.

@@ -53,6 +53,8 @@ struct SectionBar: View {
         .padding(.leading, SectionBarMetrics.padding)
         .padding(.trailing, SectionBarMetrics.padding - SectionBarMetrics.beforeButton)
         .frame(maxHeight: .infinity)
+        // VoiceOver outlines the whole card, not only the name and picture.
+        .contentShape(.accessibility, .rect(cornerRadius: Corner.sectionBar))
         .accessibilityElement()
         .accessibilityLabel(name)
         .accessibilityAddTraits(.isHeader)

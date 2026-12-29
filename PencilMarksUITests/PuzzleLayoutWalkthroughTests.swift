@@ -136,11 +136,11 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(steps.map { app.buttons[$0].frame }, places, "no button moves")
         // A place without a match opens its section, and the page is at its first category the next time.
         app.buttons["Map, Cakes"].tap()
-        XCTAssertTrue(driver.square("Map, Lemon").waitForExistence(timeout: 10))
+        XCTAssertTrue(driver.square("Lemon, Map").waitForExistence(timeout: 10))
         driver.tap("Matches")
         driver.checkSays("1 of 4")
         driver.tap("Return")
-        XCTAssertTrue(driver.square("Map, Lemon").waitForExistence(timeout: 10))
+        XCTAssertTrue(driver.square("Lemon, Map").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Clues"].isSelected)
     }
 
