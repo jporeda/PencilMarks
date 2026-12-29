@@ -217,7 +217,7 @@ second, with Cancel; a check that failed; and, on the whole grid, the two names 
 
 **All Clues** (`AllCluesPage`)
 - Tabs for Clues, Matches and Notes. The clues are in number order.
-- "..." at the top adds clues: Type Clues, Paste Clues, Import or Take Photo, and under a line Type Statements and Import
+- "..." at the top opens the photos of the puzzle's series (Series Photos, see `docs/design/photos.md`), and under a line adds clues: Type Clues, Paste Clues, Import or Take Photo, and under a line Type Statements and Import
   Statements. Find a Name opens a name's page. Done clues can be
   hidden, with their count on the button.
 - A row has the circle, the words (a tap opens the clue at the grid), the note, and "...": Edit Clue, Add or Edit Note, Move Up,

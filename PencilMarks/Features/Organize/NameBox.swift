@@ -1,4 +1,4 @@
-// The box that asks for one name: of a new folder or tag, or a new name for one.
+// The box that asks for one name: of a new folder or tag, or a new name for one or for a photo.
 
 import SwiftData
 import SwiftUI
@@ -12,6 +12,8 @@ struct NameBoxRequest: Identifiable {
         /// A tag, put on the puzzles given.
         case newTag(on: Set<UUID>)
         case renameTag(UUID)
+        /// A photo of a series, with the name it has. It can go without one.
+        case namePhoto(UUID, from: String)
     }
 
     var id = UUID()
@@ -23,6 +25,7 @@ struct NameBoxRequest: Identifiable {
         case .renameFolder: "Rename Folder"
         case .newTag: "New Tag"
         case .renameTag: "Rename Tag"
+        case .namePhoto(_, let old): old.isEmpty ? "Name This Photo" : "Rename Photo"
         }
     }
 
@@ -30,13 +33,17 @@ struct NameBoxRequest: Identifiable {
         switch kind {
         case .newFolder, .renameFolder: "Folder name"
         case .newTag, .renameTag: "Tag name"
+        case .namePhoto: "Photo name"
         }
     }
+
+    /// Said under the field while nothing is wrong.
+    var hint: String? { if case .namePhoto = kind { "Leave it empty for no name." } else { nil } }
 
     var buttonTitle: String {
         switch kind {
         case .newFolder, .newTag: "Add"
-        case .renameFolder, .renameTag: "Save"
+        case .renameFolder, .renameTag, .namePhoto: "Save"
         }
     }
 
@@ -47,6 +54,7 @@ struct NameBoxRequest: Identifiable {
         case .renameFolder(let id): "renameFolder \(id)"
         case .newTag: "newTag"
         case .renameTag(let id): "renameTag \(id)"
+        case .namePhoto(let id, _): "namePhoto \(id)"
         }
     }
 
@@ -56,6 +64,7 @@ struct NameBoxRequest: Identifiable {
         case .newFolder, .newTag: ""
         case .renameFolder(let id): library.folder(id)?.title ?? ""
         case .renameTag(let id): library.tag(id)?.title ?? ""
+        case .namePhoto(_, let old): old
         }
     }
 
@@ -67,17 +76,21 @@ struct NameBoxRequest: Identifiable {
             library.folder(id).map { library.problemWithFolder(named: name, in: $0.seriesID, replacing: id) } ?? .folderGone
         case .newTag: library.problemWithTag(named: name)
         case .renameTag(let id): library.tag(id) == nil ? .tagGone : library.problemWithTag(named: name, replacing: id)
+        case .namePhoto: nil
         }
     }
 
-    /// Saves the name. Nil when it is the name it had.
+    /// Saves the name. Nil when it is the name it had, and for a photo, whose name has no Undo.
     @MainActor
     func save(_ name: String, to store: PuzzleStore) throws -> OrganizeUndo? {
         switch kind {
-        case .newFolder(let series, let puzzles): try store.makeFolder(named: name, in: series, with: puzzles).undo
-        case .renameFolder(let id): try store.renameFolder(id, to: name)
-        case .newTag(let puzzles): try store.makeTag(named: name, on: puzzles).undo
-        case .renameTag(let id): try store.renameTag(id, to: name)
+        case .newFolder(let series, let puzzles): return try store.makeFolder(named: name, in: series, with: puzzles).undo
+        case .renameFolder(let id): return try store.renameFolder(id, to: name)
+        case .newTag(let puzzles): return try store.makeTag(named: name, on: puzzles).undo
+        case .renameTag(let id): return try store.renameTag(id, to: name)
+        case .namePhoto(let id, _):
+            try store.renamePhoto(id, to: name)
+            return nil
         }
     }
 }
@@ -215,6 +228,8 @@ struct NameBox: View {
             .overlay(alignment: .topLeading) {
                 if let message {
                     Text(message).foregroundStyle(PageColor.problem).minimumScaleFactor(0.6)
+                } else if let hint = request.hint {
+                    Text(hint).fontWeight(.regular).foregroundStyle(PageColor.quietText).minimumScaleFactor(0.6)
                 }
             }
             .font(.footnote.weight(.semibold))

@@ -43,6 +43,8 @@ struct SeriesDetailScreen: View {
     /// The puzzle whose sheet is open.
     @State var organizing: OrganizedPuzzle?
     @State var isOrdering = false
+    /// Set while a photo is being taken for the series.
+    @State private var takingPhoto: PhotoTaking?
     /// What the person is asked about before it is deleted.
     @State var pendingDeletion: LibrarySelection?
     @State var undo: OrganizeUndo?
@@ -97,6 +99,10 @@ struct SeriesDetailScreen: View {
             .modifier(CategoryDialogs(series: series, edit: $categoryEdit,
                                       pendingRemoval: $listPendingRemoval))
             .background { ErrorAlert(message: $errorMessage) }
+            .background {
+                // The page with all photos is there when the camera closes, with the new one marked.
+                SeriesPhotoCamera(seriesID: seriesID, taking: $takingPhoto) { openPlace(.photos(series: seriesID, new: $0)) }
+            }
             .onAppear { openFolderAskedFor(in: library) }
             .onChange(of: chosenTags) { announceCount(page) }
             .onDisappear { undo = nil }
@@ -147,7 +153,7 @@ struct SeriesDetailScreen: View {
             .disabled(isSelecting(page))
         if !isSetUp {
             SeriesGuideSections(series: series, onEdit: { categoryEdit = $0 },
-                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: { startPuzzle(in: nil) })
+                                onRemove: { listPendingRemoval = $0 }, onNewPuzzle: { startPuzzle(in: nil) }) { photosRow }
         } else if isEmpty(page) {
             Section {
                 CategoryRows(lists: series.lists, showsReadiness: false,
@@ -155,9 +161,11 @@ struct SeriesDetailScreen: View {
                 AddCategoryButton { categoryEdit = .new() }.disabled(isNewer)
                 ImportCategoryButton { categoryEdit = .imported }.disabled(isNewer)
             }
+            Section { photosRow }
         } else {
             Section {
                 SeriesCategoriesLink(lists: series.lists, action: onOpenCategories)
+                photosRow
             }
             .disabled(isSelecting(page))
             .opacity(isSelecting(page) ? 0.4 : 1)
@@ -165,6 +173,10 @@ struct SeriesDetailScreen: View {
             SeriesPuzzleSections(page: page, hasFolders: !library.folders(in: seriesID).isEmpty,
                                  isFiltered: !chosenTags.isDisjoint(with: library.tags.map(\.id)), settings: settings, perform: perform)
         }
+    }
+
+    private var photosRow: some View {
+        SeriesPhotosRow(seriesID: seriesID, onOpen: { openPlace(.photos(series: seriesID, new: nil)) }, onTake: { takingPhoto = .new })
     }
 
     func startPuzzle(in folder: UUID?) {

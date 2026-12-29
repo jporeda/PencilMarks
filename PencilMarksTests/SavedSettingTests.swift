@@ -29,6 +29,7 @@ struct SavedSettingTests {
         (SavedSetting.showsFinished(series: id), "showsFinished.0A1B2C3D-0000-4000-8000-00000000000F"),
         (SavedSetting.tagOrder(series: id), "tagOrder.0A1B2C3D-0000-4000-8000-00000000000F"),
         (SavedSetting.tagOrder(series: nil), "tagOrder.all"),
+        (SavedSetting.lastPhoto(series: id), "lastPhoto.0A1B2C3D-0000-4000-8000-00000000000F"),
         (SavedSetting.search, "search"),
         (SavedSetting.nameBoxDraft, "nameBoxDraft"),
         (SavedSetting.isSelecting(series: id), "isSelecting.0A1B2C3D-0000-4000-8000-00000000000F"),

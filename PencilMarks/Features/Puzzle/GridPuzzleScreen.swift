@@ -21,6 +21,7 @@ struct GridPuzzleScreen: View {
     @State private var page: PuzzlePage?
     /// Whether a section of the whole grid is being chosen, which turns off the title bar's buttons too.
     @State private var choice = SectionChoice()
+    @State private var photoZoom = PhotoZoom()
     @State private var nameAngles = NameAnglesChoice()
     /// What Undo shows before it does it, which turns them off as well.
     @State private var nextUndo = UndoPreview()
@@ -52,7 +53,7 @@ struct GridPuzzleScreen: View {
                               onRestart: { isConfirmingRestart = true })
             }
             .fullScreenCover(isPresented: isPageShown) {
-                PuzzlePageView(session: session, page: $page, seriesName: series?.archivedAt == nil ? series?.title : nil,
+                PuzzlePageView(session: session, page: $page, seriesName: series?.archivedAt == nil ? series?.title : nil, photoZoom: photoZoom,
                                onNewPuzzle: { leavePage(then: onNewPuzzle) }, onLeave: { leavePage { dismiss() } })
             }
             // Pages change at once, so no tap is lost to an animation.

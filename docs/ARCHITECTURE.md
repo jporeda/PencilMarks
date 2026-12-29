@@ -70,6 +70,7 @@ screen start with a ready puzzle: `PuzzleSeed` goes to the app as JSON in
 the environment, and `UITestingPuzzle` (debug builds only) saves it in the
 in-memory store. `UITestingStore` can put the store on disk instead, for the
 tests that start the app again (`AppDriver.startAgain`), and can make a save fail.
+`UITestingPhotos` draws the pages that stand for photos, as a simulator has no camera.
 It can also mark the puzzles or series as saved by a newer version of the app,
 and save a change to the open puzzle that can't be read, through a context of
 its own, as iCloud does (`OtherVersionWalkthroughTests`).
@@ -184,8 +185,8 @@ The stored shape changes only in ways SwiftData migrates by itself (a new
 optional field, a new record type). `SeriesMigrationTests` opens a store
 saved in the earlier shape, `MadeCluesMigrationTests` one saved before
 made clues and places were kept, `OrganizeMigrationTests` one saved
-before folders, tags and the Archive, and `FormatMigrationTests` one saved
-before the format version.
+before folders, tags and the Archive, `FormatMigrationTests` one saved
+before the format version, and `SeriesPhotoStorageTests` one saved before photos.
 
 ## Folders, tags and the Archive
 
@@ -207,7 +208,7 @@ that in one step.
   and nothing changes. An undo is never saved, so it is gone with the app.
 - **Deleting** has no Undo, except for folders and tags, which keep their
   puzzles. `PuzzleStore+Delete.swift` deletes everything that belongs to a
-  series or an archived folder; `DeleteQuestion` is what to ask first.
+  series, with its photos, or to an archived folder; `DeleteQuestion` is what to ask first.
 - **Lists.** `SeriesPage` (folders, sorting, tag filter), `ArchivePage` and
   `TagUse` are made from a `LibraryContents`, by a screen from what it has
   queried or by `PuzzleStore.libraryContents()`.
@@ -513,7 +514,8 @@ under the bar, in one column at most 600 points wide.
 `Features/PuzzlePages/` holds the pages over the grid. Each is given the
 `GridPuzzleSession` and an `onClose` closure; a page that leads somewhere
 in the grid opens it through the session first, then closes. The folder
-uses only `Style` and `Import`, for adding clues from a photo or a file.
+uses `Style`, `Import`, for adding clues from a photo or a file, and `Photos`,
+for the photos of the series.
 
 - `HelpPage`: `PlacesToLook`, a hint, a check, and `HelpSwitches`.
   `HelpRequest` times the wait and drops cancelled results. What was found
@@ -685,7 +687,30 @@ says why the camera can't be used, for both too.
 takes a photo by itself and can't be told not to. `PageCamera` takes one only when the shutter is
 tapped; `PagePhoto` turns it upright, finds the page, cuts it out straight and cleans it of shadows; `CropPage` lets the
 person move the corners (`PageCorners`), with Accept and Retake. Accept closes the camera and hands the
-page to the import.
+page to whoever asked for it. When that can't save it, `PageCameraScreen` says so and the crop stays.
+A photo kept in a series is cut out but not cleaned (`isForReading`).
+
+## Photos of a series
+
+`docs/design/photos.md` is the spec. `SeriesPhotoRecord` is one photo: the id of its series, a name,
+when it was taken and the picture, which SwiftData keeps in a file beside the store. All changes are in
+`PuzzleStore+Photos.swift`; an archived series takes no new ones, and one from a newer version of the app
+changes none. Only deleting a series for good deletes its photos.
+
+- `SeriesPhotos` (`Core/`) is the photos as values: their order, what each is called, which one the
+  arrows lead to and which shows after one is deleted.
+- `SeriesPhotoPictures` reads the pictures, away from the main thread and with a store context of its own:
+  small ones for lists, which it remembers, and whole ones. A picture that iCloud has not brought yet is
+  looked for again while it is on screen. `PencilMarksApp` makes the one there is.
+- `Features/Photos/` has the pages. `SeriesPhotosReader` gives each the photos and what may be done
+  (`PhotosOfSeries`). `AllPhotosPage` and `PhotoPage` are the same from both places: `AllPhotosScreen` and
+  `PhotoScreen` are pushed from the series' page, and `PuzzlePhotos` lies over All Clues.
+- `SeriesPhotoCamera` is behind each page that can take a photo: it asks for the camera, opens it and saves.
+  The page with all photos is put in place while the camera still covers the screen.
+- `PhotoRows` (`Core/`) works out where scrolling stops, so a row is always right under the title. It needs
+  every row's height, so names are measured before they are drawn; only pictures near the screen are read.
+- `ZoomablePhoto` is the system's scroll view. `PhotoZoom` remembers how the photo is enlarged:
+  `GridPuzzleScreen` keeps one while the puzzle is open.
 
 ## Reading clues from a page
 

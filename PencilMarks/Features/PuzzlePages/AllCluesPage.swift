@@ -14,6 +14,10 @@ enum AllCluesTab: String, CaseIterable, Identifiable {
 /// Every clue of a puzzle, with its matches and notes one tap away.
 struct AllCluesPage: View {
     let session: GridPuzzleSession
+    /// How the photo last looked at was enlarged, kept while the puzzle is open.
+    let photoZoom: PhotoZoom
+    /// Opens the sheet that puts the puzzle in a series.
+    let onAddToSeries: () -> Void
     /// Opens an item to change it, at one of its values or at its name.
     let onEdit: (ItemRef, ItemProperty.ID?) -> Void
     /// Goes back to the grid. A clue or a match that was tapped is already open there.
@@ -22,6 +26,8 @@ struct AllCluesPage: View {
     @State private var tab: AllCluesTab
     /// The name found with "Find a Name", whose page then covers this one.
     @State private var name: ItemRef?
+    /// Whether the photos of the series cover this page.
+    @State private var showsPhotos = false
     @State private var typing: Clue.Kind?
     @State private var isTypingNotes = false
     @State private var isPasteEmpty = false
@@ -30,8 +36,10 @@ struct AllCluesPage: View {
 
     /// Opens at `tab`. `isTypingClues` opens the field for typing clues at once.
     init(session: GridPuzzleSession, tab: AllCluesTab = .clues,
-         isTypingClues: Bool = false, onEdit: @escaping (ItemRef, ItemProperty.ID?) -> Void, onClose: @escaping () -> Void) {
+         isTypingClues: Bool = false, photoZoom: PhotoZoom = PhotoZoom(), onAddToSeries: @escaping () -> Void = {}, onEdit: @escaping (ItemRef, ItemProperty.ID?) -> Void, onClose: @escaping () -> Void) {
         self.session = session
+        self.photoZoom = photoZoom
+        self.onAddToSeries = onAddToSeries
         self.onEdit = onEdit
         self.onClose = onClose
         _tab = State(initialValue: tab)
@@ -41,17 +49,23 @@ struct AllCluesPage: View {
     var body: some View {
         // Kept underneath, so the list is where it was on the way back.
         ZStack {
-            page.accessibilityHidden(name != nil)
+            page.accessibilityHidden(name != nil || showsPhotos)
             if let name {
                 NamePage(session: session, item: name, backTitle: "All Clues", onEdit: { onEdit(name, $0) },
                          onClose: { self.name = nil }, onRead: onClose)
+            }
+            if showsPhotos {
+                PuzzlePhotos(seriesID: session.record.seriesID, zoom: photoZoom, backTitle: "Back to All Clues",
+                             onAddToSeries: onAddToSeries) { showsPhotos = false }
             }
         }
     }
 
     private var page: some View {
         PuzzlePageFrame(title: "All Clues", isTyping: focus != nil || isTypingNotes, hasReturn: true, onClose: onClose) {
-            if tab == .clues { addMenu }
+            if tab == .clues {
+                CluesMenu(session: session, onPhotos: openPhotos, onType: { typing = $0 }, onPaste: paste, onImport: { importing = $0 })
+            }
         } content: {
             VStack(spacing: 0) {
                 AllCluesTabs(tab: $tab)
@@ -74,26 +88,10 @@ struct AllCluesPage: View {
         }
     }
 
-    /// The ways to add clues and statements.
-    private var addMenu: some View {
-        Menu {
-            Button("Type Clues", systemImage: "keyboard") { typing = .clue }
-            Button("Paste Clues", systemImage: "doc.on.clipboard", action: paste)
-            Button("Import or Take Photo", systemImage: "doc.viewfinder") { importing = .clues }
-            Divider()
-            Button("Type Statements", systemImage: "quote.bubble") { typing = .statement }
-            Button("Import Statements", systemImage: "doc.viewfinder") { importing = .statements }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(PageColor.link)
-                .frame(width: 44, height: 44)
-                .background(PageColor.card, in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .changesPuzzle(session)
-        .accessibilityLabel("Add Clues or Statements")
+    /// The keyboard goes, as the photos lie over this page.
+    private func openPhotos() {
+        focus = nil
+        showsPhotos = true
     }
 
     /// Adds the clues and statements read from a page, or opens the field when the person would rather type.

@@ -17,7 +17,7 @@ struct PuzzleStore {
     let context: ModelContext
 
     /// The schema every container for the app uses.
-    static let schema = Schema([PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self])
+    static let schema = Schema([PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self, SeriesPhotoRecord.self])
 
     /// For what goes wrong with the store. Never anything the person typed.
     nonisolated static let log = Logger(subsystem: "app.pencilmarks.PencilMarks", category: "store")

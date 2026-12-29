@@ -13,7 +13,7 @@ struct CloudTests {
     /// CloudKit refuses a store with a field that is neither optional nor has a default, or that is unique.
     @Test func everyStoredFieldCanBeKeptInICloud() throws {
         let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: [
-            PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self,
+            PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self, SeriesPhotoRecord.self,
         ]))
         #expect(model.entities.count == PuzzleStore.schema.entities.count, "every record type is checked")
         for entity in model.entities {
@@ -120,6 +120,15 @@ struct CloudTests {
     @Test func thePolicyLinksToThePublishedCopy() {
         #expect(PolicyText.webAddress.absoluteString
             == "https://github.com/jporeda/privacy-policies/blob/main/Pencil-Marks-Privacy.md")
+    }
+
+    @Test func thePolicySaysWherePhotosOfASeriesAreKept() throws {
+        let policy = try #require(PolicyText.bundled())
+        let about = "They stay on your device, in your own iCloud account if you use it, and in backups of your device, until you delete them or the series."
+        let found = policy.blocks.contains { block in
+            if case .paragraph(let text) = block { text.contains(about) } else { false }
+        }
+        #expect(found, "the policy is changed with the feature that keeps photos")
     }
 
     @Test func thePolicySaysWhatWaitsOnTheDeviceWhileAPuzzleIsPhotographed() throws {

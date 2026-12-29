@@ -6,8 +6,10 @@ import SwiftUI
 /// Takes the photo of one page. Nothing is taken by itself. After the shutter comes `CropPage`, and
 /// Accept there is the end.
 struct PageCameraScreen: View {
-    /// The page as a JPEG file.
-    let onAccept: (Data) -> Void
+    /// Whether the app reads the page's text, which takes away its shadows. A photo to look at keeps its look.
+    var isForReading = true
+    /// The page as a JPEG file. When this throws, the photo couldn't be saved: the page says so and stays, to accept it again.
+    let onAccept: (Data) throws -> Void
     let onCancel: () -> Void
     let onError: (String) -> Void
 
@@ -16,6 +18,10 @@ struct PageCameraScreen: View {
     @State private var isReady = false
     /// Said while a photo is taken or cut out.
     @State private var waitingFor: String?
+    /// Set once the page was taken over, so a second tap on Accept doesn't make another.
+    @State private var isAccepted = false
+    @State private var saveProblem: String?
+    @Environment(\.photoInstead) private var photoInstead
     @Environment(\.scenePhase) private var scenePhase
 
     /// A photo that isn't accepted yet, with the page found in it.
@@ -36,6 +42,11 @@ struct PageCameraScreen: View {
         .background(PageColor.camera.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
+        .alert("The photo couldn't be saved.", isPresented: Binding { saveProblem != nil } set: { if !$0 { saveProblem = nil } }) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveProblem ?? "")
+        }
         .task { await start() }
         .onDisappear { camera.stop() }
         .onChange(of: scenePhase) { _, phase in
@@ -82,6 +93,7 @@ struct PageCameraScreen: View {
     }
 
     private func start() async {
+        guard photoInstead == nil else { return isReady = true }
         do {
             try await camera.start()
             isReady = true
@@ -96,7 +108,7 @@ struct PageCameraScreen: View {
         Task {
             defer { waitingFor = nil }
             do {
-                let data = try await camera.takePhoto()
+                let data = if let photoInstead { photoInstead() } else { try await camera.takePhoto() }
                 let found = await Task.detached(priority: .userInitiated) {
                     PagePhoto(data: data).map { Crop(photo: $0, found: $0.findPage()) }
                 }.value
@@ -109,16 +121,28 @@ struct PageCameraScreen: View {
     }
 
     private func accept(_ photo: PagePhoto, _ corners: PageCorners) {
-        guard waitingFor == nil else { return }
+        guard waitingFor == nil, !isAccepted else { return }
         waitingFor = "Cropping the photo"
         Task {
             defer { waitingFor = nil }
-            guard let page = await Task.detached(priority: .userInitiated, operation: { photo.cropped(to: corners) }).value else {
+            guard let page = await Task.detached(priority: .userInitiated, operation: { [isForReading] in
+                photo.cropped(to: corners, isForReading: isForReading)
+            }).value else {
                 return onError("The photo couldn't be cropped.")
             }
-            onAccept(page)
+            do {
+                try onAccept(page)
+                isAccepted = true
+            } catch {
+                saveProblem = error.localizedDescription
+            }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Gives the shutter a photo of its own, where there is no camera: in the walk-through tests.
+    @Entry var photoInstead: (() -> Data)?
 }
 
 /// What the camera sees, all of what a photo will have.

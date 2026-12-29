@@ -24,12 +24,15 @@ struct PuzzlePageView: View {
     @Binding var page: PuzzlePage?
     /// The name of the puzzle's series, if it is in one.
     let seriesName: String?
+    /// How the photo of the series that was looked at last is enlarged.
+    let photoZoom: PhotoZoom
     let onNewPuzzle: () -> Void
     /// Leaves the puzzle.
     let onLeave: () -> Void
 
     /// The item whose box is open.
     @State private var editing: PuzzleItemRequest?
+    @State private var isAddingToSeries = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,7 +47,10 @@ struct PuzzlePageView: View {
             }
             // The box appears in place; a full-screen cover would slide up.
             .transaction(value: editing) { $0.disablesAnimations = true }
-            .saveErrorAlert(for: session, isCovered: editing != nil)
+            .saveErrorAlert(for: session, isCovered: editing != nil || isAddingToSeries)
+            .sheet(isPresented: $isAddingToSeries) {
+                PuzzleSeriesSheet(puzzle: session.record) { isAddingToSeries = false }.presentationSizing(.page)
+            }
     }
 
     @ViewBuilder
@@ -53,8 +59,8 @@ struct PuzzlePageView: View {
         case .help:
             // A check that solves the puzzle may have put the next page here already.
             HelpPage(session: session, onClose: { if page == .help { close() } })
-        case let .allClues(tab): AllCluesPage(session: session, tab: tab, onEdit: edit, onClose: close)
-        case .typeClues: AllCluesPage(session: session, isTypingClues: true, onEdit: edit, onClose: close)
+        case let .allClues(tab): allClues(tab)
+        case .typeClues: allClues(.clues, isTyping: true)
         case let .clue(id):
             ClueDetailPage(session: session, clueID: id, onClose: close,
                            onOpenAllClues: { page = .allClues($0) })
@@ -65,6 +71,11 @@ struct PuzzlePageView: View {
                        onLeave: onLeave, onClose: close)
         case nil: Color.clear
         }
+    }
+
+    private func allClues(_ tab: AllCluesTab, isTyping: Bool = false) -> some View {
+        AllCluesPage(session: session, tab: tab, isTypingClues: isTyping, photoZoom: photoZoom,
+                     onAddToSeries: { isAddingToSeries = true }, onEdit: edit, onClose: close)
     }
 
     private func close() { page = nil }

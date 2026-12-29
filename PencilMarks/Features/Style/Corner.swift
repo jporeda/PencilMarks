@@ -39,6 +39,8 @@ enum Corner {
     static let tag: CGFloat = 20
     /// "New" beside an item in the guided import.
     static let badge: CGFloat = 9
+    /// A small photo of a page, in a row of them.
+    static let smallPhoto: CGFloat = 4
     /// Behind an item's icon.
     static let icon: CGFloat = 10
     /// The same in a puzzle's list of a category, at the usual text size.

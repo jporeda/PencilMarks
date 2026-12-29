@@ -10,8 +10,9 @@ struct DeleteQuestion: Hashable, Sendable {
     let offersArchive: Bool
 
     /// Nil when nothing chosen is there any more. `categoryCount` is how
-    /// many categories the chosen series have together, 0 when they can't be read.
-    init?(about chosen: LibrarySelection, in library: LibraryContents, categoryCount: Int = 0) {
+    /// many categories the chosen series have together, 0 when they can't be read,
+    /// and `photoCount` how many photos.
+    init?(about chosen: LibrarySelection, in library: LibraryContents, categoryCount: Int = 0, photoCount: Int = 0) {
         let series = library.series.filter { chosen.series.contains($0.id) }
         let folders = library.folders.filter { chosen.folders.contains($0.id) }
         let puzzles = library.puzzles.filter { chosen.puzzles.contains($0.id) }
@@ -28,7 +29,7 @@ struct DeleteQuestion: Hashable, Sendable {
 
         var sentences: [String]
         if isOne, let item = series.first {
-            sentences = [Self.sentence(about: item, in: library, categoryCount: categoryCount)]
+            sentences = [Self.sentence(about: item, in: library, categoryCount: categoryCount, photoCount: photoCount)]
         } else if isOne, folders.count == 1 {
             sentences = ["This deletes " + Self.list("the folder", puzzles: inside, more: []) + "."]
         } else if isOne {
@@ -37,16 +38,19 @@ struct DeleteQuestion: Hashable, Sendable {
             sentences = [inside == 0 ? "This deletes them and all your work on them."
                 : "This deletes them, the \(OrganizeWording.count(inside, "puzzle")) in them and all your work on them."]
         }
+        if !isOne, photoCount > 0 { sentences.append("Their \(OrganizeWording.count(photoCount, "photo")) \(photoCount == 1 ? "goes" : "go") too.") }
         if inside > 0, going.contains(where: { !library.tags(of: $0).isEmpty }) { sentences.append("Your tags stay.") }
         sentences.append("You can't undo this.")
         text = sentences.joined(separator: " ")
             + (offersArchive ? "\nArchive puts \(isOne ? "it" : "them") away and keeps everything." : "")
     }
 
-    private static func sentence(about series: LibrarySeries, in library: LibraryContents, categoryCount: Int) -> String {
+    private static func sentence(about series: LibrarySeries, in library: LibraryContents, categoryCount: Int,
+                                 photoCount: Int) -> String {
         let folders = library.folders(in: series.id), puzzles = library.puzzles(in: series.id)
         let more = [folders.isEmpty ? nil : "its " + OrganizeWording.count(folders.count, "folder"),
-                    categoryCount == 0 ? nil : "its " + OrganizeWording.count(categoryCount, "category", "categories")]
+                    categoryCount == 0 ? nil : "its " + OrganizeWording.count(categoryCount, "category", "categories"),
+                    photoCount == 0 ? nil : "its " + OrganizeWording.count(photoCount, "photo")]
         var text = "This deletes " + list("the series", puzzles: puzzles.count, more: more.compactMap { $0 })
         if series.archivedAt == nil {
             let hidden = OrganizeWording.parts(series: 0, folders: folders.count { $0.archivedAt != nil },

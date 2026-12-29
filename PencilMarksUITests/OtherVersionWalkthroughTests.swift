@@ -49,7 +49,11 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         driver.tap("Clues")
         driver.tap("All Clues")
         _ = lockLine(driver, saying: Self.newer)
-        XCTAssertFalse(driver.app.buttons["Add Clues or Statements"].isEnabled)
+        driver.tap("More")
+        XCTAssertTrue(driver.app.buttons["Type Clues"].waitForExistence(timeout: 10))
+        XCTAssertFalse(driver.app.buttons["Type Clues"].isEnabled)
+        XCTAssertTrue(driver.button(startingWith: "Series Photos").isEnabled, "looking is still allowed")
+        driver.app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
         XCTAssertFalse(driver.app.buttons["Set clue 1 to done"].isEnabled)
     }
 

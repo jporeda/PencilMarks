@@ -19,6 +19,8 @@ struct PuzzleSeed: Encodable {
     var title: String
     /// Puts the puzzle in a new series, which gives its names icons and the clues less room.
     var series: String?
+    /// The names of photos kept in the series. An empty one has no name.
+    var photos: [String]?
     var categories: [Category]
     var clues: [String] = []
     var isMade = true

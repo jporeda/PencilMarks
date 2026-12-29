@@ -11,6 +11,8 @@ struct PencilMarksApp: App {
     private let store: Result<OpenedStore, Error>
     /// Whether the store is in iCloud, for the home screen's Options.
     private let cloud: CloudStatus
+    /// The small pictures of photos, remembered by one object for all screens.
+    private let photoPictures: SeriesPhotoPictures
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SavedSetting.appearance) private var appearance = Appearance.usual
 
@@ -21,6 +23,7 @@ struct PencilMarksApp: App {
             #endif
             return try PuzzleStore.open()
         }
+        photoPictures = SeriesPhotoPictures(container: (try? store.get())?.container)
         cloud = CloudStatus(store: (try? store.get())?.cloud ?? .none)
         removeGuidedWorkOfDeletedSeries()
     }
@@ -31,6 +34,15 @@ struct PencilMarksApp: App {
         GuidedImportModels.removeWorkOfDeletedSeries(context: store.container.mainContext)
     }
 
+    /// Only for the walk-through tests: what the shutter takes where there is no camera.
+    private var photoInstead: (() -> Data)? {
+        #if DEBUG
+        UITestingPhotos.shutter
+        #else
+        nil
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -39,6 +51,8 @@ struct PencilMarksApp: App {
                     RootView()
                         .modelContainer(store.container)
                         .environment(cloud)
+                        .environment(\.photoPictures, photoPictures)
+                        .environment(\.photoInstead, photoInstead)
                         // Asks iCloud away from the main thread, and again when the person signs in or out.
                         .task { await cloud.follow() }
                         .onChange(of: scenePhase) { _, phase in

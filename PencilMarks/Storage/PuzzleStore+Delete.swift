@@ -11,11 +11,12 @@ extension PuzzleStore {
         // A series that can't be read can still be deleted; its categories just aren't counted.
         let categories = records.series.filter { chosen.series.contains($0.id) }
             .map { (try? $0.series())?.lists.count ?? 0 }.reduce(0, +)
-        return DeleteQuestion(about: chosen, in: records.contents, categoryCount: categories)
+        return DeleteQuestion(about: chosen, in: records.contents, categoryCount: categories,
+                              photoCount: try photoCount(inSeries: chosen.series))
     }
 
     /// Deletes puzzles, series and archived folders in one step. A series
-    /// goes with its puzzles, folders and all of them that are archived, a
+    /// goes with its puzzles, folders, photos and all of them that are archived, a
     /// folder with its puzzles. Tags stay. What is gone already is passed
     /// over; a folder that is not archived is refused, since `deleteFolder(_:)` keeps its puzzles.
     func deleteForever(_ chosen: LibrarySelection) throws {
@@ -28,6 +29,7 @@ extension PuzzleStore {
         let leaving = Set(records.puzzles.filter { going.contains($0.id) }.compactMap(\.seriesID))
         for series in records.series {
             if chosen.series.contains(series.id) {
+                try deletePhotos(inSeries: series.id)
                 context.delete(series)
             } else if leaving.contains(series.id) {
                 // It has had a puzzle, so its page never goes back to guiding the person.

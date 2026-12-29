@@ -25,20 +25,6 @@ struct PuzzleLockLine: View {
     }
 }
 
-/// The same line for a series that a newer version of the app changed.
-struct SeriesLockLine: View {
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "lock.fill").accessibilityHidden(true)
-            Text(StoredFormat.seriesMessage).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.footnote)
-        .foregroundStyle(Color.primary)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("seriesLock")
-    }
-}
-
 extension View {
     /// For a control that changes the puzzle: while the puzzle can only be
     /// looked at it is dimmed, takes no taps, and VoiceOver calls it dimmed.

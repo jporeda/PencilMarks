@@ -303,7 +303,8 @@ struct AppDriver {
     /// Opens a menu and chooses an item. Opens it again if the first tap
     /// was lost to an animation; never scrolls, which would close it.
     func choose(_ item: String, from menu: String, file: StaticString = #filePath, line: UInt = #line) {
-        let items = app.buttons.matching(NSPredicate(format: "label == %@", item))
+        // The label of a choice with a line under it goes on with that line.
+        let items = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", item, item + ","))
         for _ in 0..<2 {
             tap(menu, file: file, line: line)
             if let found = inFront(items, within: 5) {

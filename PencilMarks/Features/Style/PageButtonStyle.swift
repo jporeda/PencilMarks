@@ -18,6 +18,8 @@ struct PageButtonStyle: ButtonStyle {
     var isWide = true
     /// Draws the button grey while it is off. The pages of a puzzle dim theirs with `changesPuzzle` instead.
     var greysWhenOff = false
+    /// The room beside the words, less where two long ones share a row.
+    var sideRoom: CGFloat = 16
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -26,7 +28,7 @@ struct PageButtonStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(isGrey ? Color.secondary : kind == .solid ? PageColor.solidText : PageColor.link)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, sideRoom)
             .padding(.vertical, 8)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 48 : 44)
             .background(background, in: RoundedRectangle(cornerRadius: Corner.pageButton))

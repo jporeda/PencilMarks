@@ -56,6 +56,9 @@ enum SavedSetting {
     /// The order of its tags. Nil is for the tags of all series.
     static func tagOrder(series id: UUID?) -> String { "tagOrder.\(id?.uuidString ?? "all")" }
 
+    /// The id of the photo that was looked at last.
+    static func lastPhoto(series id: UUID) -> String { "lastPhoto.\(id.uuidString)" }
+
     // MARK: For one window, until it is closed
 
     /// What the Search page holds: its words, tags and ticks, as `SearchMemory`.

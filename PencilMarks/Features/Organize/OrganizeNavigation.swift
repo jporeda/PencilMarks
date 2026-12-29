@@ -12,6 +12,10 @@ enum OrganizePlace: Hashable {
     case series(UUID, folder: UUID?)
     /// A puzzle, at a clue or with its notes showing.
     case puzzle(UUID, clue: UUID?, notes: Bool)
+    /// All photos of a series, with one just taken marked.
+    case photos(series: UUID, new: UUID?)
+    /// One of them, large.
+    case photo(UUID, series: UUID)
 }
 
 extension EnvironmentValues {

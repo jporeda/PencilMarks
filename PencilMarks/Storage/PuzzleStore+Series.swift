@@ -75,6 +75,7 @@ extension PuzzleStore {
             puzzle.seriesID = nil
             puzzle.folderID = nil
         }
+        try deletePhotos(inSeries: record.id)
         context.delete(record)
         try saveOrRollBack()
     }

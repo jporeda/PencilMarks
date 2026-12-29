@@ -110,11 +110,13 @@ struct SeriesBarTitle: View {
 
 /// Setting up a new series: how far it is, its categories and suggested
 /// ones, the one next step, and a puzzle of the person's own meanwhile.
-struct SeriesGuideSections: View {
+struct SeriesGuideSections<Photos: View>: View {
     let series: PuzzleSeries
     let onEdit: (CategoryEdit) -> Void
     let onRemove: (SeriesList) -> Void
     let onNewPuzzle: () -> Void
+    /// The row of the series' photos, in a card of its own.
+    @ViewBuilder let photos: Photos
 
     var body: some View {
         let guide = SeriesSetupGuide(series)
@@ -129,6 +131,7 @@ struct SeriesGuideSections: View {
         } header: {
             header(guide).textCase(nil)
         }
+        Section { photos }
         if let step = guide.nextStep {
             Section {
                 Button { take(step) } label: { Text(step.title) }
@@ -142,7 +145,7 @@ struct SeriesGuideSections: View {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("New Puzzle")
-                        Text(Self.newPuzzleDetail)
+                        Text(newPuzzleDetail)
                             .quietText()
                     }
                     .multilineTextAlignment(.leading)
@@ -152,11 +155,11 @@ struct SeriesGuideSections: View {
                 }
             }
             .accessibilityLabel("New Puzzle")
-            .accessibilityHint(Self.newPuzzleDetail)
+            .accessibilityHint(newPuzzleDetail)
         }
     }
 
-    private static let newPuzzleDetail = "Type one in or scan one now. Its names are added here."
+    private var newPuzzleDetail: String { "Type one in or scan one now. Its names are added here." }
 
     private func header(_ guide: SeriesSetupGuide) -> some View {
         VStack(alignment: .leading, spacing: 8) {

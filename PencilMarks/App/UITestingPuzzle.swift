@@ -13,6 +13,8 @@ struct UITestingPuzzle: Decodable {
     var title: String
     /// Puts the puzzle in a new series with this name, which gives its names icons.
     var series: String?
+    /// The names of photos in that series, each of a drawn page. An empty one has no name.
+    var photos: [String]?
     var categories: [Category]
     var clues: [String]
     /// Keeps the clues as data too, so the puzzle can be checked.
@@ -61,6 +63,11 @@ struct UITestingPuzzle: Decodable {
         let owner = try series.map { name in try store.allSeries().first { $0.title == name } ?? store.createSeries(named: name) }
         let record = try store.createGridPuzzle(from: draft, in: owner, made: isMade == true ? clues.compactMap(clue) : [])
         if let series = try store.series(for: record) { try addProperties(to: series, in: store) }
+        if let owner {
+            for name in photos ?? [] {
+                try store.renamePhoto(try store.addPhoto(UITestingPhotos.page(titled: name), toSeries: owner.id), to: name)
+            }
+        }
         let session = try GridPuzzleSession(record: record, context: context)
         session.slide(over: (crosses ?? []).compactMap(square))
         for match in (matches ?? []).compactMap(square) { session.tap(match, with: .match) }

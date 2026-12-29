@@ -36,9 +36,9 @@ struct PagePhoto: @unchecked Sendable { // A `CGImage` never changes.
                            bottomRight: fromTop(page.bottomRight), bottomLeft: fromTop(page.bottomLeft)) ?? .whole
     }
 
-    /// The page alone and straight, as a JPEG file, without shadows where that loses no words.
-    /// Nil when it can't be made. Reads the page twice, which takes a moment.
-    func cropped(to corners: PageCorners) -> Data? {
+    /// The page alone and straight, as a JPEG file. Nil when it can't be made. One that is for reading its text loses its
+    /// shadows, where that loses no words; that reads the page twice, which takes a moment. Any other keeps its look.
+    func cropped(to corners: PageCorners, isForReading: Bool = true) -> Data? {
         var page = CIImage(cgImage: picture)
         if corners != .whole {
             let size = page.extent.size
@@ -52,7 +52,7 @@ struct PagePhoto: @unchecked Sendable { // A `CGImage` never changes.
         }
         let context = CIContext()
         guard let space = CGColorSpace(name: CGColorSpace.sRGB), let plain = context.createCGImage(page, from: page.extent) else { return nil }
-        let best = CIImage(cgImage: Self.cleaned(plain, in: context) ?? plain)
+        let best = CIImage(cgImage: isForReading ? Self.cleaned(plain, in: context) ?? plain : plain)
         let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
         return context.jpegRepresentation(of: best, colorSpace: space, options: [quality: 0.9])
     }

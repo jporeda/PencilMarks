@@ -316,6 +316,17 @@ enum Timing {
         static let deleteProblemWaits = 0.5
     }
 
+    // MARK: The photos of a series
+
+    enum Photos {
+        /// How long until a picture that iCloud had not brought yet is looked for again.
+        static let looksAgain = 5.0
+        /// The row of small photos slides to the one that shows.
+        static let stripFollows = Animation.easeOut(duration: 0.2)
+        /// How long after a new photo comes VoiceOver goes to it: the camera must be gone.
+        static let newIsRead = 0.8
+    }
+
     // MARK: Boxes that ask to wait
 
     /// The box that covers the screen during a large job. Each job has a wait before the box, so that a short one shows
