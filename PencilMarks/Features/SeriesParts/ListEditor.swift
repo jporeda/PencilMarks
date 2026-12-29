@@ -12,11 +12,14 @@ final class ListEditor {
     enum PropertyUndo: Hashable {
         case archived(ItemProperty)
         case added([ItemProperty])
+        /// The words for it, and the category as it was.
+        case combined(String, before: SeriesList)
 
         var text: String {
             switch self {
             case .archived(let property): "Archived \(property.name)"
             case .added(let properties): "Added \(properties.count) properties"
+            case .combined(let text, _): text
             }
         }
     }
@@ -80,6 +83,16 @@ final class ListEditor {
         return problem
     }
 
+    /// Makes one property of two. Undo puts both back.
+    func combineProperties(_ combination: PropertyCombination) -> String? {
+        guard let before = list else { return SeriesProblem.notFound.errorDescription }
+        let problem = changeList { try $0.combine(combination) }
+        if problem == nil {
+            propertyUndo = .combined("Combined \(combination.first.name) and \(combination.second.name)", before: before)
+        }
+        return problem
+    }
+
     func bringBackProperty(_ id: ItemProperty.ID) -> String? {
         propertyUndo = nil
         return changeList { try $0.bringBackProperty(id) }
@@ -97,6 +110,7 @@ final class ListEditor {
             switch undo {
             case .archived(let property): try list.bringBackProperty(property.id)
             case .added(let properties): for property in properties { try? list.removeProperty(property.id) }
+            case .combined(_, let before): list.copyProperties(from: before)
             }
         }
         propertyUndo = nil

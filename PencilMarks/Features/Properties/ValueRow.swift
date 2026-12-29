@@ -47,26 +47,11 @@ struct ValueRow: View {
     }
 
     private var field: some View {
-        HStack(alignment: .center, spacing: 0) {
-            SeriesNameField(name: ItemProperty.notFilledIn, label: "\(property.name) for \(item)",
-                            text: typedText, submitLabel: .next, onReturn: onReturn)
-            .keyboardType(property.usesNumbers ? .numbersAndPunctuation : .default)
-            .focused(focus, equals: focusID)
-            .padding(.leading, 10)
-            .padding(.vertical, 10)
-            if !text.isEmpty {
-                Button(action: clear) {
-                    // One size at every text size, so it stays inside its part of the box.
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(PageColor.quietText)
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear \(property.name) for \(item)")
-            }
-        }
+        SeriesNameField(name: ItemProperty.notFilledIn, label: "\(property.name) for \(item)",
+                        text: typedText, submitLabel: .next, onReturn: onReturn)
+        .keyboardType(property.usesNumbers ? .numbersAndPunctuation : .default)
+        .focused(focus, equals: focusID)
+        .padding(10)
         .frame(minHeight: 44)
         .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
     }
@@ -79,12 +64,6 @@ struct ValueRow: View {
             text = new
             onChange(new)
         }
-    }
-
-    private func clear() {
-        text = ""
-        onChange("")
-        AccessibilityNotification.Announcement("\(property.name) cleared").post()
     }
 }
 

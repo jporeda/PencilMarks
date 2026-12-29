@@ -96,6 +96,40 @@ struct PropertyTests {
         #expect(list.value(of: age.id, for: "Adah") == "34")
     }
 
+    // MARK: Combining two
+
+    /// Only Ada has both and they differ; Ben has one, and Cy's are the same but for a capital.
+    private func filledIn() throws -> SeriesList {
+        var list = people
+        for (item, one, other) in [("Ada", "34", "Brown"), ("Ben", "", "Hazel"), ("Cy", "gray", "Gray")] {
+            try list.setValue(one, of: age.id, for: item)
+            try list.setValue(other, of: eyes.id, for: item)
+        }
+        return list
+    }
+
+    @Test(arguments: [(PropertyCombination.Choice.first, "34"), (.second, "Brown"), (.both, "34, Brown")])
+    func combiningFillsInWhatEitherHas(choice: PropertyCombination.Choice, value: String) throws {
+        var list = try filledIn()
+        var combination = try #require(PropertyCombination([eyes.id, age.id], in: list))
+        #expect(combination.first == age && combination.kept == age.id && combination.conflicts.map(\.item) == ["Ada"])
+        #expect(throws: ImportChoiceProblem.notChosen) { try list.combine(combination) }
+        #expect(try list == filledIn(), "nothing changes while a choice is missing")
+        combination.chooseForAll(choice)
+        combination.kept = eyes.id
+        try list.combine(combination)
+        #expect(list.properties == [eyes] && list.archivedProperties.map(\.property) == [age])
+        #expect(["Ada", "Ben", "Cy"].map { list.value(of: eyes.id, for: $0) } == [value, "Hazel", "Gray"])
+        try list.bringBackProperty(age.id)
+        #expect(list.value(of: age.id, for: "Ada") == "34" && list.value(of: age.id, for: "Ben") == nil, "archived as it was")
+    }
+
+    @Test func onlyTwoPropertiesOfTheCategoryAreCombined() {
+        #expect(PropertyCombination([age.id], in: people) == nil)
+        #expect(PropertyCombination([age.id, UUID()], in: people) == nil)
+        #expect(PropertyCombination([age.id, eyes.id], in: people)?.openCount == 0, "nothing is filled in")
+    }
+
     // MARK: Suggestions and words
 
     @Test func suggestionsAreNamesOnlyForKnownCategories() {
@@ -193,6 +227,19 @@ struct PropertyEditorTests {
         #expect(editor.propertyUndo?.text == "Added 2 properties")
         _ = editor.undoProperties()
         #expect(try stored().properties == [age], "takes out just those")
+    }
+
+    @Test func undoTakesTwoCombinedPropertiesApart() throws {
+        _ = editor.addProperties(["Eyes", "Eye color"])
+        let both = try #require(editor.list?.properties)
+        _ = editor.setValue("Brown", of: both[0].id, for: "Ada")
+        _ = editor.setValue("Hazel", of: both[1].id, for: "Ben")
+        let before = try stored()
+        let combination = try #require(PropertyCombination(Set(both.map(\.id)), in: before))
+        #expect(editor.combineProperties(combination) == nil && editor.propertyUndo?.text == "Combined Eyes and Eye color")
+        #expect(try stored().value(of: both[0].id, for: "Ben") == "Hazel" && stored().properties == [both[0]])
+        #expect(editor.undoProperties() == nil)
+        #expect(try stored().hasSameProperties(as: before))
     }
 
     @Test func cancelPutsBackThePropertiesAndWhatWasFilledIn() throws {

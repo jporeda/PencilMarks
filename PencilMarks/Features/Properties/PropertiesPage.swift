@@ -15,6 +15,7 @@ struct PropertiesPage: View {
 
     @State private var entry = AddingEntry()
     @State private var opened: ItemProperty?
+    @State private var isCombining = false
     @State private var failure: String?
     @AppStorage(SavedSetting.removedSuggestions) private var removed = RemovedSuggestions()
     /// The suggestions just removed, for Undo.
@@ -46,6 +47,11 @@ struct PropertiesPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { property in
             PropertyPage(editor: editor, property: property) { opened = nil }
+        }
+        .navigationDestination(isPresented: $isCombining) {
+            if let list = editor.list {
+                CombinePropertiesPage(list: list, onCombine: combine) { isCombining = false }
+            }
         }
         .alert("Delete “\(deleting?.name ?? "")” forever?", isPresented: isAskingToDelete, presenting: deleting) { property in
             Button("Delete Forever", role: .destructive) { deleteForever(property) }
@@ -92,6 +98,12 @@ struct PropertiesPage: View {
             .onMove { source, place in
                 guard let from = source.first else { return }
                 move(from: from, to: place > from ? place - 1 : place)
+            }
+            if list.properties.count > 1 {
+                Button("Combine Two Properties", systemImage: "arrow.triangle.merge") {
+                    isTyping = false
+                    isCombining = true
+                }
             }
         } header: {
             Text("Properties of \(list.name)").textCase(nil)
@@ -336,6 +348,15 @@ struct PropertiesPage: View {
         removal = nil
         failure = editor.archiveProperty(property)
         announce(failure ?? "Archived \(property.name)")
+    }
+
+    private func combine(_ combination: PropertyCombination) -> String? {
+        let problem = editor.combineProperties(combination)
+        if problem == nil {
+            removal = nil
+            announce(editor.propertyUndo?.text)
+        }
+        return problem
     }
 
     private func bringBack(_ property: ItemProperty) {

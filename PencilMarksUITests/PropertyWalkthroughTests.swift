@@ -102,6 +102,26 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.value(of: "Cy", is: "1 of 3 filled in")
     }
 
+    /// Two properties become one, with a choice where both are filled in, and Undo takes them apart.
+    func testTwoPropertiesAreCombined() throws {
+        let driver = try openPeople()
+        driver.tap("Properties")
+        driver.tap("Combine Two Properties")
+        let combine = driver.app.navigationBars.buttons["Combine"]
+        XCTAssertTrue(combine.waitForExistence(timeout: 10))
+        XCTAssertFalse(combine.isEnabled)
+        for name in ["Eye color", "Hobby"] { driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)), named: name) }
+        XCTAssertFalse(combine.isEnabled, "Ada has both")
+        driver.tap("Both: Brown, Chess")
+        combine.tap()
+        driver.checkSays("Combined Eye color and Hobby")
+        driver.value(of: "Eye color", is: "2 of 4 filled in")
+        XCTAssertTrue(driver.app.buttons["Bring back Hobby"].exists)
+        driver.tap("Undo")
+        driver.value(of: "Eye color", is: "1 of 4 filled in")
+        driver.value(of: "Hobby", is: "2 of 4 filled in")
+    }
+
     /// Next after the last property saves the item and opens the one after it.
     func testAnItemsBoxFillsInItsProperties() throws {
         let driver = try openPeople()

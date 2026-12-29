@@ -17,7 +17,7 @@ real names. The pages are in `PencilMarks/Features/Properties/`, and the rules i
   (`SaveOrCancel` on the pages): Cancel puts back what was there when it opened, and asks first when something changed.
   The item box is a draft: only its Save stores it.
 - Next, and Return, go from one value to the next, and then to the next item, with the keyboard up.
-- Every name and value wraps and is never cut off. Everything to tap is at least 44 x 44 pt, with the clear "x" and the pencil.
+- Every name and value wraps and is never cut off. Everything to tap is at least 44 x 44 pt, with the pencil.
 - "Not filled in" is quiet text, not the system's placeholder gray; a real value has the primary color.
 
 ### Data
@@ -49,6 +49,7 @@ Title "Properties", with Cancel and Save. From top to bottom:
   suggestions. Return and Add keep the cursor there for the next name. A pasted list adds each name. A problem shows under the field.
 - Then a row per property: its name and "3 of 8 filled in". A tap opens its page (section 4).
 - Swipe left: Archive, without a question. Press and hold: Move Up, Move Down, Archive. Rows can also be dragged.
+- With two or more, "Combine Two Properties" is the last row (section 3a).
 - Under it: "You can put the unit in the name, such as Height (cm)."
 
 **"Archived"**, when there are any: each with "Bring Back" and "Delete Forever". The second asks first, since the values go too.
@@ -70,6 +71,16 @@ A puzzle made before a property was archived still shows its value.
 
 A bar at the bottom offers Undo after archiving, Add All and removing suggestions.
 
+### 3a. Combining two (`CombinePropertiesPage`)
+
+For two names of the same thing, as from two photos. Title "Combine", with Cancel and Combine. Nothing changes until Combine.
+- "Choose two properties of People that mean the same": every property with a circle. With only two, both are ticked. The others are off once two are.
+- "Name to keep": the two names, the first chosen. Under it: "Eyes goes to Archived, with what is filled in for it."
+- What only one has is taken over; the same in both, capitals aside, stays. For each item with something different in each: the one,
+  the other, or both with a comma. None is chosen to start with, and Combine waits for all.
+- With several of those: "Use Eye color for All", "Use Eyes for All" and "Use Both for All".
+- Undo, at the bottom of the Properties page, takes them apart again (`PropertyCombination`).
+
 ## 4. A property's page (`PropertyPage`)
 
 Title "Property"; the name itself is in the page, where it can wrap.
@@ -82,7 +93,7 @@ Title "Property"; the name itself is in the page, where it can wrap.
 
 One component for the property's page, the fill box and the item box: a label and a text box, and nothing else.
 - They share a line when the label fits in 40 % of the width (`LabelAndBox`); otherwise the label is above.
-- The box wraps, with the prompt "Not filled in" and a clear "x" when it has text.
+- The box wraps, with the prompt "Not filled in". It has no button to clear it: that is what the keyboard is for.
 - The number keyboard comes up when the name starts with Age, Height, Weight or Year (`usesNumbers`). Any text is accepted either way.
 - The row being typed in is brought into view above the keyboard.
 
