@@ -13,8 +13,8 @@ enum RootRoute: Hashable {
     /// Search in one series, or in everything.
     case search(series: UUID?)
     case archive
-    /// The photos of a series, with one just taken marked.
-    case photos(series: UUID, new: UUID?)
+    /// The photos of a series.
+    case photos(series: UUID)
     /// One photo of a series.
     case photo(UUID, series: UUID)
 
@@ -24,13 +24,10 @@ enum RootRoute: Hashable {
         case .archive: .archive
         case .series(let id, let folder): .series(id, folder: folder)
         case .puzzle(let id, let clue, let notes): .puzzle(id, clue: clue, notes: notes)
-        case .photos(let series, let new): .photos(series: series, new: new)
+        case .photos(let series): .photos(series: series)
         case .photo(let id, let series): .photo(id, series: series)
         }
     }
-
-    /// A photo that was just accepted is there when the camera closes, without a slide.
-    var isNewPhoto: Bool { if case .photos(_, _?) = self { true } else { false } }
 
     var isSearch: Bool { if case .search = self { true } else { false } }
 
@@ -52,7 +49,7 @@ enum RootRoute: Hashable {
 
     private func isAbout(series id: UUID) -> Bool {
         switch self {
-        case .series(let own, _), .categories(let own), .photos(let own, _), .photo(_, let own): own == id
+        case .series(let own, _), .categories(let own), .photos(let own), .photo(_, let own): own == id
         case .search(let own): own == id
         case .puzzle, .archive: false
         }

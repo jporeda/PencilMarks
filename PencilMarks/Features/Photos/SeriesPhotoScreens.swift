@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// All photos of a series. Opened with a photo just taken, it shows that one with a line around it.
+/// All photos of a series. One just taken here has a line around it.
 struct AllPhotosScreen: View {
     let seriesID: UUID
 
@@ -13,9 +13,8 @@ struct AllPhotosScreen: View {
     /// Whether a photo was opened from here, which is then the one to come back to.
     @State private var hasOpened = false
 
-    init(seriesID: UUID, new: UUID?) {
+    init(seriesID: UUID) {
         self.seriesID = seriesID
-        _marked = State(initialValue: new)
         _lastPhoto = AppStorage(SavedSetting.lastPhoto(series: seriesID))
     }
 

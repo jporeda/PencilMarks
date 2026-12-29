@@ -11,7 +11,7 @@ Pages to have at hand while solving, such as the story or the list of guests. Th
 
 ## 2. Series page (A to C)
 
-A second row in the card of `SeriesCategoriesLink`, always 64 pt high: "Photos" over "6 photos", "1 photo" or "None yet" (`quietText`); the 2 newest, 33 x 44; "Take Photo" with a camera (`smallButton`, `link`). The row opens All Photos, the button the camera: two separate buttons. During setup and without puzzles it is a card under the categories. While puzzles are selected it is off, at 0.4.
+A second row in the card of `SeriesCategoriesLink`, always 64 pt high: "Photos" over "6 photos", "1 photo" or "None yet" (`quietText`); the 2 newest, 33 x 44; an arrow. The row opens All Photos. It has no Take Photo (the owner): that is on the photos' own pages. During setup and without puzzles it is a card under the categories. While puzzles are selected it is off, at 0.4.
 
 ## 3. All Photos (D to G, J; from a puzzle S, T)
 
@@ -23,7 +23,7 @@ A second row in the card of `SeriesCategoriesLink`, always 64 pt high: "Photos" 
 
 ## 4. Taking a photo (H to K)
 
-- Accept closes the camera and leads to All Photos, wherever it began, with the new photo in view and a 3 pt `link` line around it until the next tap. Back from there is the series page, or All Clues from a puzzle. The one exception is Take Again (section 5).
+- Accept closes the camera and leads to All Photos, wherever it began, with the new photo in view and a 3 pt `link` line around it until the next tap. Back from there is the series page, or All Clues from a puzzle. The exceptions are Take Photo and Take Again on an open photo (section 5).
 - Cancel goes back to where the camera was opened. Retake goes back to the camera.
 - Camera off, shown in place of the camera: "The camera is off for Pencil Marks", "To take photos, open Settings and turn on Camera. You can still look at the photos you have." (last sentence only with photos), "Not Now", "Open Settings". Blocked: "The camera is blocked on this device, for example by Screen Time.", "OK".
 - Not saved: "The photo couldn't be saved." The crop stays, to accept again.
@@ -32,13 +32,13 @@ A second row in the card of `SeriesCategoriesLink`, always 64 pt high: "Photos" 
 
 From the top:
 1. "1 of 6" and "..."; from a puzzle also "All Photos" (card).
-2. The name with a pencil, or "Add a Name"; both open the name box. "Zoom", 122 x 44, card; "Zoom Out" while enlarged, same size.
+2. The name with a pencil, or "Add a Name"; both open the name box. Under it three card buttons of one width, 44 high: "Take Photo", "Markup", "Zoom" ("Zoom Out" while enlarged). After Accept the new photo shows here.
 3. The whole photo, in the height that is left.
 4. All photos in a sliding row, 42 x 56, 48 x 64 to tap; a `link` line around the current one.
 5. Previous, the way back, next, as `CategorySteps`; the arrows go round, and are off with one photo. The way back is "Back to All Photos" from the series page (as the bar's arrow), "Back to All Clues" from a puzzle.
 
 - Zoom doubles from the top left. Pinch: 1 to 5 times. A double tap zooms at the finger, and back. A drag moves an enlarged photo; at its usual size a sideways swipe goes to the next.
-- "...": "Markup", "Remove Markup" (only with markup), line, "Take Again" ("Replaces this photo"), line, "Delete Photo" (`problem`).
+- "...": "Remove Markup" (only with markup), line, "Take Again" ("Replaces this photo"), line, "Delete Photo" (`problem`).
 - **Markup:** draws on the photo, over the whole screen: Cancel, Undo, Redo, Done, "Draw with one finger. Move and zoom with two.", the page, the system's tools. The page is light in dark mode too. Saved at Done; Cancel asks "Throw away what you drew?" when something changed. The strokes are kept, so they can be erased or added to later. "Remove Markup" asks first and brings back the photo as it was taken. Every place shows the photo with its markup.
 - **Take Again** drops the markup.
 - **Take Again:** at Accept the new picture takes the old one's place and name, and this page shows it. Until then the old one stays.
@@ -54,7 +54,7 @@ From the top:
 
 ## 7. Other states
 
-- **Archived series:** look, name, delete. No Take Photo or Take Again; the series page's row has an arrow there.
+- **Archived series:** look, name, delete. No Take Photo or Take Again.
 - **Series from a newer version:** `SeriesLockLine` on top; only looking works, the rest is off.
 - **Picture not here yet, or unreadable:** a `card` tile with a photo symbol; "This photo isn't on this iPhone yet." or "This photo can't be shown."
 - **Deleted on another device while open:** the next photo shows; without the series, the pages close.

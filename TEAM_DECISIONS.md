@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: "Move take photos into the photo viewer page. Bring markup to a button not in a second menu." Lead: Take Photo, Markup and Zoom are three buttons over an open photo; Take Photo left the series page. It stays under All Photos, which is where the first one is taken.
 - 2026-12-29, owner: "You should be able to use markup on a series photo." Lead: Markup is in the photo's "...", with the system's drawing tools (PencilKit). The system's own Markup page was not used: it burns the ink into the picture, so nothing could be erased later. It has text and shapes, which this has not. The photo without markup is kept.
 - 2026-12-29, owner: "Add a rename option to the ... menu on the puzzle in a series." Lead: Rename is in the sheet "..." opens, above Archive, and in the long press. It has Undo, leaves the puzzle's date alone, and two puzzles may share a name.
 - 2026-12-29, owner: A puzzle from a guided import was called after the heading of its clue page, "Clues & Evidence", and so seemed not to be made. Lead: headings of clues, evidence, hints and statements, alone or together, never are a puzzle's name; the person is asked for one before it is saved.

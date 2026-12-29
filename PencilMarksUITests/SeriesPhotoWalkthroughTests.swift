@@ -31,10 +31,12 @@ final class SeriesPhotoWalkthroughTests: XCTestCase {
     }
 
     /// Accept leads to all photos with the new one last, and Back from there to the series.
-    func testAPhotoTakenOnTheSeriesPageIsTheLastOfAllPhotos() throws {
+    func testAPhotoTakenAmongAllPhotosIsTheLast() throws {
         let driver = try openSeries([])
         XCTAssertEqual(driver.app.buttons["Photos"].value as? String, "None yet")
         let height = driver.app.buttons["Photos"].frame.height
+        XCTAssertFalse(driver.app.buttons["Take Photo"].exists, "it is on the photos' own pages")
+        driver.tap("Photos")
         driver.app.buttons["Take Photo"].doubleTap()
         takePhoto(driver)
         XCTAssertTrue(driver.app.buttons["Photo 1 of 1"].waitForExistence(timeout: 10), driver.onScreen)
@@ -90,13 +92,26 @@ final class SeriesPhotoWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.app.buttons["The Guest List"].exists)
     }
 
+    /// Taken from an open photo, the new one shows in its place.
+    func testAPhotoTakenFromAPhotoShowsAtOnce() throws {
+        let driver = try openSeries(["The Guest List"])
+        driver.tap("Photos")
+        driver.tap("The Guest List, photo 1 of 1")
+        let frames = ["Take Photo", "Markup", "Zoom"].map { driver.app.buttons[$0].frame }
+        XCTAssertEqual(frames[0].width, frames[2].width, accuracy: 1)
+        XCTAssertEqual(frames[0].minY, frames[2].minY, accuracy: 1)
+        driver.tap("Take Photo")
+        takePhoto(driver)
+        XCTAssertTrue(driver.app.navigationBars["2 of 2"].waitForExistence(timeout: 10), driver.onScreen)
+    }
+
     /// What is drawn is kept at Done, thrown away after a question at Cancel, and can be removed.
     func testAPhotoIsDrawnOnAndTheMarkupRemoved() throws {
         let driver = try openSeries(["The Guest List"])
         driver.tap("Photos")
         driver.tap("The Guest List, photo 1 of 1")
         func draw() {
-            driver.choose("Markup", from: "More")
+            driver.tap("Markup")
             let canvas = driver.app.descendants(matching: .any)["markupCanvas"].firstMatch
             XCTAssertTrue(canvas.waitForExistence(timeout: 10), driver.onScreen)
             XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
@@ -116,7 +131,7 @@ final class SeriesPhotoWalkthroughTests: XCTestCase {
         driver.checkSays("Remove the markup?")
         driver.tap(driver.app.alerts.buttons.matching(identifier: "Remove Markup"), named: "Remove Markup in the alert")
         driver.tap("More")
-        XCTAssertTrue(driver.app.buttons["Markup"].waitForExistence(timeout: 10))
+        XCTAssertTrue(driver.app.buttons["Delete Photo"].waitForExistence(timeout: 10))
         XCTAssertFalse(driver.app.buttons["Remove Markup"].exists)
     }
 
@@ -179,10 +194,12 @@ final class SeriesPhotoWalkthroughTests: XCTestCase {
 
     func testPhotosOfASeriesFromANewerVersionCanOnlyBeLookedAt() throws {
         let driver = try openSeries(["Rooms"], environment: ["UITESTING_NEWER_VERSION": "series"])
-        XCTAssertFalse(driver.app.buttons["Take Photo"].isEnabled)
         driver.tap("Photos")
+        XCTAssertTrue(driver.app.buttons["Take Photo"].waitForExistence(timeout: 10))
+        XCTAssertFalse(driver.app.buttons["Take Photo"].isEnabled)
         driver.tap("Rooms, photo 1 of 1")
         XCTAssertTrue(driver.app.buttons["Zoom"].waitForExistence(timeout: 10))
+        XCTAssertFalse(driver.app.buttons["Take Photo"].isEnabled || driver.app.buttons["Markup"].isEnabled)
         XCTAssertFalse(driver.app.buttons["Rooms"].isEnabled)
         driver.tap("More")
         XCTAssertTrue(driver.app.buttons["Delete Photo"].waitForExistence(timeout: 10))

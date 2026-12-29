@@ -43,8 +43,6 @@ struct SeriesDetailScreen: View {
     /// The puzzle whose sheet is open.
     @State var organizing: OrganizedPuzzle?
     @State var isOrdering = false
-    /// Set while a photo is being taken for the series.
-    @State private var takingPhoto: PhotoTaking?
     /// What the person is asked about before it is deleted.
     @State var pendingDeletion: LibrarySelection?
     @State var undo: OrganizeUndo?
@@ -99,10 +97,6 @@ struct SeriesDetailScreen: View {
             .modifier(CategoryDialogs(series: series, edit: $categoryEdit,
                                       pendingRemoval: $listPendingRemoval))
             .background { ErrorAlert(message: $errorMessage) }
-            .background {
-                // The page with all photos is there when the camera closes, with the new one marked.
-                SeriesPhotoCamera(seriesID: seriesID, taking: $takingPhoto) { openPlace(.photos(series: seriesID, new: $0)) }
-            }
             .onAppear { openFolderAskedFor(in: library) }
             .onChange(of: chosenTags) { announceCount(page) }
             .onDisappear { undo = nil }
@@ -176,7 +170,7 @@ struct SeriesDetailScreen: View {
     }
 
     private var photosRow: some View {
-        SeriesPhotosRow(seriesID: seriesID, onOpen: { openPlace(.photos(series: seriesID, new: nil)) }, onTake: { takingPhoto = .new })
+        SeriesPhotosRow(seriesID: seriesID, onOpen: { openPlace(.photos(series: seriesID)) })
     }
 
     func startPuzzle(in folder: UUID?) {

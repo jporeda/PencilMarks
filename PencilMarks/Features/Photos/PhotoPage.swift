@@ -47,6 +47,7 @@ struct PhotoPage: View {
                 if let onAllPhotos { header(at: index, onAllPhotos) }
                 if series.isFromNewerVersion { SeriesLockLine().padding(.horizontal, 16).padding(.top, 8) }
                 nameRow(at: index)
+                tools
                 photo(at: index).frame(maxWidth: .infinity, maxHeight: .infinity)
                 PhotoStrip(photos: series.photos, current: current) { current = $0 }.padding(.top, 8)
                 steps(at: index)
@@ -60,7 +61,7 @@ struct PhotoPage: View {
         .task(id: index.map { series.photos.list[$0].pictureKey }) { await read() }
         .nameBox($naming, onDone: { _ in })
         .background {
-            SeriesPhotoCamera(seriesID: series.id, taking: $taking, onTaken: { _ in })
+            SeriesPhotoCamera(seriesID: series.id, taking: $taking, onTaken: showTaken)
         }
         .background { question }
         .background { markupQuestion }
@@ -99,11 +100,10 @@ struct PhotoPage: View {
     private func menu(@ViewBuilder label: () -> some View) -> some View {
         let isMarkedUp = index.map { series.photos.list[$0].isMarkedUp } == true
         return Menu {
-            Button("Markup", systemImage: "pencil.tip.crop.circle", action: markUp).disabled(!canMarkUp)
             if isMarkedUp {
                 Button("Remove Markup", systemImage: "eraser") { unmarking = current }.disabled(!series.canChange)
+                Divider()
             }
-            Divider()
             if !series.isArchived {
                 Button(action: takeAgain) {
                     Text("Take Again")
@@ -136,20 +136,37 @@ struct PhotoPage: View {
             .buttonStyle(.plain)
             .disabled(!series.canChange)
             .accessibilityHint(name.isEmpty ? "" : "Changes the name")
-            Button { zoom.toggle() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: zoom.isEnlarged ? "minus.magnifyingglass" : "plus.magnifyingglass").accessibilityHidden(true)
-                    Text(zoom.isEnlarged ? "Zoom Out" : "Zoom")
-                }
-                .font(.system(size: 15))
-                .frame(width: 122)
-            }
-            .buttonStyle(PageButtonStyle(kind: .card, isWide: false, sideRoom: 0))
-            .disabled(!isPictureShown)
-            .opacity(isPictureShown ? 1 : 0.4)
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 16)
+        .padding(.horizontal, 20)
+    }
+
+    /// Three buttons of one width, over the photo.
+    private var tools: some View {
+        HStack(spacing: 8) {
+            if !series.isArchived { tool("Take Photo", symbol: "camera", isOn: series.canTake) { taking = .new } }
+            tool("Markup", symbol: "pencil.tip.crop.circle", isOn: canMarkUp, markUp)
+            tool(zoom.isEnlarged ? "Zoom Out" : "Zoom", symbol: zoom.isEnlarged ? "minus.magnifyingglass" : "plus.magnifyingglass",
+                 isOn: isPictureShown) { zoom.toggle() }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private func tool(_ title: String, symbol: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title).lineLimit(1)
+            }
+            .font(.system(size: 15))
+            // Whole on the narrowest phone too.
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(PageButtonStyle(kind: .card, isWide: false, sideRoom: 4))
+        .disabled(!isOn)
+        .opacity(isOn ? 1 : 0.4)
+        .accessibilityLabel(title)
     }
 
     private var isPictureShown: Bool { if case .picture = shown?.found { true } else { false } }
@@ -257,6 +274,17 @@ struct PhotoPage: View {
     }
 
     private func takeAgain() { taking = .again(current) }
+
+    /// A new photo shows in place of the one that was here.
+    private func showTaken(_ id: UUID) {
+        guard id != current else { return }
+        current = id
+        Task {
+            // The camera must be gone.
+            try? await Task.sleep(for: .seconds(Timing.Photos.newIsRead))
+            if let index { PageAnnouncement.say("\(series.photos.title(at: index)) added") }
+        }
+    }
 
     private func askToDelete() {
         guard let index else { return }

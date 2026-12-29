@@ -73,7 +73,7 @@ private extension RootView {
         case .categories(let id): CategoriesScreen(seriesID: id)
         case .search(let series): SearchScreen(seriesID: series, onClose: closeSearch)
         case .archive: ArchiveScreen()
-        case .photos(let series, let new): AllPhotosScreen(seriesID: series, new: new)
+        case .photos(let series): AllPhotosScreen(seriesID: series)
         case .photo(let id, let series): PhotoScreen(photoID: id, seriesID: series)
         }
     }
@@ -84,7 +84,7 @@ private extension RootView {
         // A second fast tap doesn't open the same page twice.
         guard path.last != route else { return }
         // Search shows at once, so the first letter typed is not lost to a slide.
-        withTransaction(\.disablesAnimations, route.isSearch || route.isNewPhoto) { path.append(route) }
+        withTransaction(\.disablesAnimations, route.isSearch) { path.append(route) }
     }
 
     func closeSearch() {
