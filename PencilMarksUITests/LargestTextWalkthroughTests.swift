@@ -103,9 +103,9 @@ final class LargestTextWalkthroughTests: XCTestCase {
         driver.app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
         done.tap()
         driver.tap("Alexandra Montgomery")
-        XCTAssertTrue(driver.app.buttons["Save"].waitForExistence(timeout: 10))
-        XCTAssertTrue(driver.app.buttons["Save"].isHittable && driver.app.buttons["Cancel"].isHittable)
-        driver.tap("Cancel")
+        XCTAssertTrue(driver.app.buttons["Return"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(["Return", "Previous Item", "Next Item"].allSatisfy { driver.app.buttons[$0].firstMatch.isHittable })
+        driver.tapOverKeyboard("Return")
         driver.tap("Done")
         driver.checkRunning("adding items at the largest text size")
     }

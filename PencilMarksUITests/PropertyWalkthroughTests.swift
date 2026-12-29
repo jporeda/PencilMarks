@@ -122,23 +122,30 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.value(of: "Hobby", is: "2 of 4 filled in")
     }
 
-    /// Next after the last property saves the item and opens the one after it.
-    func testAnItemsBoxFillsInItsProperties() throws {
-        let driver = try openPeople()
-        driver.tap("Cy")
-        driver.type("Hazel", into: "Eye color for Cy")
-        driver.tap("Cancel")
-        driver.value(of: "Cy", is: "0 of 3 filled in")
-        driver.tap("Cy")
-        driver.type("Hazel", into: "Eye color for Cy")
-        driver.tap("Save")
-        driver.value(of: "Cy", is: "1 of 3 filled in")
+    /// Return and the arrows save the item. So does the keyboard's own Return key, which closes only the keyboard.
+    func testAnItemsBoxSavesWithEveryButton() throws {
+        let driver = try openPeople(), app = driver.app
+        driver.tap("Ada")
+        let buttons = ["Return", "Previous Item", "Next Item"].map { app.buttons[$0].firstMatch }
+        XCTAssertTrue(buttons[0].waitForExistence(timeout: 10))
+        for (left, right) in zip(buttons, buttons.dropFirst()) {
+            XCTAssertLessThan(left.frame.maxX, right.frame.minX)
+            XCTAssertEqual(left.frame.midY, right.frame.midY, accuracy: 1)
+        }
+        XCTAssertFalse(buttons[1].isEnabled, "nothing is before the first")
+        driver.tap("Return")
 
         driver.tap("Cy")
+        driver.type("Hazel", into: "Eye color for Cy")
+        app.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(driver.fields("Eye color for Cy").firstMatch.exists, "the box stays")
         driver.type("41", into: "Age for Cy")
-        driver.tap("Next: Dot")
-        driver.typeAtCursor("Green", in: "Eye color for Dot")
-        driver.tap("Save")
+        driver.tapOverKeyboard("Next Item")
+        driver.typeAtCursor("27", in: "Age for Dot")
+        driver.tapOverKeyboard("Previous Item")
+        XCTAssertEqual(driver.fields("Age for Cy").firstMatch.value as? String, "41")
+        driver.tapOverKeyboard("Return")
         driver.value(of: "Cy", is: "2 of 3 filled in")
         driver.value(of: "Dot", is: "1 of 3 filled in")
     }

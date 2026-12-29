@@ -169,9 +169,9 @@ struct CategorySheet: View {
             AddingBox(category: category, onClose: { self.box = nil })
         case .changing(let request):
             ItemPopup(request: request, onSave: { category.changeItem($0, to: $1, $2, values: $3) },
-                      onNext: { index in
-                          guard let list = category.list.list, list.items.indices.contains(index + 1) else { return nil }
-                          return ItemPopupRequest(index + 1, in: list)
+                      onItem: { index in
+                          guard let list = category.list.list, list.items.indices.contains(index) else { return nil }
+                          return ItemPopupRequest(index, in: list)
                       },
                       onDelete: delete(_:), onClose: { self.box = nil })
         }

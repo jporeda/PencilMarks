@@ -57,7 +57,7 @@ has one line, "Categories", that opens a page of them (`CategoriesScreen`).
 
 ## 5. Edit Item and the icon chooser (`ItemPopup`, `ItemIconChooser`)
 
-- Edit Item has the icon, the name, the values of its properties, and Delete Item. It is a draft with Cancel and Save, and Next where there are properties.
+- Edit Item has the icon, the name, the values of its properties, and Delete Item. Return and two arrows are at its bottom, and each saves (`docs/design/properties.md`, section 6).
 - The chooser: the color in words with 11 colors, "Search icons", then "Suggested" with the letter first, then Food, People, Animals, Places, Nature, Travel and Things.
   A search that finds nothing says so, and says what is used.
 

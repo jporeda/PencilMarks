@@ -17,7 +17,7 @@ final class SeriesWalkthroughTests: XCTestCase {
         driver.tap("Category: People")
         driver.tap("Ada")
         driver.typeAtCursor("h", in: "Item name")
-        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label == 'Save'")), named: "Save in the popup")
+        driver.tapOverKeyboard("Return")
         driver.app.buttons["Adah"].swipeLeft()
         driver.tap("Delete")
         XCTAssertTrue(driver.app.buttons["Adah"].waitForNonExistence(timeout: 10))

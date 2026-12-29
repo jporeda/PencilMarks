@@ -12,6 +12,8 @@ struct ValueRow: View {
     let value: String?
     let focusID: String
     var focus: FocusState<String?>.Binding
+    /// What the keyboard's Return key says.
+    let submitLabel: SubmitLabel
     let onChange: (String) -> Void
     let onReturn: () -> Void
 
@@ -19,7 +21,7 @@ struct ValueRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(label: String, item: String, property: ItemProperty, value: String?,
-         focusID: String, focus: FocusState<String?>.Binding, onChange: @escaping (String) -> Void,
+         focusID: String, focus: FocusState<String?>.Binding, submitLabel: SubmitLabel = .next, onChange: @escaping (String) -> Void,
          onReturn: @escaping () -> Void) {
         self.label = label
         self.item = item
@@ -27,6 +29,7 @@ struct ValueRow: View {
         self.value = value
         self.focusID = focusID
         self.focus = focus
+        self.submitLabel = submitLabel
         self.onChange = onChange
         self.onReturn = onReturn
         _text = State(initialValue: value ?? "")
@@ -48,7 +51,7 @@ struct ValueRow: View {
 
     private var field: some View {
         SeriesNameField(name: ItemProperty.notFilledIn, label: "\(property.name) for \(item)",
-                        text: typedText, submitLabel: .next, onReturn: onReturn)
+                        text: typedText, submitLabel: submitLabel, onReturn: onReturn)
         .keyboardType(property.usesNumbers ? .numbersAndPunctuation : .default)
         .focused(focus, equals: focusID)
         .padding(10)

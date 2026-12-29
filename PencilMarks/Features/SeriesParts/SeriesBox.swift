@@ -59,6 +59,8 @@ struct KeyboardRoom: ViewModifier {
 /// where they all still fit side by side.
 struct SeriesBoxButton: View {
     let title: String
+    /// Shown in place of the title, which VoiceOver still reads.
+    var symbol: String?
     var isMain = false
     /// Three in a row leave less room for words than two.
     var isOfThree = false
@@ -69,7 +71,9 @@ struct SeriesBoxButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Group {
+                if let symbol { Image(systemName: symbol).fontWeight(.bold).accessibilityLabel(title) } else { Text(title) }
+            }
                 .font(.body.weight(.semibold))
                 .foregroundStyle(words)
                 .fixedSize()

@@ -140,4 +140,20 @@ struct ItemIconTests {
         entry.submit { _, _, _ in saves += 1; return nil }
         #expect(entry.isFinished && saves == 1, "a second report of Return does nothing")
     }
+
+    @Test func onlyAnItemThatWasChangedIsSaved() throws {
+        var list = SeriesList(name: "People", items: ["Ada"])
+        let age = try list.addProperty("Age")
+        try list.setValue("34", of: age.id, for: "Ada")
+        let request = ItemPopupRequest(0, in: list), entry = ItemEntry(request)
+        #expect(!entry.hasChanges(from: request))
+        func changed(_ change: (inout ItemEntry) -> Void) -> Bool {
+            var copy = entry
+            change(&copy)
+            return copy.hasChanges(from: request)
+        }
+        #expect(!changed { $0.values[age.id] = " 34 "; $0.text = "Ada " }, "spaces are no change")
+        #expect(changed { $0.values[age.id] = "" } && changed { $0.values[age.id] = "35" })
+        #expect(changed { $0.text = "" } && changed { $0.icon = star })
+    }
 }

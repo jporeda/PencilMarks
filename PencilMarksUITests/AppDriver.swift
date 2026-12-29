@@ -298,16 +298,6 @@ struct AppDriver {
         XCTAssertTrue(found.waitForExistence(timeout: 10), "\(property) is not \(value) but \(app.buttons[property].firstMatch.value ?? "gone"). \(onScreen)", file: file, line: line)
     }
 
-    /// At the largest text a fill box shows Done only once the keyboard has gone.
-    func closeKeyboardIfLarge(_ isLarge: Bool) {
-        guard isLarge else { return }
-        // Return goes on to the next property, and closes the keyboard after the last.
-        for _ in 0..<4 where app.keyboards.firstMatch.exists {
-            app.typeText("\n")
-            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-        }
-    }
-
     // MARK: Menus
 
     /// Opens a menu and chooses an item. Opens it again if the first tap

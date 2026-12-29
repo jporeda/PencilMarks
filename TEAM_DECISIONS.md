@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: The item box has Return, left arrow and right arrow at the bottom, and saves by itself when any is pressed. The keyboard's bottom right key accepts: it saves and closes the keyboard. Lead: the arrows stop at the first and last item; what can't be saved is said, and Return then offers to discard it, so the box can always be left.
 - 2026-12-29, owner: "Remove the (x) from the property editor. People can use the backspace to clear values." It is gone from every value box, as all are one component.
 - 2026-12-29, owner: Two properties of a category can be combined. Lead: a row under the properties opens a page for it; where both are filled in and differ, the person chooses one or both, as for an import, and the property that isn't kept is archived as it was. Why: names read from different photos often mean the same, and nothing filled in may be lost.
 - 2026-12-29, owner: Yes to Apple's document filter on the cropped photo before its text is read, in place of the clean-up that the system's scanner did. Lead: measured on made-up pages, it turned 154 wrong letters of 501 into 54 on the worst dim, grainy one, and 20 into 4 on another, and changed nothing on clean ones. In a deep shadow with a sharp edge it blacked out most of the page, so the page is read with and without it, and the plain one is kept when words are missing.

@@ -5,14 +5,13 @@ import SwiftUI
 
 /// Changes or deletes one item. It opens with the cursor in the name, on
 /// the icons, or, when the category has properties, on what is filled in.
-/// Save, and Return in the name, save everything and close. Next goes through
-/// the properties, then saves and goes on to the next item.
+/// Return and the arrows save the item, as does the keyboard's own Return key, which stays on it.
 struct ItemPopup: View {
     @State private var request: ItemPopupRequest
     /// Saves the item with a name. Returns what is wrong with it, or nil when it was saved.
     let onSave: (String, String, ItemIcon, [ItemProperty.ID: String]) -> String?
-    /// The item after the one at a place, as saved now; nil after the last.
-    let onNext: (Int) -> ItemPopupRequest?
+    /// The item at a place, as saved now; nil when there is none.
+    let onItem: (Int) -> ItemPopupRequest?
     /// Nil where the item can't be deleted, as in a puzzle.
     let onDelete: ((String) -> Void)?
     let onClose: () -> Void
@@ -24,22 +23,26 @@ struct ItemPopup: View {
     @State private var entry: ItemEntry
     @State private var isChoosingIcon: Bool
     @State private var isSearching = false
+    @State private var isAskingToDiscard = false
+    /// Without properties the box opens with the cursor in the name, and keeps the keyboard's room from the start.
+    @State private var keepsKeyboardRoom: Bool
     @FocusState private var isTyping: Bool
     @FocusState private var value: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(request: ItemPopupRequest, onSave: @escaping (String, String, ItemIcon, [ItemProperty.ID: String]) -> String?,
-         onNext: @escaping (Int) -> ItemPopupRequest?, onDelete: ((String) -> Void)?, onClose: @escaping () -> Void,
+         onItem: @escaping (Int) -> ItemPopupRequest?, onDelete: ((String) -> Void)?, onClose: @escaping () -> Void,
          note: String? = nil, opensAt: ItemProperty.ID? = nil) {
         self.note = note
         self.opensAt = opensAt
         _request = State(initialValue: request)
         self.onSave = onSave
-        self.onNext = onNext
+        self.onItem = onItem
         self.onDelete = onDelete
         self.onClose = onClose
         _entry = State(initialValue: ItemEntry(request))
         _isChoosingIcon = State(initialValue: request.startsOnIcon)
+        _keepsKeyboardRoom = State(initialValue: !request.startsOnIcon && request.list.properties.isEmpty)
     }
 
     var body: some View {
@@ -54,7 +57,7 @@ struct ItemPopup: View {
     }
 
     private var box: some View {
-        SeriesBox(isTyping: isTyping || value != nil || isSearching || (properties.isEmpty && !isChoosingIcon)) {
+        SeriesBox(isTyping: isTyping || value != nil || isSearching || keepsKeyboardRoom) {
             if typeSize.isAccessibilitySize {
                 // Everything scrolls: above the keyboard there is room for little else.
                 ScrollView { VStack(alignment: .leading, spacing: 12) { heading; details } }
@@ -65,14 +68,18 @@ struct ItemPopup: View {
                 }
             }
         } buttons: {
-            SeriesBoxButton(title: "Cancel", isOfThree: hasNext, action: onClose)
-            if hasNext {
-                SeriesBoxButton(title: "Next", isOfThree: true, action: goOn)
-                    .disabled(nextName == nil || entry.text.trimmed.isEmpty)
-                    .accessibilityLabel(nextName.map { "Next: \($0)" } ?? "Next")
-            }
-            SeriesBoxButton(title: "Save", isMain: true, isOfThree: hasNext, action: save).disabled(entry.text.trimmed.isEmpty)
+            SeriesBoxButton(title: "Return", isMain: true, isOfThree: true, action: close)
+            arrow("Previous Item", symbol: "chevron.left", by: -1)
+            arrow("Next Item", symbol: "chevron.right", by: 1)
         }
+        // Only when what was typed can't be saved, so the box can always be left.
+        .modifier(DiscardAlert(isAsking: $isAskingToDiscard, onDiscard: onClose))
+    }
+
+    private func arrow(_ title: String, symbol: String, by step: Int) -> some View {
+        SeriesBoxButton(title: title, symbol: symbol, isOfThree: true) { go(step) }
+            .disabled(neighbor(step) == nil)
+            .accessibilityValue(neighbor(step) ?? "")
     }
 
     @ViewBuilder private var heading: some View {
@@ -84,7 +91,7 @@ struct ItemPopup: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Icon: \(entry.icon.spokenName(for: entry.text))")
                     .accessibilityHint(isChoosingIcon ? "Hides the icons" : "Shows icons and colors to choose from")
-                SeriesNameField(name: "Item name", text: $entry.text, onReturn: save)
+                SeriesNameField(name: "Item name", text: $entry.text, onReturn: accept)
                     .focused($isTyping)
                     .padding(typeSize.isAccessibilitySize ? 4 : 10)
                     .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
@@ -101,16 +108,11 @@ struct ItemPopup: View {
             VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 20 : 14) {
                 if !properties.isEmpty {
                     Text("Properties").font(.headline).accessibilityAddTraits(.isHeader)
-                    let index = request.index
                     ForEach(properties) { property in
                         ValueRow(label: property.name, item: request.name, property: property,
                                  value: entry.values[property.id] ?? request.list.value(of: property.id, for: request.name),
-                                 focusID: property.key, focus: $value,
-                                 onChange: { entry.values[property.id] = $0 },
-                                 onReturn: {
-                                     // One press of Return can be reported twice.
-                                     if request.index == index, value == property.key { goOn() }
-                                 })
+                                 focusID: property.key, focus: $value, submitLabel: .done,
+                                 onChange: { entry.values[property.id] = $0 }, onReturn: accept)
                             .id(property.key)
                     }
                 }
@@ -120,7 +122,6 @@ struct ItemPopup: View {
     }
 
     private var properties: [ItemProperty] { request.list.properties }
-    private var hasNext: Bool { !properties.isEmpty && !isChoosingIcon }
 
     @ViewBuilder private var deleteButton: some View {
         if let onDelete {
@@ -145,53 +146,47 @@ struct ItemPopup: View {
         isChoosingIcon.toggle()
         value = nil
         isTyping = !isChoosingIcon && properties.isEmpty
+        keepsKeyboardRoom = isTyping
     }
 
-    /// The property after the one being typed in, or the first when none is.
-    private var nextProperty: ItemProperty? {
-        guard let typedIn = properties.first(where: { $0.key == value }) else { return properties.first }
-        return typedIn.next(in: properties)
+    /// What an arrow goes to; nil at the first and the last item.
+    private func neighbor(_ step: Int) -> String? {
+        let items = request.list.items, index = request.index + step
+        return items.indices.contains(index) ? items[index] : nil
     }
 
-    private var nextItem: String? {
-        request.list.items.indices.contains(request.index + 1) ? request.list.items[request.index + 1] : nil
+    // MARK: Saving
+
+    /// Return on the keyboard: saves, closes the keyboard and stays on the item.
+    /// One press can be reported twice; the second finds nothing to save.
+    private func accept() {
+        isTyping = false
+        value = nil
+        keepsKeyboardRoom = false
+        if save() { show(request.index) }
     }
 
-    /// What Next goes to.
-    private var nextName: String? { nextProperty?.name ?? nextItem }
+    /// Saves and shows the item before or after this one. A cursor stays in the same field.
+    private func go(_ step: Int) {
+        if save() { show(request.index + step) }
+    }
 
-    /// Goes to the next property; after the last, saves and goes to the next
-    /// item, or closes the keyboard when there is none.
-    private func goOn() {
-        if let nextProperty {
-            value = nextProperty.key
-            return
-        }
-        guard nextItem != nil else {
-            value = nil
-            return
-        }
-        let index = request.index
+    private func close() {
+        if save() { onClose() } else { isAskingToDiscard = true }
+    }
+
+    private func show(_ index: Int) {
+        guard let next = onItem(index) else { return onClose() }
+        request = next
+        entry = ItemEntry(next)
+    }
+
+    /// Whether all that was typed and chosen is saved. When not, the box says what is wrong.
+    private func save() -> Bool {
+        guard entry.hasChanges(from: request) else { return true }
         entry.submit { onSave(request.name, $0, $1, $2) }
-        if let problem = entry.problem {
-            AccessibilityNotification.Announcement(problem).post()
-        } else if let next = onNext(index) {
-            request = next
-            entry = ItemEntry(next)
-            // The rows stay for the next item, and so does the keyboard.
-            value = next.list.properties.first?.key
-        } else {
-            onClose()
-        }
-    }
-
-    private func save() {
-        entry.submit { onSave(request.name, $0, $1, $2) }
-        if let problem = entry.problem {
-            AccessibilityNotification.Announcement(problem).post()
-        } else {
-            onClose()
-        }
+        if let problem = entry.problem { AccessibilityNotification.Announcement(problem).post() }
+        return entry.isFinished
     }
 }
 

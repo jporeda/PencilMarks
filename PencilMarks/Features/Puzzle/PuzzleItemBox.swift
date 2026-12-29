@@ -29,9 +29,9 @@ struct PuzzleItemBox: View {
 
     var body: some View {
         ItemPopup(request: ItemPopupRequest(request.item.item, in: session.list(ofCategory: category, in: series)),
-                  onSave: save, onNext: { index in
+                  onSave: save, onItem: { index in
                       let list = session.list(ofCategory: category, in: series)
-                      return list.items.indices.contains(index + 1) ? ItemPopupRequest(index + 1, in: list) : nil
+                      return list.items.indices.contains(index) ? ItemPopupRequest(index, in: list) : nil
                   },
                   onDelete: nil, onClose: onClose, note: "Changes stay in this puzzle.", opensAt: request.property)
     }

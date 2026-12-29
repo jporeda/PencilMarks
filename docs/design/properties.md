@@ -15,7 +15,7 @@ real names. The pages are in `PencilMarks/Features/Properties/`, and the rules i
   that puzzle (`PuzzleItemEdits`); what wasn't changed still follows the series.
 - A value is saved with every letter, so no way of leaving can lose one. The properties pages and the fill box have Cancel and Save
   (`SaveOrCancel` on the pages): Cancel puts back what was there when it opened, and asks first when something changed.
-  The item box is a draft: only its Save stores it.
+  The item box saves with each of its buttons and with the keyboard's Return key.
 - Next, and Return, go from one value to the next, and then to the next item, with the keyboard up.
 - Every name and value wraps and is never cut off. Everything to tap is at least 44 x 44 pt, with the pencil.
 - "Not filled in" is quiet text, not the system's placeholder gray; a real value has the primary color.
@@ -109,7 +109,10 @@ added name has "0 of 3 filled in" and opens the fill box. Skipping it costs no t
 
 **The item box** (`ItemPopup`), with the name, icon and values of one item
 - In a category with properties it opens without the keyboard, unless it was opened at one value.
-- Cancel, Next and Save. Next saves the item and goes to the next one. Without properties there is no list of values, and the cursor is in the name.
+- At the bottom, left to right: Return, left arrow, right arrow. Return goes back, the arrows to the item before and after; each is off when
+  there is none. Every one of them saves first. The keyboard's own Return key accepts: it saves, closes the keyboard and stays on the item.
+- What can't be saved, such as a name another item has, says so and stays. Return then asks whether to discard it.
+- Without properties there is no list of values, and the cursor is in the name.
 - "Delete Item" is in it in the series, not in a puzzle.
 
 ## 7. The name page in a puzzle (`NamePage`)

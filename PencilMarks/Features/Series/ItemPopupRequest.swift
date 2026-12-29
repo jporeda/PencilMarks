@@ -40,6 +40,12 @@ struct ItemEntry: Equatable {
         icon = request.icon
     }
 
+    /// Whether there is anything to save.
+    func hasChanges(from request: ItemPopupRequest) -> Bool {
+        text.trimmed != request.name || icon != request.icon
+            || values.contains { $0.value.trimmed != request.list.value(of: $0.key, for: request.name) ?? "" }
+    }
+
     /// Saves the item. `save` answers with what is wrong, or nil.
     mutating func submit(_ save: (String, ItemIcon, [ItemProperty.ID: String]) -> String?) {
         guard !isFinished else { return }

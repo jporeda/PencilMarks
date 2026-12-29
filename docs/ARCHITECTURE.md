@@ -142,7 +142,8 @@ rather than deleted (`ArchivedProperty`): its values stay in the
 item. `ValueRow` is the one place a value is typed.
 `PropertyFillBox` fills in one item, or several in turn (`FillWalk`) right
 after they were added. All of them save each change at once through
-`ListEditor`; only `ItemPopup` keeps its changes until Save.
+`ListEditor`; only `ItemPopup` keeps its changes until one of its buttons, or
+Return on the keyboard, saves them.
 
 The property pages save each change as it is made. `SaveOrCancel` gives them
 Cancel, which puts back the copy of the category taken when the page opened
