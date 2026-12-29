@@ -33,7 +33,7 @@ real names. The pages are in `PencilMarks/Features/Properties/`, and the rules i
 
 ## 2. The category sheet (`CategorySheet`)
 
-Category name, Properties, Items, Delete Category. The Properties section is one row, which opens the page:
+Category name, Manage Category Properties (the owner's words), Items, Delete Category. The second is one row, which opens the page:
 - With properties: their names in order, with commas, all shown and wrapping.
 - With none: "Add properties", or "Add age, eye color and more" while every name suggested for people is still offered.
 - It is off while the category's name is missing or taken, as Add Item is.

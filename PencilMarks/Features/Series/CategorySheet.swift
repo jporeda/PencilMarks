@@ -99,11 +99,11 @@ struct CategorySheet: View {
                 PropertiesRowLabel(list: category.saved, categoryName: category.name)
             }
             .disabled(category.nameProblem != nil)
-            .accessibilityLabel("Properties")
+            .accessibilityLabel("Manage Category Properties")
             .accessibilityValue(PropertiesRowLabel.spoken(category.saved))
             .accessibilityHint("Chooses what can be filled in for each item")
         } header: {
-            Text("Properties")
+            Text("Manage Category Properties")
         }
     }
 

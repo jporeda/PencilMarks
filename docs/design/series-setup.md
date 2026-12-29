@@ -37,7 +37,7 @@ has one line, "Categories", that opens a page of them (`CategoriesScreen`).
 ## 3. A category (`CategorySheet`)
 
 - "Add Category" has Cancel until the category is saved, then only Done. Done works without items.
-- The name, then Properties, then Items with Add Item and Import or Take Photo. These are off until the name can be used:
+- The name, then Manage Category Properties, then Items with Add Item and Import or Take Photo. These are off until the name can be used:
   "Name the category first. Every category needs its own name."
 - A tap on an item opens Edit Item. Swipe left deletes it at once, with "Deleted Ben" and Undo.
 - Footer: "Saved. Everything here is kept as you add it."

@@ -13,7 +13,7 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.startSeries("Manor")
         driver.tap("Add Category")
         driver.typeAtCursor("People", in: "Category name")
-        driver.tap("Properties")
+        driver.tap("Manage Category Properties")
         driver.tap("Add Eye color")
         driver.type("Hobby", into: "New property")
         driver.app.typeText("\n")
@@ -71,7 +71,7 @@ final class PropertyWalkthroughTests: XCTestCase {
 
     func testAPropertyIsFilledInForEveryItemArchivedAndCancelled() throws {
         let driver = try openPeople()
-        driver.tap("Properties")
+        driver.tap("Manage Category Properties")
         driver.value(of: "Hobby", is: "2 of 4 filled in")
         driver.tap("Hobby")
         driver.type("Golf", into: "Hobby for Cy")
@@ -93,7 +93,7 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.tap("Cancel")
         driver.tap("Discard Changes")
         driver.value(of: "Cy", is: "0 of 3 filled in")
-        driver.tap("Properties")
+        driver.tap("Manage Category Properties")
         driver.value(of: "Hobby", is: "2 of 4 filled in")
         driver.tap("Hobby")
         driver.type("Golf", into: "Hobby for Cy")
@@ -105,7 +105,7 @@ final class PropertyWalkthroughTests: XCTestCase {
     /// Two properties become one, with a choice where both are filled in, and Undo takes them apart.
     func testTwoPropertiesAreCombined() throws {
         let driver = try openPeople()
-        driver.tap("Properties")
+        driver.tap("Manage Category Properties")
         driver.tap("Combine Two Properties")
         let combine = driver.app.navigationBars.buttons["Combine"]
         XCTAssertTrue(combine.waitForExistence(timeout: 10))
@@ -160,7 +160,7 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.startSeries("Manor")
         driver.tap("Add Category")
         driver.typeAtCursor("People", in: "Category name")
-        driver.tap("Properties")
+        driver.tap("Manage Category Properties")
         driver.tap("Remove suggestion Height")
         let height = driver.app.buttons["Add Height"]
         XCTAssertTrue(height.waitForNonExistence(timeout: 10))
@@ -168,7 +168,7 @@ final class PropertyWalkthroughTests: XCTestCase {
         XCTAssertTrue(height.waitForExistence(timeout: 10))
         driver.tap("Remove suggestion Height")
         driver.tap("Save")
-        driver.tap("Properties")
+        driver.tap("Manage Category Properties")
         XCTAssertTrue(driver.app.buttons["Add Weight"].waitForExistence(timeout: 10))
         XCTAssertFalse(height.exists, "it stays away")
         driver.tap("Remove All Suggestions")
