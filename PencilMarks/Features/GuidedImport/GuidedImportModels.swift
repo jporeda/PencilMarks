@@ -40,6 +40,11 @@ final class GuidedImportModels {
         return GuidedImportFile(seriesID: id, in: root).load()
     }
 
+    /// Throws a series' unfinished puzzle away, also one that can't be read. When that fails, the import's screen says so.
+    func startOver(forSeries id: UUID, context: ModelContext) {
+        model(forSeries: id, folderID: nil, context: context).startOver()
+    }
+
     /// The screen of a series' import closed. What was done is written, and the model stays
     /// only until the photos that wait are read.
     func closed(forSeries id: UUID) {

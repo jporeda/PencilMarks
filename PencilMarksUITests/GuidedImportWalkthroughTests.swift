@@ -123,6 +123,35 @@ final class GuidedImportWalkthroughTests: XCTestCase {
         saveAndOpen(driver, frames)
     }
 
+    /// A started puzzle can be thrown away from every page and from New Puzzle, after a question.
+    func testAStartedPuzzleIsStartedOverFromAPageAndFromNewPuzzle() throws {
+        let driver = AppDriver.launch(environment: try environment(pages: [Self.things]))
+        newPuzzleInManor(driver)
+        XCTAssertFalse(driver.button(startingWith: "Start Over with Photos").exists, "nothing was started")
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photograph Step by Step'")), named: "Photograph Step by Step")
+        let useAll = "Use all 3 of People"
+        func usePeople() {
+            _ = dock(driver, main: "Take Photo of Category 1")
+            part(driver, "second").tap()
+            driver.tap(useAll)
+        }
+        usePeople()
+        driver.tap("Start Over")
+        driver.checkSays("People is thrown away. Nothing has been added to Manor yet, so Manor stays as it was.")
+        driver.tap("Keep Puzzle")
+        says(driver, "1 category is in the puzzle.")
+        driver.tap("Start Over")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Start Over"), named: "Start Over in the alert")
+        usePeople()
+        driver.tap("Back")
+        driver.tap("Close")
+        driver.tap("New Puzzle")
+        driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start Over with Photos'")), named: "Start Over with Photos")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Start Over"), named: "Start Over in the alert")
+        _ = dock(driver, main: "Take Photo of Category 1")
+        XCTAssertFalse(driver.app.buttons["Start Over"].exists, "nothing is left to throw away")
+    }
+
     /// The app ends while a name is half typed, and comes back to the same box.
     private func endTheAppWithANameHalfTyped(_ driver: AppDriver, _ frames: [CGRect]) throws {
         driver.tap("Add an Item")

@@ -113,6 +113,10 @@ private extension RootView {
                                onMake: { self.sheet = .makeInSeries(id, folderID: $0) },
                                onTypeIn: { self.sheet = .setup(.blank(), seriesID: id, folderID: $0) },
                                onPhotos: { self.sheet = .photos(id, folderID: $0) },
+                               onStartPhotosOver: {
+                                   guided.startOver(forSeries: id, context: modelContext)
+                                   self.sheet = .photos(id, folderID: $0)
+                               },
                                onImport: { self.sheet = .importer(seriesID: id, folderID: $0) },
                                onCancel: close, unfinishedPhotos: photos)
             }

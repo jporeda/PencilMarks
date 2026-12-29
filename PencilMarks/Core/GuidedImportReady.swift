@@ -92,6 +92,15 @@ extension GuidedImport {
         return (done == 0 ? "Started." : done == 1 ? "1 category done." : "\(done) categories done.") + " Nothing was lost."
     }
 
+    /// What is said before the unfinished puzzle is thrown away: "People, Places and Things are thrown away.
+    /// Nothing has been added to Manor yet, so Manor stays as it was."
+    func startOverMessage(series: String) -> String {
+        let names = categories.map { label(for: $0.id) }
+        let what = names.isEmpty ? "What you did is"
+            : names.count == 1 ? "\(names[0]) is" : names.dropLast().joined(separator: ", ") + " and \(names[names.count - 1]) are"
+        return "\(what) thrown away. Nothing has been added to \(series) yet, so \(series) stays as it was."
+    }
+
     /// What the puzzle page's main button does. A category is asked for until the sixth, or
     /// until the person goes on to the clues.
     func nextStep(lists: [SeriesList]) -> GuidedStep {

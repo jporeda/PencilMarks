@@ -356,6 +356,31 @@ struct GuidedImportModelTests {
         #expect(row.title == "Continue with Photos" && row.detail == "What was kept can't be opened. Tap to see what can be done.")
     }
 
+    /// From New Puzzle, where the import itself is not open.
+    @Test func newPuzzleCanStartOverAlsoWhatCannotBeRead() async throws {
+        defer { cleanUp() }
+        let models = GuidedImportModels(root: root, reader: { ImportReadResult(text: String(decoding: $0, as: UTF8.self)) })
+        #expect(PhotosRow(models.unfinished(forSeries: series.id)).unfinished == nil, "nothing to start over")
+        let model = models.model(forSeries: series.id, folderID: nil, context: container.mainContext)
+        model.change { $0 = Guided.ready() }
+        models.closed(forSeries: series.id)
+        await model.settled()
+        let unfinished = try #require(PhotosRow(models.unfinished(forSeries: series.id)).unfinished)
+        #expect(unfinished.startOverMessage(series: "Manor").hasSuffix(" are thrown away. Nothing has been added to Manor yet, so Manor stays as it was."))
+
+        for isDamaged in [false, true] {
+            if isDamaged {
+                try FileManager.default.createDirectory(at: file.folder, withIntermediateDirectories: true)
+                try Data("not json".utf8).write(to: file.folder.appending(path: "work.json"))
+                #expect(PhotosRow(models.unfinished(forSeries: series.id)).unfinished == GuidedImport())
+            }
+            models.startOver(forSeries: series.id, context: container.mainContext)
+            #expect(models.model(forSeries: series.id, folderID: nil, context: container.mainContext).work.isUntouched)
+            models.closed(forSeries: series.id)
+            #expect(PhotosRow(models.unfinished(forSeries: series.id)).unfinished == nil, "gone for good")
+        }
+    }
+
     @Test func everythingOpenIsWrittenWhenTheAppGoesToTheBackground() async throws {
         defer { cleanUp() }
         let gate = Gate()

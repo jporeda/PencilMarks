@@ -100,6 +100,8 @@ struct GuidedPage<Content: View>: View {
     let perform: (GuidedAction) -> Void
     /// The `id` of something in the content to open the page at; nil for its top.
     var scrollTo: String?
+    /// Asks to start the puzzle over, in a row after everything else; nil where a button of the page does that.
+    var onStartOver: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -113,7 +115,14 @@ struct GuidedPage<Content: View>: View {
             }
             ScrollViewReader { scroller in
                 ScrollView {
-                    VStack(spacing: 12) { content }
+                    VStack(spacing: 12) {
+                        content
+                        if let onStartOver {
+                            SeriesDestructiveButton(title: "Start Over", systemImage: "arrow.counterclockwise", action: onStartOver)
+                                .frame(minHeight: 44)
+                                .padding(.top, 12)
+                        }
+                    }
                         .padding(.top, 2)
                         .padding(.bottom, 16)
                 }

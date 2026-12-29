@@ -48,7 +48,7 @@ struct GuidedImportScreen: View {
                 }
                 Button("Keep Puzzle", role: .cancel) {}
             } message: {
-                Text(Self.startOverMessage(for: model.work, series: model.seriesName))
+                Text(model.work.startOverMessage(series: model.seriesName))
             }
             .onAppear { model.refreshSeries() }
             .onChange(of: picked) { _, items in take(items) }
@@ -68,6 +68,9 @@ struct GuidedImportScreen: View {
 
     /// Why no photo can be taken; nil when pictures are given in place of the camera.
     private var cameraProblem: ImportCameraProblem? { picturesInstead == nil ? camera : nil }
+
+    /// Asks to start over; nil while there is nothing to throw away.
+    private var startOver: (() -> Void)? { model.work.isUntouched ? nil : { perform(.startOver) } }
 
     private var facts: GuidedFacts { model.facts(cameraOff: cameraProblem?.shortReason) }
 
@@ -106,26 +109,26 @@ struct GuidedImportScreen: View {
                 puzzlePage
             case .question(let id):
                 if let category = model.work.category(id), let question = category.openQuestion {
-                    GuidedQuestionPage(model: model, category: category, question: question).id(question.id)
+                    GuidedQuestionPage(model: model, category: category, question: question, onStartOver: { perform(.startOver) }).id(question.id)
                 }
             case .category(let id), .editItem(let id, _):
                 categoryPage(id)
             case .differences(let id):
                 GuidedPage(bar: bar("Check Differences", back: .category(id)), fileProblem: model.fileProblem,
-                           dock: .make(for: place, facts), perform: perform) { GuidedDifferencesContent(model: model, id: id) }
+                           dock: .make(for: place, facts), perform: perform, onStartOver: startOver) { GuidedDifferencesContent(model: model, id: id) }
             case .clues, .editClue:
                 GuidedPage(bar: bar("Check Clues", back: .puzzle, trailing: ("Photo Again", { perform(.camera(.cluesAgain)) })),
                            fileProblem: model.fileProblem, dock: .make(for: place, facts), perform: perform,
-                           scrollTo: model.work.staleNames.first.map { GuidedCluesContent.rowID($0.clue) }) { GuidedCluesContent(model: model) }
+                           scrollTo: model.work.staleNames.first.map { GuidedCluesContent.rowID($0.clue) }, onStartOver: startOver) { GuidedCluesContent(model: model) }
             case .cluesText:
                 GuidedCluesTextPage(model: model, subtitle: subtitle, onClose: onClose)
             case .saved:
                 GuidedPage(bar: bar("Saved in \(model.seriesName)", back: .puzzle), fileProblem: model.fileProblem,
-                           dock: .make(for: place, facts), perform: perform) { GuidedSavedContent(model: model, perform: perform) }
+                           dock: .make(for: place, facts), perform: perform, onStartOver: startOver) { GuidedSavedContent(model: model, perform: perform) }
             case .unknownPage(let id):
                 GuidedPage(bar: bar("Category \(model.work.categories.count + 1)", back: .puzzle,
                                     trailing: ("Photo Again", { perform(.photoInstead(of: id, fromCamera: true)) })),
-                           fileProblem: model.fileProblem, dock: .make(for: place, facts), perform: perform) {
+                           fileProblem: model.fileProblem, dock: .make(for: place, facts), perform: perform, onStartOver: startOver) {
                     GuidedNotice.looksLikeClues(lineCount: model.work.unknownPages.first { $0.id == id }?.lineCount ?? 0)
                 }
             }
@@ -137,7 +140,7 @@ struct GuidedImportScreen: View {
         if let nothing = model.readProblem {
             let isClues = nothing.purpose == .clues || nothing.purpose == .cluesAgain
             GuidedPage(bar: bar(isClues ? "Clues" : "Category \(model.work.categories.count + 1)", back: .puzzle),
-                       fileProblem: model.fileProblem, dock: .make(for: .puzzle, facts), perform: perform) {
+                       fileProblem: model.fileProblem, dock: .make(for: .puzzle, facts), perform: perform, onStartOver: startOver) {
                 GuidedNotice.nothingRead(reason: nothing.reason)
             }
         } else {
@@ -158,18 +161,10 @@ struct GuidedImportScreen: View {
                                          onBack: { isUnused ? forget(id) : show(.puzzle) }, onClose: onClose,
                                          trailing: category.origin == .photo ? ("Photo Again", { perform(.camera(.again(id))) }) : nil,
                                          heading: $isAtHeading),
-                       fileProblem: model.fileProblem, dock: .make(for: .category(id), facts), perform: perform) {
+                       fileProblem: model.fileProblem, dock: .make(for: .category(id), facts), perform: perform, onStartOver: startOver) {
                 GuidedCategoryContent(model: model, id: id, perform: perform)
             }
         }
-    }
-
-    /// "People, Places and Things are thrown away. Nothing has been added to Manor yet, so Manor stays as it was."
-    static func startOverMessage(for work: GuidedImport, series: String) -> String {
-        let names = work.categories.map { work.label(for: $0.id) }
-        let what = names.isEmpty ? "What you did is"
-            : names.count == 1 ? "\(names[0]) is" : names.dropLast().joined(separator: ", ") + " and \(names[names.count - 1]) are"
-        return "\(what) thrown away. Nothing has been added to \(series) yet, so \(series) stays as it was."
     }
 
     // MARK: What the buttons do

@@ -10,14 +10,17 @@ struct GuidedQuestionPage: View {
     let model: GuidedImportModel
     let id: GuidedCategory.ID
     let question: CategoryImport.Question
+    /// Asks to start the puzzle over.
+    let onStartOver: () -> Void
 
     /// The category as read, with what is typed for this question.
     @State private var found: CategoryImport
     /// Names what is typed for this question and no other, in `GuidedImport.typed`.
     private var typedKey: String { GuidedImport.typedKey(for: question) }
 
-    init(model: GuidedImportModel, category: GuidedCategory, question: CategoryImport.Question) {
+    init(model: GuidedImportModel, category: GuidedCategory, question: CategoryImport.Question, onStartOver: @escaping () -> Void) {
         self.model = model
+        self.onStartOver = onStartOver
         id = category.id
         self.question = question
         var found = category.found
@@ -38,6 +41,12 @@ struct GuidedQuestionPage: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Back", systemImage: "chevron.backward") { leave() }
+                    }
+                    // A menu, since the title has a category's name and needs the room.
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu("More", systemImage: "ellipsis") {
+                            Button("Start Over", systemImage: "arrow.counterclockwise", role: .destructive, action: onStartOver)
+                        }
                     }
                 }
         }

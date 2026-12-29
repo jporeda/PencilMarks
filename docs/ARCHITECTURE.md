@@ -746,6 +746,8 @@ True, False or Not marked.
 
 "Photograph Step by Step" on a series' New Puzzle screen (`NewPuzzleSheet`; `PhotosRow` is its
 words, "Continue with Photos" when a puzzle was started). It is not offered outside a series.
+A started puzzle can be thrown away, after a question, from every page of the import but Clues as Text,
+and from New Puzzle with "Start Over with Photos".
 
 - `GuidedImport` (`Core/GuidedImport.swift`, `Core/GuidedImportReady.swift`) is the unfinished puzzle
   of one series, as a value: name, folder, categories, clues, the photos that wait and the page
