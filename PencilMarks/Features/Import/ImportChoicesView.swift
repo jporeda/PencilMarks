@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Why the camera can't be used, when it can't.
 enum ImportCameraProblem {
-    /// This device has no document camera.
+    /// This device has no camera on its back.
     case unsupported
     /// The person has turned camera access off for the app.
     case denied
@@ -42,7 +42,7 @@ struct ImportChoicesView: View {
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onScan) {
-                ImportChoiceLabel(title: "Scan with Camera", detail: "Take pictures of one or more pages.",
+                ImportChoiceLabel(title: "Scan with Camera", detail: "Take a picture of a page.",
                                   symbol: "doc.viewfinder")
             }
             .disabled(cameraProblem != nil)

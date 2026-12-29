@@ -302,27 +302,16 @@ struct GuidedImportScreen: View {
     }
 
     private var scanner: some View {
-        DocumentScanner(
-            onScan: { pages in
+        PageCameraScreen(
+            onAccept: { page in
                 isScanning = false
-                guard pages.count > 0 else { return }
-                let purpose = purpose
-                Task {
-                    waitingFor = "Getting the photos ready"
-                    do {
-                        model.add(try await pages.jpegs(), for: purpose)
-                    } catch {
-                        problem = "The photos couldn't be used. \(error.localizedDescription)"
-                    }
-                    waitingFor = nil
-                }
+                model.add([page], for: purpose)
             },
             onCancel: { isScanning = false },
             onError: { message in
                 isScanning = false
                 problem = "The camera stopped. \(message)"
             })
-        .ignoresSafeArea()
     }
 
     /// Takes the photos chosen from the library, in the order they were chosen.

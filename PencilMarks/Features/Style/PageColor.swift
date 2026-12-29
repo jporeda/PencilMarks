@@ -121,6 +121,18 @@ enum PageColor {
     /// The strip at the side of the clue's card, with the largest text.
     static let clueCardEdge = Color.yellow
 
+    // MARK: The camera
+
+    /// Around what the camera sees and a photo to crop, in light mode too, with the words and the shutter on it.
+    static let camera = Color.black
+    static let cameraText = Color.white
+    /// Over the part of a photo that is cut off.
+    static let cropDimming = Color.black.opacity(0.55)
+    /// The line around the page in a photo, and its corners.
+    static let cropLine = Color.yellow
+    /// Inside a corner's circle, so that the photo shows through.
+    static let cropHandle = Color.black.opacity(0.25)
+
     // MARK: What a search found
 
     /// Behind the letters that were found, the same yellow in dark mode, so the letters on it are always black.

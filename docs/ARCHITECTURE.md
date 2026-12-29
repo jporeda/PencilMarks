@@ -678,7 +678,13 @@ changes nothing while one is. A page
 without cards is a plain list of names and takes the same way from there.
 The question about values the page doesn't name gets its words from
 `ImportQuestionWording`, for this import and the guided one. `ImportCamera.swift`
-says why the camera can't be used and makes JPEGs of scanned pages, for both too.
+says why the camera can't be used, for both too.
+
+`PageCameraScreen` takes the photos for both imports. It isn't the system's document camera, which
+takes a photo by itself and can't be told not to. `PageCamera` takes one only when the shutter is
+tapped; `PagePhoto` turns it upright, finds the page, cuts it out straight and cleans it of shadows; `CropPage` lets the
+person move the corners (`PageCorners`), with Accept and Retake. Accept closes the camera and hands the
+page to the import.
 
 ## Reading clues from a page
 

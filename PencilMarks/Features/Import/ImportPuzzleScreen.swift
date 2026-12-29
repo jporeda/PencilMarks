@@ -170,28 +170,16 @@ struct ImportPuzzleScreen: View {
     }
 
     private var scanner: some View {
-        DocumentScanner(
-            onScan: { pages in
+        PageCameraScreen(
+            onAccept: { page in
                 isScanning = false
-                guard pages.count > 0 else { return }
-                model.start {
-                    // One at a time, so the wait keeps moving in between.
-                    var pictures: [Data] = []
-                    for index in 0..<pages.count {
-                        try Task.checkCancellation()
-                        let picture = await pages.page(index)
-                        if let data = picture.jpegData(compressionQuality: 0.9) { pictures.append(data) }
-                    }
-                    guard pictures.count == pages.count else { throw ImportReadError.notAPicture }
-                    return .pictures(pictures)
-                }
+                model.start { .pictures([page]) }
             },
             onCancel: { isScanning = false },
             onError: { message in
                 isScanning = false
                 model.fail("The camera stopped. \(message)")
             })
-        .ignoresSafeArea()
     }
 
     private func read(_ item: PhotosPickerItem?) {
