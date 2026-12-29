@@ -305,13 +305,13 @@ private struct RoomFitting {
 enum SectionBarMetrics {
     static let gap: CGFloat = 8
     static let padding: CGFloat = 12
-    /// The width of Whole Grid at the right of the name, as high as the bar. It is what the name gives up for it.
-    static let button: CGFloat = 58
+    /// The width of Zoom Out at the right of the name, as high as the bar. It is what the name gives up for it.
+    static let button: CGFloat = 84
     /// The space between the two, a part of the padding after the name.
     static let beforeButton: CGFloat = 4
     /// The smallest a section's name gets.
     static let leastFont: CGFloat = 11
-    /// The "Whole Grid" button at the largest text sizes.
+    /// The "Zoom Out" button at the largest text sizes.
     static let largeButton: CGFloat = 138
 
     /// The width and height of the small picture in a bar this high.

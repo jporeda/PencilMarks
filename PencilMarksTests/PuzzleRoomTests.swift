@@ -78,7 +78,7 @@ struct PuzzleRoomTests {
                     let room = BoardTest.room(definition, size, scale: text.scale)
                     let comment = "\(categories)x\(items) at \(text.scale) on \(size)"
                     #expect(!room.board.scrollsAcross, "\(comment)")
-                    // Whole Grid is beside it.
+                    // Zoom Out is beside it.
                     let width = size.width - SectionBarMetrics.around(bar: room.sectionBar) - SectionBarMetrics.button
                     let bold = BoardFonts.measurer(size: room.sectionFont)
                     for name in definition.blocks.map(definition.sectionName) {

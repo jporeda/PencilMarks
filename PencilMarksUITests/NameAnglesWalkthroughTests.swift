@@ -19,7 +19,7 @@ final class NameAnglesWalkthroughTests: XCTestCase {
 
     func testTheAnglesOfTheWholeGridAreChosen() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles")
         let last = driver.square("Bell, Hall")
         XCTAssertTrue(last.waitForExistence(timeout: 10))

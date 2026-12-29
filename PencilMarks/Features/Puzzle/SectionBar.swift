@@ -22,7 +22,7 @@ struct SectionBar: View {
                 .background(PageColor.card, in: .rect(cornerRadius: 12))
             wholeGrid
                 .frame(width: SectionBarMetrics.button)
-                .environment(\.smallWords, SmallWords(words: ["Whole Grid"], width: SectionBarMetrics.button))
+                .environment(\.smallWords, SmallWords(words: ["Zoom Out"], width: SectionBarMetrics.button))
         }
         .frame(maxHeight: .infinity)
         .padding(.horizontal, SectionBarMetrics.gap)
@@ -30,7 +30,7 @@ struct SectionBar: View {
 
     private var wholeGrid: some View {
         Button(action: onWholeGrid) {
-            ControlLabel(title: "Whole Grid", symbol: "square.grid.3x3", isLarge: false)
+            ControlLabel(title: "Zoom Out", symbol: "minus.magnifyingglass", isLarge: false)
                 .foregroundStyle(PageColor.link)
                 .controlBackground(PageColor.card, isLarge: false)
         }
@@ -71,7 +71,7 @@ struct SectionBar: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityAdjustableAction { session.stepSection(by: $0 == .increment ? 1 : -1) }
             Button(action: onWholeGrid) {
-                Text("Whole Grid")
+                Text("Zoom Out")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(PageColor.link)
                     .frame(width: SectionBarMetrics.largeButton)

@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: The button Whole Grid is wider, and is called Zoom Out. Lead: 84 pt and not 58, so that its words have the usual size of 15 pt on one line, and a magnifying glass with a minus, the counterpart of Zoom's plus. The name of the section gives up the room; the grid doesn't.
 - 2026-12-29, owner: "Separate out each animation delay and timing. They should not be shared. Create a central file to manage delays. Individual screens will reference this file." This replaces "one movement and one curve for everything" of 2026-12-28 as far as numbers go. Morgan: the file is `Features/Style/Timing.swift`, by screen and by event, checked by `.swift-layers`. Rejected: working one time out from another, as changing one would change both.
 - 2026-12-29, owner: Only what a tap on Zoom starts is faster. Zooming into a section, Whole Grid and Cancel take as long as before. Morgan: `GridEvent` decides which times count from what the grid showed before and after, so a section tapped while the grid still shrinks opens at the usual pace.
 - 2026-12-29, owner: Whole Grid is as high as its row. Lead: it has a card of its own beside the name's, as on one card with it nothing showed how large it was; the row and the grid keep their size.

@@ -155,7 +155,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         let screen = driver.app.windows.firstMatch.frame
         XCTAssertTrue(screen.contains(lock.frame), "the line is cut off: \(lock.frame)", file: file, line: line)
         for name in ["Ben, Library", "Alexandra Montgomery, Cellar", "Undo", "Highlight", "Notes", "Clues",
-                     "Matches", "Whole Grid", "Next Clue", "More", "Help"] {
+                     "Matches", "Zoom Out", "Next Clue", "More", "Help"] {
             let element = driver.app.buttons[name].firstMatch
             XCTAssertTrue(element.exists, "\(name) is gone", file: file, line: line)
             XCTAssertTrue(screen.contains(element.frame), "\(name) is off screen: \(element.frame)", file: file, line: line)

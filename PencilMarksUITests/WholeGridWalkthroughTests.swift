@@ -10,8 +10,8 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// Squares are marked as in one section, and only Zoom and a section leave the whole grid.
     func testTheWholeGridIsPlayedAndZoomGoesToASection() throws {
         let driver = try AppDriver.open(.garden())
-        driver.tap("Whole Grid")
-        XCTAssertFalse(driver.app.buttons["Whole Grid"].exists, "Zoom is in its place")
+        driver.tap("Zoom Out")
+        XCTAssertFalse(driver.app.buttons["Zoom Out"].exists, "Zoom is in its place")
         for control in ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "All Clues", "Next Clue", "Zoom"] {
             XCTAssertTrue(driver.app.buttons[control].firstMatch.isHittable, control)
         }
@@ -33,7 +33,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// Titles, icons and names each go on and off by themselves, in any combination, and that is remembered.
     func testTitlesIconsAndNamesGoOnAndOffByThemselves() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertTrue(driver.labelSwitch("Titles").waitForExistence(timeout: 10))
         XCTAssertTrue(app.otherElements["Beside the grid"].exists)
         XCTAssertEqual(driver.shownLabels, ["Titles"])
@@ -54,7 +54,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         }
         driver.showLabels("Icons", "Names")
         driver.zoom(to: "People and Cakes")
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertTrue(driver.labelSwitch("Icons").waitForExistence(timeout: 10))
         XCTAssertEqual(driver.shownLabels, ["Icons", "Names"], "the choice is remembered")
         driver.tap("Cellar")
@@ -64,7 +64,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// A tap while the grid still moves counts, on the switches and on the squares.
     func testTapsDuringTheMovementCount() throws {
         let driver = try AppDriver.open(.manor())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         let square = driver.square("Ada, Library"), names = driver.labelSwitch("Names")
         XCTAssertTrue(names.waitForExistence(timeout: 10))
         let bare = square.frame
@@ -82,7 +82,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     func testATitleOpensItsCategory() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
         let things = ["Map", "Key", "Lantern", "Teapot", "Bell"], people = ["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery"]
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         let square = driver.square("Ada, Library")
         XCTAssertTrue(square.waitForExistence(timeout: 10))
         let corner = square.frame, top = app.buttons["Things"].firstMatch, side = app.buttons["People"].firstMatch
@@ -115,7 +115,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// Every other control is off while a section is chosen, and a tap on it does nothing but end that.
     func testAnyControlOnlyCancelsZoom() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles", "Names")
         driver.tap("Ada, Library")
         func frames(_ labels: [String]) -> [CGRect] { labels.map { driver.button(startingWith: $0).frame } }
@@ -148,7 +148,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// The same while Undo waits for its second tap, with Zoom among them, so that both never wait at once.
     func testAnyTapOnlyCancelsUndo() throws {
         let driver = try AppDriver.open(.manor())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles", "Names")
         driver.tap("Ada, Library")
         driver.checkEveryTapCancelsUndo(controls: ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "Titles", "Icons", "Names", "Zoom",
@@ -167,18 +167,18 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// The second tap of a double tap marks nothing in the section that just opened, and ends nothing.
     func testADoubleTapCountsOnce() throws {
         let driver = try AppDriver.open(.garden()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         app.buttons["Zoom"].doubleTap()
         XCTAssertTrue(app.buttons["Cancel Zoom"].waitForExistence(timeout: 10), "it is still on")
         driver.button(startingWith: "People and Rooms, ").doubleTap()
-        XCTAssertTrue(app.buttons["Whole Grid"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Zoom Out"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'")).firstMatch.exists)
     }
 
     /// Leaving the puzzle ends it.
     func testBackLeavesWhileASectionIsChosen() throws {
         let driver = try AppDriver.open(.garden())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.tap("Zoom")
         driver.goBack()
         driver.openPuzzle("Garden Party")
@@ -188,7 +188,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// Undo on the whole grid takes back marks where they are in view, without moving the grid.
     func testUndoInView() throws {
         let driver = try AppDriver.open(.garden())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
         let place = driver.square("Ada, Library").frame, undo = driver.app.buttons["Undo"].frame
         driver.tap("Ada, Library")
@@ -210,7 +210,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// Sliding it to look keeps what Undo shows.
     func testUndoOutOfViewSlidesThere() throws {
         let driver = try AppDriver.open(.large())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.tap("A2, B2")
         let place = driver.square("A2, B2").frame
         for _ in 0..<2 { slide(driver, by: CGVector(dx: -0.5, dy: 0)) }
@@ -238,7 +238,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// tap. It must not reach over the squares: each touch there marks one.
     func testSquaresBesideTheNamesTakeTheirOwnTaps() throws {
         let driver = try AppDriver.open(.manor())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         for labels in ["Icons", "Names"] {
             driver.showLabels("Titles", labels)
             for square in ["Ada, Library", "Dot, Library", "Ada, Hall", "Bell, Library"] {
@@ -261,7 +261,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// squares and not under them, also with a 20-letter name beside the grid.
     func testTheWholeGridsButtonsAreInItsEmptyCorners() throws {
         let driver = try AppDriver.open(.manor())
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         let first = driver.square("Ada, Library"), last = driver.square("Bell, Hall")
         XCTAssertTrue(last.waitForExistence(timeout: 10))
         for labels in [[], ["Titles"], ["Titles", "Names"], AppDriver.labels] {
@@ -290,7 +290,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
 
     func testTheMapOfASlidingGridOpensASection() throws {
         let driver = try AppDriver.open(.large()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10))
         // To the middle of the staircase's edge, where the place to the right and below is empty.
         for _ in 0..<3 { slide(driver, by: CGVector(dx: -0.35, dy: -0.18)) }
@@ -309,7 +309,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     /// choosing a section shows them all, and canceling that leaves the grid where it was.
     func testALargeWholeGridSlides() throws {
         let driver = try AppDriver.open(.large()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles", "Names")
         let before = driver.square("A3, B8").frame.minX
         driver.square("A3, B8").press(forDuration: 0.05, thenDragTo: driver.square("A3, B2"))
@@ -327,7 +327,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         driver.zoom(to: "Group A and Group F")
         driver.tap("A2, F2")
         driver.check("A2, F2", is: "cross")
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertTrue(driver.square("A2, F2").waitForExistence(timeout: 10))
         XCTAssertTrue(app.frame.contains(driver.square("A2, F2").frame), "the open section came into view: \(driver.square("A2, F2").frame), \(driver.square("A1, B1").frame)")
     }

@@ -199,7 +199,7 @@ struct AppDriver {
     func zoom(to section: String, file: StaticString = #filePath, line: UInt = #line) {
         tap("Zoom", file: file, line: line)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", section + ", ")), named: section, file: file, line: line)
-        XCTAssertTrue(app.buttons["Whole Grid"].waitForExistence(timeout: 10), "\(section) didn't open. \(onScreen)", file: file, line: line)
+        XCTAssertTrue(app.buttons["Zoom Out"].waitForExistence(timeout: 10), "\(section) didn't open. \(onScreen)", file: file, line: line)
     }
 
     /// Whether Undo has shown what it would change, and waits for the tap that does it.

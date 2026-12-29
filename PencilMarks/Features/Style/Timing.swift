@@ -149,7 +149,7 @@ enum Timing {
         static let gridFadesInstead = 0.15
     }
 
-    /// Whole Grid is tapped, and the section shrinks into its place.
+    /// Zoom Out is tapped, and the section shrinks into its place.
     /// All of it is one movement: the section's parts go, the whole grid's come, and the grid moves meanwhile.
     /// The three that fade out take as long when notes start to be typed beside one section.
     enum ZoomOut {

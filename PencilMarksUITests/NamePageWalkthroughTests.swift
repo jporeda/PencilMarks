@@ -93,7 +93,7 @@ final class NamePageWalkthroughTests: XCTestCase {
         driver.checkSays("4 of 4")
         XCTAssertEqual(names.map { app.buttons[$0].frame }, places, "no button moves")
         driver.tap("Return")
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles", "Names")
         driver.tap("Lantern")
         driver.checkSays("3 of 4")
@@ -123,7 +123,7 @@ final class NamePageWalkthroughTests: XCTestCase {
         }
         tapAlong("Library")
         tapAlong("Conservatory")
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles", "Names")
         tapAlong("Library")
         let last = ["Walnut", "Bell"].max { driver.square("Ada, \($0)").frame.minX < driver.square("Ada, \($1)").frame.minX }
@@ -133,7 +133,7 @@ final class NamePageWalkthroughTests: XCTestCase {
     /// Names beside the rows lean too, and take taps along all of their lean.
     func testALeaningNameAtTheSideTakesTapsAlongItsLean() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.showLabels("Titles", "Names")
         for name in ["Ada", "Dot"] {
             let square = driver.square("\(name), Library").frame, frame = app.buttons[name].firstMatch.frame

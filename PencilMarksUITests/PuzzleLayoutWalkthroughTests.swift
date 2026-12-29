@@ -23,7 +23,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         titles.tap()
         XCTAssertEqual(names.frame, place)
         titles.tap()
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertTrue(driver.labelSwitch("Titles").waitForExistence(timeout: 10), "the whole grid has its own choice")
         driver.zoom(to: "People and Rooms")
         XCTAssertTrue(names.waitForExistence(timeout: 10))
@@ -41,7 +41,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         titles.tap()
         XCTAssertFalse(titles.isSelected)
         XCTAssertLessThan(square.frame.minX, with.minX, "the titles' room goes to the squares")
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.zoom(to: "People and Rooms")
         XCTAssertTrue(titles.waitForExistence(timeout: 10))
         XCTAssertFalse(titles.isSelected, "the choice is kept")
@@ -49,7 +49,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(square.frame, with)
     }
 
-    /// From the top: clue, the section's name with Whole Grid, grid, controls with the arrows at the right.
+    /// From the top: clue, the section's name with Zoom Out, grid, controls with the arrows at the right.
     func testTheControlsAreAtTheBottomInTheirOrder() throws {
         let driver = try AppDriver.open(.manor())
         func frame(_ label: String) -> CGRect { driver.button(startingWith: label).firstMatch.frame }
@@ -62,7 +62,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(frame("Next Clue").midY, frame("Clue 3 done").midY, accuracy: 1, "one row under the clue")
         XCTAssertLessThan(frame("Clue 3 done").minX, 20, "at the left of it")
         XCTAssertFalse(driver.app.buttons["What Taps Do"].exists, "taps do everything in turn here")
-        let whole = frame("Whole Grid"), name = driver.app.staticTexts["People and Rooms"].firstMatch.frame
+        let whole = frame("Zoom Out"), name = driver.app.staticTexts["People and Rooms"].firstMatch.frame
         XCTAssertLessThan(whole.maxY, squares.minY)
         XCTAssertEqual(whole.midY, name.midY, accuracy: 1, "in the bar with the section's name")
         XCTAssertEqual(whole.height, name.height, accuracy: 1, "as high as the row")

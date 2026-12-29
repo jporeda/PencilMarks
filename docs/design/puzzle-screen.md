@@ -65,7 +65,7 @@ height, and while notes are typed they take all the room.
 
 **Section bar.** A small picture of the staircase (`StaircasePicture`) and the section's name. In the picture the open
 section is blue, sections with a name of the clue have an orange outline, and sections where two of its names cross
-are pink with a tint, so they can be told apart without color. Whole Grid is at the bar's right, a button of its own as high as the bar. It takes room from the
+are pink with a tint, so they can be told apart without color. Zoom Out is at the bar's right, a button of its own, 84 pt wide and as high as the bar. It opens the whole grid. It takes room from the
 name, which gets smaller letters or two lines, and never makes the bar higher.
 
 **Squares.** At least 38 pt wide (36 only when that brings every column into view), less the 24 pt that icons share out among the columns

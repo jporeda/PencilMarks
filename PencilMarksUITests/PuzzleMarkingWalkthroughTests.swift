@@ -36,9 +36,9 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
         let driver = try AppDriver.open(.garden())
         driver.tap("Ada, Library")
         driver.checkEveryTapCancelsUndo(controls: ["Clues", "Matches", "Notes", "Highlight", "Category Titles", "Section to the Right", "Section Below",
-                                                   "Whole Grid", "Names", "All Clues", "Next Clue", "Clue 1 done", "Help", "More", "Kitchen"],
+                                                   "Zoom Out", "Names", "All Clues", "Next Clue", "Clue 1 done", "Help", "More", "Kitchen"],
                                         squares: ["Ada, Library", "Ben, Attic"]) {
-            XCTAssertTrue(driver.app.buttons["Whole Grid"].exists)
+            XCTAssertTrue(driver.app.buttons["Zoom Out"].exists)
             XCTAssertTrue(driver.app.buttons["Clues"].isSelected)
             XCTAssertEqual(driver.labelSwitch("Names").value as? String, "On")
             driver.check("Ada, Library", is: "cross")
@@ -114,7 +114,7 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
     func testTheMenuChoosesOneThingOrEverything() throws {
         for isLargest in AppDriver.textSizes {
             let driver = try AppDriver.open(.garden(), largestText: isLargest)
-            if !isLargest { driver.tap("Whole Grid") }
+            if !isLargest { driver.tap("Zoom Out") }
             let menu = driver.app.buttons["What Taps Do"]
             XCTAssertEqual(menu.value as? String, "Everything")
             XCTAssertLessThanOrEqual(menu.frame.maxX, driver.app.frame.maxX)
@@ -139,7 +139,7 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
     /// What the whole grid's menu says doesn't count in one section, and is still there afterwards.
     func testOneSectionAlwaysDoesEverythingInTurn() throws {
         let driver = try AppDriver.open(.garden()), menu = driver.app.buttons["What Taps Do"]
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.choose("Match", from: "What Taps Do")
         driver.zoom(to: "People and Rooms")
         XCTAssertTrue(menu.waitForNonExistence(timeout: 10))
@@ -149,7 +149,7 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
         }
         driver.square("Ada, Library").press(forDuration: 0.05, thenDragTo: driver.square("Ada, Attic"))
         for room in ["Library", "Kitchen", "Attic"] { driver.check("Ada, \(room)", is: "cross") }
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         XCTAssertEqual(menu.value as? String, "Match")
     }
@@ -166,7 +166,7 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
     func testMarksShowNoMessages() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
         for isWhole in [false, true] {
-            if isWhole { driver.tap("Whole Grid") }
+            if isWhole { driver.tap("Zoom Out") }
             let square = driver.square("Ada, Library")
             XCTAssertTrue(square.waitForExistence(timeout: 10))
             let place = square.frame

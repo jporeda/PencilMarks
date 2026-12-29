@@ -110,7 +110,7 @@ final class PuzzleClueWalkthroughTests: XCTestCase {
         driver.checkSays("Clue 2 of 4")
         for number in 2...4 { driver.tap("Clue \(number) done") }
         driver.checkSays("Every clue is done.")
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         driver.checkSays("Every clue is done.")
         // All Clues has them all, and one made not done again comes back.
         driver.tap("All Clues")

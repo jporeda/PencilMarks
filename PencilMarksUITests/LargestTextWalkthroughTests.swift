@@ -27,7 +27,7 @@ final class LargestTextWalkthroughTests: XCTestCase {
 
     func testTheLargestTextPlaysTheWholeGridToo() throws {
         let driver = try AppDriver.open(.garden(), largestText: true)
-        driver.tap("Whole Grid")
+        driver.tap("Zoom Out")
         for control in ["Names", "Icons", "Section to the Right", "Highlight", "What Taps Do"] {
             XCTAssertTrue(driver.app.buttons[control].waitForExistence(timeout: 10), control)
             XCTAssertTrue(driver.app.buttons[control].isHittable, control)
@@ -36,7 +36,7 @@ final class LargestTextWalkthroughTests: XCTestCase {
         driver.check("Ada, Library", is: "cross")
         driver.tap("Section to the Right")
         driver.tap("Zoom in on People and Cakes")
-        XCTAssertTrue(driver.app.buttons["Whole Grid"].waitForExistence(timeout: 10))
+        XCTAssertTrue(driver.app.buttons["Zoom Out"].waitForExistence(timeout: 10))
         XCTAssertTrue(driver.square("Ada, Lemon").exists)
     }
 
