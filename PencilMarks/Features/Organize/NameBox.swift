@@ -1,4 +1,4 @@
-// The box that asks for one name: of a new folder or tag, or a new name for one or for a photo.
+// The box that asks for one name: of a new folder or tag, or a new name for one, for a puzzle or for a photo.
 
 import SwiftData
 import SwiftUI
@@ -12,6 +12,8 @@ struct NameBoxRequest: Identifiable {
         /// A tag, put on the puzzles given.
         case newTag(on: Set<UUID>)
         case renameTag(UUID)
+        /// A puzzle, with the name it has.
+        case renamePuzzle(UUID, from: String)
         /// A photo of a series, with the name it has. It can go without one.
         case namePhoto(UUID, from: String)
     }
@@ -25,6 +27,7 @@ struct NameBoxRequest: Identifiable {
         case .renameFolder: "Rename Folder"
         case .newTag: "New Tag"
         case .renameTag: "Rename Tag"
+        case .renamePuzzle: "Rename Puzzle"
         case .namePhoto(_, let old): old.isEmpty ? "Name This Photo" : "Rename Photo"
         }
     }
@@ -33,6 +36,7 @@ struct NameBoxRequest: Identifiable {
         switch kind {
         case .newFolder, .renameFolder: "Folder name"
         case .newTag, .renameTag: "Tag name"
+        case .renamePuzzle: "Puzzle name"
         case .namePhoto: "Photo name"
         }
     }
@@ -43,7 +47,7 @@ struct NameBoxRequest: Identifiable {
     var buttonTitle: String {
         switch kind {
         case .newFolder, .newTag: "Add"
-        case .renameFolder, .renameTag, .namePhoto: "Save"
+        case .renameFolder, .renameTag, .renamePuzzle, .namePhoto: "Save"
         }
     }
 
@@ -54,6 +58,7 @@ struct NameBoxRequest: Identifiable {
         case .renameFolder(let id): "renameFolder \(id)"
         case .newTag: "newTag"
         case .renameTag(let id): "renameTag \(id)"
+        case .renamePuzzle(let id, _): "renamePuzzle \(id)"
         case .namePhoto(let id, _): "namePhoto \(id)"
         }
     }
@@ -64,7 +69,7 @@ struct NameBoxRequest: Identifiable {
         case .newFolder, .newTag: ""
         case .renameFolder(let id): library.folder(id)?.title ?? ""
         case .renameTag(let id): library.tag(id)?.title ?? ""
-        case .namePhoto(_, let old): old
+        case .renamePuzzle(_, let old), .namePhoto(_, let old): old
         }
     }
 
@@ -76,6 +81,7 @@ struct NameBoxRequest: Identifiable {
             library.folder(id).map { library.problemWithFolder(named: name, in: $0.seriesID, replacing: id) } ?? .folderGone
         case .newTag: library.problemWithTag(named: name)
         case .renameTag(let id): library.tag(id) == nil ? .tagGone : library.problemWithTag(named: name, replacing: id)
+        case .renamePuzzle: name.trimmed.isEmpty ? .missingPuzzleName : nil
         case .namePhoto: nil
         }
     }
@@ -88,6 +94,7 @@ struct NameBoxRequest: Identifiable {
         case .renameFolder(let id): return try store.renameFolder(id, to: name)
         case .newTag(let puzzles): return try store.makeTag(named: name, on: puzzles).undo
         case .renameTag(let id): return try store.renameTag(id, to: name)
+        case .renamePuzzle(let id, _): return try store.renamePuzzle(id, to: name)
         case .namePhoto(let id, _):
             try store.renamePhoto(id, to: name)
             return nil
@@ -163,7 +170,7 @@ struct NameBox: View {
     private var message: String? {
         switch problem {
         case nil: failure
-        case .missingFolderName, .missingTagName: nil
+        case .missingFolderName, .missingTagName, .missingPuzzleName: nil
         case let problem?: problem.errorDescription
         }
     }

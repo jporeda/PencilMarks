@@ -85,6 +85,14 @@ extension PuzzleStore {
         try perform { try $0.settingTag(id, isOn: isOn, for: puzzleIDs) }
     }
 
+    // MARK: Puzzles
+
+    /// Renames a puzzle. It doesn't count as working on it, so its date stays.
+    @discardableResult
+    func renamePuzzle(_ id: UUID, to name: String) throws -> OrganizeUndo? {
+        try perform { try $0.renamingPuzzle(id, to: name) }
+    }
+
     // MARK: Archive
 
     /// Archives series, folders and puzzles. What is inside them comes back as it was with them.
@@ -135,6 +143,9 @@ extension PuzzleStore {
             record.folderID = after.folderID
             record.tagIDs = after.tagIDs
             record.archivedAt = after.archivedAt
+        }
+        for step in change.puzzleNames {
+            if let after = step.after { puzzles[step.id]?.title = after }
         }
         let folders = Dictionary(records.folders.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for step in change.folders {

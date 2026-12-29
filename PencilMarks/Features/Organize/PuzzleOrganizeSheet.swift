@@ -1,4 +1,4 @@
-// The sheet "..." opens on a puzzle: its folder, its tags, Archive and Delete.
+// The sheet "..." opens on a puzzle: its folder, its tags, Rename, Archive and Delete.
 
 import SwiftData
 import SwiftUI
@@ -8,7 +8,7 @@ struct PuzzleOrganizeSheet: View {
     enum Removal { case archive, delete }
 
     let puzzleID: UUID
-    /// False in the open puzzle, where the sheet is only for folder and tags.
+    /// False in the open puzzle, where the sheet is only for folder and tags: its own "..." has Edit Names.
     var offersRemoval = true
     /// Told once the sheet has closed that the person wants the puzzle archived or deleted.
     let onRemove: (Removal) -> Void
@@ -41,7 +41,7 @@ struct PuzzleOrganizeSheet: View {
                     VStack(alignment: .leading, spacing: 20) {
                         if let owner = library.series(puzzle.seriesID) { folderSection(of: puzzle, in: owner.id, library) }
                         tagSection(library)
-                        if offersRemoval { removalCard }
+                        if offersRemoval { actionsCard(puzzle) }
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
@@ -108,27 +108,35 @@ struct PuzzleOrganizeSheet: View {
         }
     }
 
-    private var removalCard: some View {
+    private func actionsCard(_ puzzle: LibraryPuzzle) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            removalButton("Archive", symbol: "archivebox", detail: "Out of the way. You can bring it back.", .archive)
+            actionButton("Rename", symbol: "pencil") {
+                naming = .init(kind: .renamePuzzle(puzzleID, from: puzzle.title))
+            }
+            .foregroundStyle(PageColor.link)
+            Divider().padding(.leading, 20)
+            actionButton("Archive", symbol: "archivebox", detail: "Out of the way. You can bring it back.") { close(for: .archive) }
                 .foregroundStyle(PageColor.link)
             Divider().padding(.leading, 20)
-            removalButton("Delete", symbol: "trash", detail: nil, .delete)
+            actionButton("Delete", symbol: "trash", titleColor: PageColor.problem) { close(for: .delete) }
                 .foregroundStyle(PageColor.problem)
         }
         .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
     }
 
-    private func removalButton(_ title: String, symbol: String, detail: String?, _ wanted: Removal) -> some View {
-        Button {
-            // Done once the sheet is gone: a question asked now would be dropped.
-            removal = wanted
-            dismiss()
-        } label: {
+    /// Archives or deletes once the sheet is gone: a question asked now would be dropped.
+    private func close(for wanted: Removal) {
+        removal = wanted
+        dismiss()
+    }
+
+    private func actionButton(_ title: String, symbol: String, detail: String? = nil, titleColor: Color = .primary,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol).font(.title3).frame(minWidth: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(wanted == .delete ? PageColor.problem : .primary)
+                    Text(title).foregroundStyle(titleColor)
                     if let detail { Text(detail).quietText() }
                 }
                 .multilineTextAlignment(.leading)

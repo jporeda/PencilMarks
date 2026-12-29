@@ -23,8 +23,10 @@ struct OrganizeChange: Hashable, Sendable {
     private(set) var folders: [OrganizeStep<LibraryFolder>] = []
     private(set) var puzzles: [OrganizeStep<PuzzleFiling>] = []
     private(set) var tags: [OrganizeStep<LibraryTag>] = []
+    /// The puzzles' own names.
+    private(set) var puzzleNames: [OrganizeStep<String>] = []
 
-    var isEmpty: Bool { series.isEmpty && folders.isEmpty && puzzles.isEmpty && tags.isEmpty }
+    var isEmpty: Bool { series.isEmpty && folders.isEmpty && puzzles.isEmpty && tags.isEmpty && puzzleNames.isEmpty }
 
     var reversed: OrganizeChange {
         var change = OrganizeChange()
@@ -32,6 +34,7 @@ struct OrganizeChange: Hashable, Sendable {
         change.folders = folders.map(\.reversed)
         change.puzzles = puzzles.map(\.reversed)
         change.tags = tags.map(\.reversed)
+        change.puzzleNames = puzzleNames.map(\.reversed)
         return change
     }
 
@@ -54,6 +57,10 @@ struct OrganizeChange: Hashable, Sendable {
         var after = item.filing
         edit(&after)
         if after != item.filing { puzzles.append(.init(id: item.id, before: item.filing, after: after)) }
+    }
+
+    mutating func rename(_ item: LibraryPuzzle, to name: String) {
+        if name != item.title { puzzleNames.append(.init(id: item.id, before: item.title, after: name)) }
     }
 
     mutating func edit(_ item: LibraryTag, _ edit: (inout LibraryTag) -> Void) {
@@ -79,6 +86,7 @@ struct OrganizeChange: Hashable, Sendable {
         } && folders.allSatisfy { library.folder($0.id) == $0.before }
             && puzzles.allSatisfy { puzzlesByID[$0.id]?.filing == $0.before }
             && tags.allSatisfy { library.tag($0.id) == $0.before }
+            && puzzleNames.allSatisfy { puzzlesByID[$0.id]?.title == $0.before }
         guard isAsExpected else { return .changedSince }
         return nameProblem(in: library) ?? linkProblem(in: library, puzzlesByID)
     }

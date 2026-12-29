@@ -124,6 +124,7 @@ struct SeriesPuzzleSections: View {
             .organizeRowInsets(leading: indent(place))
             .listRowBackground(settings.isSelecting && isTicked ? PageColor.soft : nil)
             .puzzleActions(isOn: !settings.isSelecting, onMore: { perform(.more(puzzle: item.id)) },
+                           onRename: { perform(.rename(puzzle: item.id, from: item.puzzle.title)) },
                            onArchive: { perform(.archive(puzzle: item.id)) }, onDelete: { perform(.delete(puzzle: item.id)) })
     }
 

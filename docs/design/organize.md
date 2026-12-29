@@ -84,10 +84,11 @@ No puzzles and no folders yet: items 2 to 5 give way to the categories themselve
 "..." on a puzzle opens a sheet 700 pt high (at most the screen less 60), title the puzzle's name, "Done". On top: "Tap to change. Saved right away."
 - **Folder** (only in a series): one bubble each for "Not in a Folder", the folders, "New Folder". The current one is filled and ticked. Over 6 folders: Not in a Folder, the current one, the 3 used last, "All 12 Folders", which opens the Move sheet, then New Folder.
 - **Tags**, with "Edit Tags" (opens the Tags sheet): one bubble each, then "New Tag".
+- "Rename" opens the name box with the puzzle's name; the bar in the sheet has Undo. Not in the open puzzle's own sheet: its "..." has Edit Names.
 - "Archive", "Out of the way. You can bring it back."; "Delete", red. Archive closes the sheet and shows the bar on the page.
 - 88 pt at the bottom are kept free for the Undo bar.
 - Bubbles 40 pt high, 8 pt apart. The tick is a badge on the corner, with its room kept free of letters, so a bubble never changes size.
-- Slide a row left: Archive, Delete. Long-press: Folder and Tags, Archive, Delete.
+- Slide a row left: Archive, Delete. Long-press: Folder and Tags, Rename (in a series), Archive, Delete.
 - In the open puzzle, the "..." menu gets "Folder and Tags" (only "Tags" without a series), the same sheet without Archive and Delete.
 
 ## 7. Tags

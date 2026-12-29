@@ -7,6 +7,7 @@ import SwiftUI
 enum SeriesPageAction {
     case open(puzzle: UUID)
     case more(puzzle: UUID)
+    case rename(puzzle: UUID, from: String)
     case archive(puzzle: UUID)
     case delete(puzzle: UUID)
     /// A new puzzle in a folder, or in none.

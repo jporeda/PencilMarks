@@ -83,8 +83,8 @@ extension View {
     /// The other ways to a puzzle's choices: sliding its row left, holding
     /// it, and VoiceOver's actions. Off while puzzles are being selected.
     @ViewBuilder
-    func puzzleActions(isOn: Bool = true, onMore: @escaping () -> Void, onArchive: @escaping () -> Void,
-                       onDelete: @escaping () -> Void) -> some View {
+    func puzzleActions(isOn: Bool = true, onMore: @escaping () -> Void, onRename: @escaping () -> Void,
+                       onArchive: @escaping () -> Void, onDelete: @escaping () -> Void) -> some View {
         if isOn {
             swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 // Not a destructive role: that removes the row before the person answers.
@@ -93,6 +93,7 @@ extension View {
             }
             .contextMenu {
                 Button("Folder and Tags", systemImage: "folder", action: onMore)
+                Button("Rename", systemImage: "pencil", action: onRename)
                 Button("Archive", systemImage: "archivebox", action: onArchive)
                 Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
             }

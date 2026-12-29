@@ -9,6 +9,7 @@ extension SeriesDetailScreen {
         switch action {
         case .open(let id): openPlace(.puzzle(id, clue: nil, notes: false))
         case .more(let id): organizing = OrganizedPuzzle(id: id)
+        case .rename(let id, let old): naming = .init(kind: .renamePuzzle(id, from: old))
         case .archive(let id): run { try $0.archive(LibrarySelection(puzzles: [id])) }
         case .delete(let id): pendingDeletion = LibrarySelection(puzzles: [id])
         case .newPuzzle(let folder): startPuzzle(in: folder)

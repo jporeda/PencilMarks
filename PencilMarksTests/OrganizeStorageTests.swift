@@ -64,6 +64,20 @@ struct OrganizeStorageTests {
         try checkUndo("Renamed One to ONE.", { try store.renameFolder(made.one, to: " ONE ") }, then: { #expect($0.folder(made.one)?.title == "ONE") })
     }
 
+    @Test func renamingAPuzzle() throws {
+        let puzzle = made.puzzles[0], old = puzzle.title
+        try checkUndo("Renamed \(old) to The Long Night.", { try store.renamePuzzle(puzzle.id, to: " The Long Night ") }, then: { library in
+            #expect(library.puzzles.first { $0.id == puzzle.id }?.title == "The Long Night")
+        })
+        #expect(try store.renamePuzzle(puzzle.id, to: old) == nil, "the same name is no change")
+        #expect(throws: OrganizeProblem.missingPuzzleName) { try store.renamePuzzle(puzzle.id, to: "  ") }
+        #expect(throws: OrganizeProblem.puzzleGone) { try store.renamePuzzle(UUID(), to: "Lost") }
+        let first = try #require(try store.renamePuzzle(puzzle.id, to: "Second"))
+        try store.renamePuzzle(puzzle.id, to: "Third")
+        #expect(throws: OrganizeProblem.changedSince) { try store.undo(first) }
+        #expect(try made.saved().puzzles.contains { $0.title == "Third" })
+    }
+
     @Test func orderingKeepsArchivedFoldersInTheirPlaces() throws {
         let three = try store.makeFolder(named: "Three", in: made.manor.id).id
         try store.archive(.init(folders: [made.two]))

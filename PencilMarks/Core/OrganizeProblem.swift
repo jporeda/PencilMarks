@@ -6,11 +6,13 @@ import Foundation
 enum OrganizeProblem: LocalizedError, Hashable, Sendable {
     case missingFolderName
     case missingTagName
+    case missingPuzzleName
     case folderNameTaken(series: String, folder: String, isArchived: Bool)
     case tagNameTaken(String)
     case seriesGone
     case folderGone
     case tagGone
+    case puzzleGone
     /// The puzzles chosen are not all in the series of the folder.
     case severalSeries
     /// Only an archived folder can be deleted with its puzzles.
@@ -24,12 +26,14 @@ enum OrganizeProblem: LocalizedError, Hashable, Sendable {
         switch self {
         case .missingFolderName: "The folder needs a name."
         case .missingTagName: "The tag needs a name."
+        case .missingPuzzleName: "The puzzle needs a name."
         case .folderNameTaken(let series, let folder, let isArchived):
             "\(series) already has a folder called \(folder)." + (isArchived ? " It is in the Archive." : "")
         case .tagNameTaken(let tag): "You already have a tag called \(tag)."
         case .seriesGone: "That series has been deleted."
         case .folderGone: "That folder has been deleted."
         case .tagGone: "That tag has been deleted."
+        case .puzzleGone: "That puzzle has been deleted."
         case .severalSeries: "Choose puzzles of one series to move them."
         case .folderNotArchived(let folder): "\(folder) is not in the Archive any more."
         case .changedSince: "This can't be undone. It has been changed since."
