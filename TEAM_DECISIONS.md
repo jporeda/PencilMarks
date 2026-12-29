@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: "You should be able to use markup on a series photo." Lead: Markup is in the photo's "...", with the system's drawing tools (PencilKit). The system's own Markup page was not used: it burns the ink into the picture, so nothing could be erased later. It has text and shapes, which this has not. The photo without markup is kept.
 - 2026-12-29, owner: "Add a rename option to the ... menu on the puzzle in a series." Lead: Rename is in the sheet "..." opens, above Archive, and in the long press. It has Undo, leaves the puzzle's date alone, and two puzzles may share a name.
 - 2026-12-29, owner: A puzzle from a guided import was called after the heading of its clue page, "Clues & Evidence", and so seemed not to be made. Lead: headings of clues, evidence, hints and statements, alone or together, never are a puzzle's name; the person is asked for one before it is saved.
 - 2026-12-29, owner: "Give the user an option to move on to clues and then statements during a guided photo import. It's ok to have blank values if the import can't read them and the user declines to clarify." Lead: Go to Clues works from the first category, also with one that isn't checked; what is left of the categories comes back after the statements, which have a step of their own. A value can be left blank, and Skip the Rest passes over all questions but a name with nothing read, since an item can't be without one.

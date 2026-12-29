@@ -90,6 +90,36 @@ final class SeriesPhotoWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.app.buttons["The Guest List"].exists)
     }
 
+    /// What is drawn is kept at Done, thrown away after a question at Cancel, and can be removed.
+    func testAPhotoIsDrawnOnAndTheMarkupRemoved() throws {
+        let driver = try openSeries(["The Guest List"])
+        driver.tap("Photos")
+        driver.tap("The Guest List, photo 1 of 1")
+        func draw() {
+            driver.choose("Markup", from: "More")
+            let canvas = driver.app.descendants(matching: .any)["markupCanvas"].firstMatch
+            XCTAssertTrue(canvas.waitForExistence(timeout: 10), driver.onScreen)
+            XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
+            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
+                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3)))
+            XCTAssertTrue(driver.app.buttons["Undo"].isEnabled)
+        }
+        draw()
+        driver.tap("Cancel")
+        driver.checkSays("Throw away what you drew?")
+        driver.tap("Throw Away")
+        XCTAssertTrue(driver.app.navigationBars["1 of 1"].waitForExistence(timeout: 10))
+        draw()
+        driver.tap("Done")
+        XCTAssertTrue(driver.app.navigationBars["1 of 1"].waitForExistence(timeout: 10))
+        driver.choose("Remove Markup", from: "More")
+        driver.checkSays("Remove the markup?")
+        driver.tap(driver.app.alerts.buttons.matching(identifier: "Remove Markup"), named: "Remove Markup in the alert")
+        driver.tap("More")
+        XCTAssertTrue(driver.app.buttons["Markup"].waitForExistence(timeout: 10))
+        XCTAssertFalse(driver.app.buttons["Remove Markup"].exists)
+    }
+
     /// From All Clues the photo last looked at opens, and one button leads back to the list as it was.
     func testAllCluesOpensThePhotoLastLookedAt() throws {
         let driver = try AppDriver.open(seed(["The Guest List", "Rooms", "The Story"]), environment: Self.camera)

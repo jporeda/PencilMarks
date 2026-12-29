@@ -9,8 +9,13 @@ struct SeriesPhoto: Identifiable, Hashable, Sendable {
     var name: String
     /// When it was first taken, which is its place among the others.
     var takenAt: Date
-    /// When the picture it has now was taken. Later than `takenAt` once it was taken again.
+    /// When the picture it has now was made. Later than `takenAt` once it was taken again or drawn on.
     var pictureDate: Date
+    /// Whether the picture has markup drawn on it.
+    var isMarkedUp = false
+
+    /// How wide a photo is in the measure its markup is kept in, whatever screen it was drawn on.
+    static let markupWidth = 1000.0
 
     /// Another one when there is another picture to show, and the same after a new name.
     var pictureKey: String { "\(id) \(pictureDate.timeIntervalSinceReferenceDate)" }

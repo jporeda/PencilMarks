@@ -1,4 +1,4 @@
-// Adds, replaces, names and deletes the photos of a series. Puzzles have no part in them.
+// Adds, replaces, marks up, names and deletes the photos of a series. Puzzles have no part in them.
 
 import Foundation
 import SwiftData
@@ -34,9 +34,40 @@ extension PuzzleStore {
     /// Gives a photo another picture. It keeps its place and its name.
     func replacePicture(ofPhoto id: UUID, with picture: Data, at now: Date = Date()) throws {
         let record = try changeablePhoto(id)
+        setPicture(picture, of: record, at: now)
+        (record.isMarkedUp, record.unmarkedPicture, record.markup) = (false, nil, nil)
+        try saveOrRollBack()
+    }
+
+    /// Saves markup: its strokes, and the picture with them on it. The picture without them is kept beside it.
+    /// `photo` is as it was when the drawing began: with another picture since, the strokes would be on the wrong page.
+    func markUp(_ photo: SeriesPhoto, with markup: Data, picture: Data, at now: Date = Date()) throws {
+        let record = try changeablePhoto(photo.id)
+        guard record.pictureDate == photo.pictureDate else {
+            throw PuzzleStoreError(message: "The photo was changed on another device meanwhile, so this markup can't be saved on it.")
+        }
+        if !record.isMarkedUp { record.unmarkedPicture = record.picture }
+        record.markup = markup
+        record.isMarkedUp = true
+        setPicture(picture, of: record, at: now)
+        try saveOrRollBack()
+    }
+
+    /// Puts back the picture as it was without markup, for good.
+    func removeMarkup(ofPhoto id: UUID, at now: Date = Date()) throws {
+        let record = try changeablePhoto(id)
+        guard record.isMarkedUp else { return }
+        guard let plain = record.unmarkedPicture, !plain.isEmpty else {
+            throw PuzzleStoreError(message: "The photo without markup isn't on this device yet. Try again later.")
+        }
+        setPicture(plain, of: record, at: now)
+        (record.isMarkedUp, record.unmarkedPicture, record.markup) = (false, nil, nil)
+        try saveOrRollBack()
+    }
+
+    private func setPicture(_ picture: Data, of record: SeriesPhotoRecord, at now: Date) {
         record.picture = picture
         record.pictureDate = max(now, record.pictureDate.addingTimeInterval(0.001))
-        try saveOrRollBack()
     }
 
     /// Names a photo. Without words it has no name.

@@ -13,11 +13,17 @@ final class SeriesPhotoRecord {
     var name: String = ""
     /// When it was first taken, which is its place among the others.
     var takenAt: Date = Date()
-    /// When the picture it has now was taken.
+    /// When the picture it has now was taken, or last drawn on.
     var pictureDate: Date = Date()
     /// The cropped page as a JPEG file, in a file of its own beside the store. Empty while iCloud has not brought it
     /// yet. Lists read it through `SeriesPhotoPictures`, away from the main thread.
     @Attribute(.externalStorage) var picture: Data = Data()
+    /// Whether `picture` has markup on it. Read instead of the two below, which are files of their own.
+    var isMarkedUp: Bool = false
+    /// The picture without its markup, while it has any.
+    @Attribute(.externalStorage) var unmarkedPicture: Data?
+    /// The strokes of the markup, to change or erase them later: a PencilKit drawing on a page `SeriesPhoto.markupWidth` wide.
+    @Attribute(.externalStorage) var markup: Data?
 
     init(seriesID: UUID, picture: Data, takenAt: Date) {
         self.seriesID = seriesID
@@ -29,6 +35,7 @@ final class SeriesPhotoRecord {
 
 extension SeriesPhoto {
     init(_ record: SeriesPhotoRecord) {
-        self.init(id: record.id, name: record.name, takenAt: record.takenAt, pictureDate: record.pictureDate)
+        self.init(id: record.id, name: record.name, takenAt: record.takenAt, pictureDate: record.pictureDate,
+                  isMarkedUp: record.isMarkedUp)
     }
 }

@@ -25,6 +25,8 @@ enum SavedSetting {
     static let keyboardHeight = "keyboardHeight"
     /// The suggested properties that a person took away, one on each line.
     static let removedSuggestions = "removedPropertySuggestions"
+    /// The pen, color and place of the tools for markup, as the system keeps them.
+    static let markupTools = "markupTools"
 
     // MARK: For every puzzle's grid
 

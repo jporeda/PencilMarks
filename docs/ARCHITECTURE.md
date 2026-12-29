@@ -708,6 +708,9 @@ changes none. Only deleting a series for good deletes its photos.
   `PhotoScreen` are pushed from the series' page, and `PuzzlePhotos` lies over All Clues.
 - `SeriesPhotoCamera` is behind each page that can take a photo: it asks for the camera, opens it and saves.
   The page with all photos is put in place while the camera still covers the screen.
+- `MarkupScreen` draws on a photo with PencilKit. The record keeps three things: `picture` with the ink on it, which
+  every page shows, `unmarkedPicture` and the strokes (`markup`). A change starts from the last two, so the page never
+  loses sharpness. `MarkupDrawing` keeps strokes on a page `SeriesPhoto.markupWidth` wide, whatever the screen.
 - `PhotoRows` (`Core/`) works out where scrolling stops, so a row is always right under the title. It needs
   every row's height, so names are measured before they are drawn; only pictures near the screen are read.
 - `ZoomablePhoto` is the system's scroll view. `PhotoZoom` remembers how the photo is enlarged:

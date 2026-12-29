@@ -354,6 +354,8 @@ enum Timing {
         static let guidedImportShows = 0.3
         /// How long "Taking the photo" and "Cropping the photo" wait before they show.
         static let pagePhotoShows = 0.5
+        /// How long "Opening the photo" and "Saving the markup" wait before they show.
+        static let markupShows = 0.4
     }
 
     // MARK: The guided import

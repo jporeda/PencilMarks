@@ -16,6 +16,7 @@ struct SavedSettingTests {
         (SavedSetting.slideTipWasShown, "slideTipShown"),
         (SavedSetting.keyboardHeight, "keyboardHeight"),
         (SavedSetting.removedSuggestions, "removedPropertySuggestions"),
+        (SavedSetting.markupTools, "markupTools"),
         (SavedSetting.wholeGridShows, "wholeGridShows"),
         (SavedSetting.earlierWholeGridShows, "wholeGridLabels"),
         (SavedSetting.sectionShowsIcons, "sectionShowsIcons"),

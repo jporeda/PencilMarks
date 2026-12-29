@@ -97,6 +97,45 @@ struct SeriesPhotoStorageTests {
         #expect(try container.mainContext.fetchCount(FetchDescriptor<SeriesPhotoRecord>()) == 0)
     }
 
+    // MARK: Markup
+
+    private func stored(_ id: UUID) throws -> SeriesPhotoRecord {
+        try #require(try ModelContext(container).fetch(FetchDescriptor<SeriesPhotoRecord>(predicate: #Predicate { $0.id == id })).first)
+    }
+
+    @Test func markupKeepsThePhotoWithoutItUntilItIsRemoved() throws {
+        let id = try store.addPhoto(Data([1]), toSeries: manor.id)
+        func photo() throws -> SeriesPhoto { try #require(try store.photos(inSeries: manor.id).list.first) }
+        let plain = try photo()
+        #expect(!plain.isMarkedUp)
+        try store.markUp(plain, with: Data([7]), picture: Data([2]))
+        let once = try photo()
+        #expect(once.isMarkedUp && once.pictureKey != plain.pictureKey && once.takenAt == plain.takenAt)
+        try store.markUp(once, with: Data([8]), picture: Data([3]))
+        var record = try stored(id)
+        #expect(record.picture == Data([3]) && record.unmarkedPicture == Data([1]) && record.markup == Data([8]))
+        #expect(throws: PuzzleStoreError.self, "drawn on an earlier picture") { try store.markUp(once, with: Data([9]), picture: Data([4])) }
+        try store.removeMarkup(ofPhoto: id)
+        try store.removeMarkup(ofPhoto: id)
+        record = try stored(id)
+        #expect(record.picture == Data([1]) && record.unmarkedPicture == nil && record.markup == nil && !record.isMarkedUp)
+        try store.markUp(try photo(), with: Data([7]), picture: Data([2]))
+        try store.replacePicture(ofPhoto: id, with: Data([5]))
+        record = try stored(id)
+        #expect(record.picture == Data([5]) && record.unmarkedPicture == nil && !record.isMarkedUp, "a photo taken again has none")
+    }
+
+    @Test func drawingGoesOnFromThePhotoWithoutMarkup() async throws {
+        try store.addPhoto(try Self.page(), toSeries: manor.id)
+        let pictures = SeriesPhotoPictures(container: container)
+        var photo = try #require(try store.photos(inSeries: manor.id).list.first)
+        #expect(await pictures.toMarkUp(photo)?.markup == nil)
+        try store.markUp(photo, with: Data([7]), picture: try Self.page(width: 300, height: 400))
+        photo = try #require(try store.photos(inSeries: manor.id).list.first)
+        let found = try #require(await pictures.toMarkUp(photo))
+        #expect(found.page.width == 1200 && found.markup == Data([7]))
+    }
+
     // MARK: Pictures
 
     @Test func listsGetSmallPicturesAndAPhotoTakenAgainItsNewOne() async throws {
@@ -130,6 +169,42 @@ struct SeriesPhotoStorageTests {
     }
 
     // MARK: Earlier stores
+
+    /// The record as it was before photos could be drawn on.
+    enum BeforeMarkup {
+        @Model
+        final class SeriesPhotoRecord {
+            var id: UUID = UUID()
+            var seriesID: UUID = UUID()
+            var name: String = ""
+            var takenAt: Date = Date()
+            var pictureDate: Date = Date()
+            @Attribute(.externalStorage) var picture: Data = Data()
+
+            init(seriesID: UUID, name: String, picture: Data) { (self.seriesID, self.name, self.picture) = (seriesID, name, picture) }
+        }
+    }
+
+    @Test func photosFromBeforeMarkupAreKeptAndCanBeDrawnOn() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("markup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("old.store"), page = try Self.page(), seriesID: UUID
+        do {
+            let schema = Schema([PuzzleRecord.self, SeriesRecord.self, FolderRecord.self, TagRecord.self, BeforeMarkup.SeriesPhotoRecord.self])
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+            let series = SeriesRecord(title: "Manor")
+            old.mainContext.insert(series)
+            old.mainContext.insert(BeforeMarkup.SeriesPhotoRecord(seriesID: series.id, name: "The Guest List", picture: page))
+            try old.mainContext.save()
+            seriesID = series.id
+        }
+        let container = try PuzzleStore.makeContainer(at: url), store = PuzzleStore(context: container.mainContext)
+        let photo = try #require(try store.photos(inSeries: seriesID).list.first)
+        #expect(photo.name == "The Guest List" && !photo.isMarkedUp)
+        try store.markUp(photo, with: Data([7]), picture: Data([2]))
+        #expect(try container.mainContext.fetch(FetchDescriptor<SeriesPhotoRecord>()).map(\.unmarkedPicture) == [page])
+    }
 
     /// Everything a store held before there were photos is still there, and photos can be added.
     @Test func aStoreFromBeforePhotosOpensWithAllItHad() throws {

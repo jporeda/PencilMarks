@@ -44,11 +44,30 @@ actor SeriesPhotoPictures {
         return .picture(picture)
     }
 
-    private func data(of id: UUID) -> Data? {
+    /// A photo to draw on: the picture without markup, and the strokes it has so far.
+    struct ToMarkUp: @unchecked Sendable { // A `CGImage` never changes.
+        let page: CGImage
+        let markup: Data?
+    }
+
+    /// What is drawn on for markup. Nil when it can't be read, or iCloud has not brought all of it yet.
+    func toMarkUp(_ photo: SeriesPhoto) -> ToMarkUp? {
+        read(photo.id) { record in
+            let plain = record.isMarkedUp ? record.unmarkedPicture : record.picture
+            // Without its strokes, saving would drop them.
+            guard let plain, !(record.isMarkedUp && record.markup == nil), let page = Self.decode(plain, .whole) else { return nil }
+            return ToMarkUp(page: page, markup: record.markup)
+        }
+    }
+
+    private func data(of id: UUID) -> Data? { read(id) { $0.picture } }
+
+    private func read<Value>(_ id: UUID, _ value: (SeriesPhotoRecord) -> Value?) -> Value? {
         guard let container else { return nil }
-        // A context for this one picture, so none stays in memory.
-        let records = try? ModelContext(container).fetch(FetchDescriptor<SeriesPhotoRecord>(predicate: #Predicate { $0.id == id }))
-        return records?.first?.picture
+        // A context for this one photo, so none stays in memory.
+        let context = ModelContext(container)
+        let records = try? context.fetch(FetchDescriptor<SeriesPhotoRecord>(predicate: #Predicate { $0.id == id }))
+        return records?.first.flatMap(value)
     }
 
     static func decode(_ data: Data, _ size: Size) -> CGImage? {

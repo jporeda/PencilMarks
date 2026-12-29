@@ -38,7 +38,9 @@ From the top:
 5. Previous, the way back, next, as `CategorySteps`; the arrows go round, and are off with one photo. The way back is "Back to All Photos" from the series page (as the bar's arrow), "Back to All Clues" from a puzzle.
 
 - Zoom doubles from the top left. Pinch: 1 to 5 times. A double tap zooms at the finger, and back. A drag moves an enlarged photo; at its usual size a sideways swipe goes to the next.
-- "...": "Take Again" ("Replaces this photo"), line, "Delete Photo" (`problem`).
+- "...": "Markup", "Remove Markup" (only with markup), line, "Take Again" ("Replaces this photo"), line, "Delete Photo" (`problem`).
+- **Markup:** draws on the photo, over the whole screen: Cancel, Undo, Redo, Done, "Draw with one finger. Move and zoom with two.", the page, the system's tools. The page is light in dark mode too. Saved at Done; Cancel asks "Throw away what you drew?" when something changed. The strokes are kept, so they can be erased or added to later. "Remove Markup" asks first and brings back the photo as it was taken. Every place shows the photo with its markup.
+- **Take Again** drops the markup.
 - **Take Again:** at Accept the new picture takes the old one's place and name, and this page shows it. Until then the old one stays.
 - **Name:** `NameBox`, "Name This Photo" or "Rename Photo", field "Photo name", "Leave it empty for no name.", Cancel, Save (on when empty too).
 - **Delete:** a question, no Undo. "Delete “The Guest List”?" or "Delete photo 2?", "This deletes the photo from the series Manor. You can't undo this.", "Delete Forever", "Cancel". Then the next photo shows, after the last one the first; with none left, All Photos.

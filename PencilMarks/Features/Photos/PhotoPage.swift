@@ -23,6 +23,10 @@ struct PhotoPage: View {
     @State private var shown: (photo: SeriesPhoto, found: SeriesPhotoPictures.Found)?
     @State private var naming: NameBoxRequest?
     @State private var taking: PhotoTaking?
+    /// The photo that is being drawn on.
+    @State private var markingUp: SeriesPhoto?
+    /// The photo whose markup the person asked to remove.
+    @State private var unmarking: UUID?
     @State private var asked: Asked?
     @State private var problem: String?
 
@@ -59,6 +63,10 @@ struct PhotoPage: View {
             SeriesPhotoCamera(seriesID: series.id, taking: $taking, onTaken: { _ in })
         }
         .background { question }
+        .background { markupQuestion }
+        .background {
+            Color.clear.fullScreenCover(item: $markingUp) { photo in MarkupScreen(photo: photo) { markingUp = nil } }
+        }
         .background { ErrorAlert(message: $problem) }
         .accessibilityAction(.escape, onBack)
         .navigationTitle(index.map(series.photos.place) ?? "")
@@ -89,7 +97,13 @@ struct PhotoPage: View {
     }
 
     private func menu(@ViewBuilder label: () -> some View) -> some View {
-        Menu {
+        let isMarkedUp = index.map { series.photos.list[$0].isMarkedUp } == true
+        return Menu {
+            Button("Markup", systemImage: "pencil.tip.crop.circle", action: markUp).disabled(!canMarkUp)
+            if isMarkedUp {
+                Button("Remove Markup", systemImage: "eraser") { unmarking = current }.disabled(!series.canChange)
+            }
+            Divider()
             if !series.isArchived {
                 Button(action: takeAgain) {
                     Text("Take Again")
@@ -159,6 +173,7 @@ struct PhotoPage: View {
                 Button("Previous Photo") { step(-1) }
             }
             if isPictureShown { Button(zoom.isEnlarged ? "Zoom Out" : "Zoom") { zoom.toggle() } }
+            if canMarkUp { Button("Markup", action: markUp) }
             if series.canTake { Button("Take Again", action: takeAgain) }
             if series.canChange { Button("Delete Photo", action: askToDelete) }
         }
@@ -212,7 +227,30 @@ struct PhotoPage: View {
         } message: { Text($0.text) }
     }
 
+    private var markupQuestion: some View {
+        Color.clear.alert("Remove the markup?", isPresented: Binding { unmarking != nil } set: { if !$0 { unmarking = nil } },
+                          presenting: unmarking) { id in
+            Button("Remove Markup", role: .destructive) { removeMarkup(of: id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("All you drew on this photo is erased. You can't undo this.") }
+    }
+
     // MARK: Actions
+
+    private var canMarkUp: Bool { series.canChange && isPictureShown && shown?.photo.id == current }
+
+    private func markUp() {
+        if canMarkUp, let index { markingUp = series.photos.list[index] }
+    }
+
+    private func removeMarkup(of id: UUID) {
+        do {
+            try PuzzleStore(context: modelContext).removeMarkup(ofPhoto: id)
+            PageAnnouncement.say("Removed the markup")
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
 
     private func step(_ step: Int) {
         if let next = series.photos.photo(from: current, by: step) { current = next.id }
