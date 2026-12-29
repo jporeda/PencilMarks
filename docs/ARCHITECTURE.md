@@ -544,7 +544,10 @@ What several screens name but one file decides, as with the times:
 - **Colors:** `PageColor` for every page and `BoardColor` for the grid and its small maps, both in `Features/Style/`. A screen writes no color itself, neither
   one of the system's by name nor how much shows through one of these. `.primary`, `.secondary`, `.tint` and materials are no colors in this sense. The colors of
   icons are in `ItemIconTile.swift`, whose tile makes its own tints of them.
-- **Corners:** `Corner` in `Features/Style/`, by what has them. A small shape whose size changes works its corners out from that.
+  Words are in one red, `problem`, whether something is wrong or is deleted; other reds only fill something. `ContrastTests` holds words to 4.5:1 and
+  signs and edges to 3:1, in light and dark. Every box over a page has one dimming behind it, `boxDimming`.
+- **Corners:** `Corner` in `Features/Style/`, by what has them. Every box over a page has `box` and every card `card`, which is less round, since
+  cards are in boxes. A small shape whose size changes works its corners out from that.
 - **Saved settings:** `SavedSetting` in `Core/` has the name of everything in `UserDefaults` and of what a window keeps (`SceneStorage`), and what is stored there.
   `SavedSettingTests` holds each name to the letter, as people's choices are stored under them.
 

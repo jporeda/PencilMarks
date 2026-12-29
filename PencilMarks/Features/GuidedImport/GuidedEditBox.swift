@@ -15,7 +15,7 @@ struct GuidedEditBox: View {
         let fields = work.boxFields
         let problem = work.boxProblem(lists: model.lists)
         ZStack(alignment: .top) {
-            PageColor.guidedBoxDimming.ignoresSafeArea()
+            PageColor.boxDimming.ignoresSafeArea()
                 // Takes the taps meant for the page under the box.
                 .contentShape(.rect)
                 .accessibilityHidden(true)
@@ -42,7 +42,7 @@ struct GuidedEditBox: View {
                 }
             }
             .padding(16)
-            .background(PageColor.page, in: .rect(cornerRadius: Corner.guidedBox))
+            .background(PageColor.page, in: .rect(cornerRadius: Corner.box))
             .padding(.horizontal, 20)
             .padding(.top, 56)
             .accessibilityAddTraits(.isModal)

@@ -27,7 +27,7 @@ struct SeriesBox<Content: View, Buttons: View>: View {
                 .padding(.vertical, isLarge ? 10 : 20)
                 .padding(.horizontal, isLarge ? 8 : 20)
                 .frame(maxWidth: 480)
-                .background(PageColor.box, in: .rect(cornerRadius: Corner.seriesBox))
+                .background(PageColor.box, in: .rect(cornerRadius: Corner.box))
                 .padding(.horizontal, isLarge ? 4 : 14)
                 .padding(.bottom, isTyping ? max(keyboardHeight - room.safeAreaInsets.bottom, 0) + 12 : 0)
             }

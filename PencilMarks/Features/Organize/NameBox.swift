@@ -172,7 +172,7 @@ struct NameBox: View {
         }
         .padding(isLarge ? 16 : 20)
         .frame(maxWidth: 480)
-        .background(PageColor.card, in: .rect(cornerRadius: Corner.nameBox))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.box))
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nameBox")
@@ -214,7 +214,7 @@ struct NameBox: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
                 if let message {
-                    Text(message).foregroundStyle(PageColor.nameProblem).minimumScaleFactor(0.6)
+                    Text(message).foregroundStyle(PageColor.problem).minimumScaleFactor(0.6)
                 }
             }
             .font(.footnote.weight(.semibold))

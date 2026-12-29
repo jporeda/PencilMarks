@@ -55,7 +55,7 @@ struct GuidedCategoryContent: View {
             }
             .padding(.horizontal, 20)
             .frame(minHeight: 50)
-            .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedLargeCard))
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -73,7 +73,7 @@ struct GuidedCategoryContent: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
-        .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedCard))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
         .padding(.horizontal, GuidedSize.margin)
     }
 

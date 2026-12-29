@@ -60,7 +60,7 @@ struct SeriesProblemLabel: View {
         Label {
             Text(problem)
         } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PageColor.problemSign)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PageColor.problem)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -76,9 +76,9 @@ struct SeriesDestructiveButton: View {
 
     var body: some View {
         Button(role: .destructive, action: action) {
-            Label(title, systemImage: systemImage).foregroundStyle(PageColor.delete)
+            Label(title, systemImage: systemImage).foregroundStyle(PageColor.problem)
         }
-        .tint(PageColor.delete)
+        .tint(PageColor.problem)
     }
 }
 

@@ -194,6 +194,7 @@ struct PropertiesPage: View {
                                 .frame(minHeight: 44)
                                 .accessibilityLabel("Bring back \(property.name)")
                             Button("Delete Forever", role: .destructive) { deleting = property }
+                                .foregroundStyle(PageColor.problem)
                                 .frame(minHeight: 44)
                                 .accessibilityLabel("Delete \(property.name) forever")
                         }

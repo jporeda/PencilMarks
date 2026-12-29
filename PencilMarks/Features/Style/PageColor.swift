@@ -12,7 +12,8 @@ enum PageColor {
     static let card = Color(.secondarySystemGroupedBackground)
     /// The only grey used for words. At least 7:1 on every background here.
     static let quietText = adaptive(light: 0x48484A, dark: 0xC7C7CC)
-    /// Words that say what is wrong. At least 7:1 on the page and on cards.
+    /// The only red used for words: what is wrong, and what deletes, with the signs beside them. At least 7:1 on pages and cards, and
+    /// 4.5:1 on fields and bars.
     static let problem = adaptive(light: 0x9A0F0A, dark: 0xFFA39E)
     /// Words and symbols that can be tapped.
     static let link = adaptive(light: 0x0062CC, dark: 0x6CB4FF)
@@ -62,14 +63,10 @@ enum PageColor {
     static let solvedCheck = Color.white
     static let solved = Color(red: 0.13, green: 0.48, blue: 0.23)
     /// "New" beside an item in the guided import, and behind it.
-    static let newBadgeText = Color(red: 0.04, green: 0.42, blue: 0.18)
-    static let newBadge = Color(red: 0.87, green: 0.95, blue: 0.89)
-    /// Words, symbols and swipes that delete.
-    static let delete = Color.red
-    /// The sign beside words that say what is wrong with a name.
-    static let problemSign = Color.red
-    /// What is wrong with the name of a folder or a tag, in the box where it is typed.
-    static let nameProblem = Color.red
+    static let newBadgeText = adaptive(light: 0x0A6B2E, dark: 0x8CE6A6)
+    static let newBadge = adaptive(light: 0xDEF2E3, dark: 0x1D4A30)
+    /// Behind the white symbol of Delete, where a row slides to the side. Words that delete are in `problem`.
+    static let deleteSwipe = Color.red
 
     // MARK: Fields and small grey buttons
 
@@ -91,8 +88,12 @@ enum PageColor {
     static let tagEdge = Color(.separator)
     /// The arrow at the end of a row that opens something.
     static let rowArrow = Color(.tertiaryLabel)
-    /// The check mark on the color chosen for an icon.
-    static let iconColorCheck = Color.white
+    /// The check mark on the color chosen for an icon: white, or black where white would be less than 3:1 on it.
+    static func iconColorCheck(on color: Color) -> Color {
+        Color(UIColor { traits in
+            contrast(.white, UIColor(color), in: traits) >= 3 ? .white : .black
+        })
+    }
     /// The short line where the table of matches has no name yet.
     static let noMatch = quietText.opacity(0.5)
 
@@ -105,14 +106,12 @@ enum PageColor {
 
     /// Behind what is in a box over a page.
     static let box = Color(.secondarySystemGroupedBackground)
-    /// Over the page behind a box, so that the box stands out.
+    /// Over the page behind every box, so that the box stands out.
     static let boxDimming = Color.black.opacity(0.4)
-    /// The same behind the guided import's box.
-    static let guidedBoxDimming = Color.black.opacity(0.3)
-    /// The same behind the box that asks to wait.
-    static let waitDimming = Color.black.opacity(0.2)
     /// The bar with Undo, dark in light mode too: behind it, its words, its button and its shadow.
-    static let undoBar = Color(red: 0.17, green: 0.17, blue: 0.18)
+    static let undoBar = adaptive(light: 0x2B2B2E, dark: 0x3A3A3C)
+    /// The line around it, at least 3:1 on dark pages, on cards and beside the bar. In light mode it is as dark as the bar.
+    static let undoBarEdge = adaptive(light: 0x2B2B2E, dark: 0x8E8E93)
     static let undoBarText = Color.white
     static let undoBarLink = Color(red: 0.55, green: 0.78, blue: 1)
     static let undoBarShadow = Color.black.opacity(0.25)
@@ -127,6 +126,18 @@ enum PageColor {
     /// Behind the letters that were found, the same yellow in dark mode, so the letters on it are always black.
     static let found = Color(red: 1, green: 0.88, blue: 0.48)
     static let foundText = Color.black
+
+    /// How far apart two colors are, from 1 to 21, as the web's accessibility rules (WCAG) measure it.
+    static func contrast(_ one: UIColor, _ other: UIColor, in traits: UITraitCollection) -> CGFloat {
+        func light(_ color: UIColor) -> CGFloat {
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            color.resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            let parts = [red, green, blue].map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return parts[0] * 0.2126 + parts[1] * 0.7152 + parts[2] * 0.0722
+        }
+        let both = [light(one), light(other)].sorted()
+        return (both[1] + 0.05) / (both[0] + 0.05)
+    }
 
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(UIColor { traits in

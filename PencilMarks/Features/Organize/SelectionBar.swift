@@ -43,7 +43,7 @@ struct SelectionBar: View {
                         .quietText()
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(.regularMaterial, in: .rect(cornerRadius: Corner.barMessage))
+                        .background(.regularMaterial, in: .rect(cornerRadius: Corner.card))
                         .fixedSize(horizontal: false, vertical: true)
                         // No height of its own, so all of it stands above the bar.
                         .frame(height: 0, alignment: .bottom)
@@ -73,7 +73,7 @@ struct SelectionBar: View {
         let move = button("Move", symbol: "folder") { target.map { sheet = .move(series: $0) } }.disabled(isOff || target == nil)
         let tags = button("Tags", symbol: "tag") { sheet = .tags }.disabled(isOff)
         let archive = button("Archive", symbol: "archivebox", action: archive).disabled(isOff)
-        let delete = button("Delete", symbol: "trash", color: PageColor.delete, action: onDelete).disabled(isOff)
+        let delete = button("Delete", symbol: "trash", color: PageColor.problem, action: onDelete).disabled(isOff)
         if typeSize.isAccessibilitySize {
             Grid(horizontalSpacing: 8, verticalSpacing: 0) {
                 GridRow { move; tags }

@@ -106,7 +106,7 @@ struct CategoryPage: View {
         }
         .frame(maxHeight: .infinity)
         .foregroundStyle(Color.primary)
-        .background(PageColor.card, in: .rect(cornerRadius: Corner.pageCard))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
     }
 
     /// The pencil at a card's right end, as high as its first line with the space around it, so the card is no higher for it.

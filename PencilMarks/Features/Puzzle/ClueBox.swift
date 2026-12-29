@@ -30,7 +30,7 @@ struct ClueBox: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(.rect(cornerRadius: Corner.clueBox))
+        .clipShape(.rect(cornerRadius: Corner.card))
         .nothingToPasteAlert(isPresented: $isPasteEmpty)
     }
 }

@@ -7,7 +7,7 @@ extension View {
     func pageCard() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PageColor.card, in: RoundedRectangle(cornerRadius: Corner.pageCard))
+            .background(PageColor.card, in: RoundedRectangle(cornerRadius: Corner.card))
     }
 
     /// Small grey words under a heading or a button.

@@ -103,7 +103,7 @@ struct MatchesColumns: View {
     let open: OpenMatch
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Corner.matchesTable)
+        let shape = RoundedRectangle(cornerRadius: Corner.card)
         Group {
             if layout.slides {
                 ScrollView(.horizontal) { table }

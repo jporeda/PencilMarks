@@ -23,7 +23,7 @@ struct CategoryRows: View {
                 // Not a destructive role: that removes the row before the person answers.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button("Delete", systemImage: "trash") { onRemove(list) }
-                        .tint(PageColor.delete)
+                        .tint(PageColor.deleteSwipe)
                 }
         }
     }

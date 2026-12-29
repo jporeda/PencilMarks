@@ -110,7 +110,8 @@ struct UndoBar: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 6)
         .frame(minHeight: UndoBarSize.least)
-        .background(PageColor.undoBar, in: RoundedRectangle(cornerRadius: Corner.undoBar))
+        .background(PageColor.undoBar, in: RoundedRectangle(cornerRadius: Corner.card))
+        .overlay { RoundedRectangle(cornerRadius: Corner.card).strokeBorder(PageColor.undoBarEdge, lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: PageColor.undoBarShadow, radius: 8, y: 2)
         // Any larger, the bar would cover most of the page.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)

@@ -194,8 +194,8 @@ struct GuidedCard<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedCard))
-            .clipShape(.rect(cornerRadius: Corner.guidedCard))
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
+            .clipShape(.rect(cornerRadius: Corner.card))
             .padding(.horizontal, GuidedSize.margin)
     }
 }

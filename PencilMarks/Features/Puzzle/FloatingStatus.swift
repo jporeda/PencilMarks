@@ -47,8 +47,8 @@ struct FloatingStatus: View {
     private func card(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: 0, content: content)
             .frame(minHeight: Self.height)
-            .background(PageColor.card, in: .rect(cornerRadius: Corner.statusCard))
-            .overlay { RoundedRectangle(cornerRadius: Corner.statusCard).stroke(PageColor.statusEdge) }
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
+            .overlay { RoundedRectangle(cornerRadius: Corner.card).stroke(PageColor.statusEdge) }
             .shadow(color: PageColor.statusShadow, radius: 4, y: 1)
     }
 

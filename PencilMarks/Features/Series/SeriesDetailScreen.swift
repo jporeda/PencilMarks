@@ -125,6 +125,7 @@ struct SeriesDetailScreen: View {
                 Text(SeriesWording.unreadable)
             } actions: {
                 Button("Delete Series", role: .destructive) { pendingDeletion = LibrarySelection(series: [seriesID]) }
+                    .foregroundStyle(PageColor.problem)
             }
         }
     }

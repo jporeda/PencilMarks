@@ -70,7 +70,7 @@ private struct GuidedNameField: View {
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 50)
-        .background(PageColor.card, in: .rect(cornerRadius: Corner.guidedLargeCard))
+        .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
         .padding(.horizontal, GuidedSize.margin)
         .onChange(of: isTyping) { _, isTyping in
             if !isTyping { typed = nil }

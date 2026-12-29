@@ -113,7 +113,10 @@ struct ItemIconChooser<Footer: View>: View {
             .fill(color.color)
             .frame(width: 34, height: 34)
             .overlay {
-                if isChosen { Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(PageColor.iconColorCheck) }
+                if isChosen {
+                    Image(systemName: "checkmark").font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PageColor.iconColorCheck(on: color.color))
+                }
             }
             .frame(width: 44, height: 44)
             .overlay { Circle().strokeBorder(.tint, lineWidth: isChosen ? 3 : 0) }

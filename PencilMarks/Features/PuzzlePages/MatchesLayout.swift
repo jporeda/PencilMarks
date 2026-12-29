@@ -17,9 +17,9 @@ struct MatchesLayout: Equatable {
     /// The columns are wider together than the room, so they slide beside the names at the left.
     var slides: Bool
 
-    /// The space at each side of a name, and over and under it.
+    /// The space at each side of a name, and over and under it: enough that the table's round corners cut no letter.
     static let beside: CGFloat = 4
-    static let above: CGFloat = 3
+    static let above: CGFloat = 5
     static let mostLines = 3
     static let largest: CGFloat = 24
     static let least: CGFloat = 11
