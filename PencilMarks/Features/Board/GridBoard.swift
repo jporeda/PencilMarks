@@ -45,8 +45,8 @@ struct GridBoard: View {
     let tool: MarkTool?
     /// How far the squares have scrolled.
     let scroll: BoardScrollState
-    /// What Undo changed, to show it.
-    let undone: UndoNotice
+    /// What Undo would change, to show it.
+    let nextUndo: UndoPreview
     /// Called with a name the person tapped.
     let onName: (ItemRef) -> Void
 
@@ -62,7 +62,7 @@ struct GridBoard: View {
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .onChange(of: session.place.section) { reveal(animated: false, fromTop: true) }
         .onChange(of: session.place.square) { reveal(animated: true, fromTop: false) }
-        .onChange(of: undone.count) { reveal(animated: true, fromTop: false) }
+        .onChange(of: nextUndo.shown) { reveal(animated: true, fromTop: false) }
         .onAppear { reveal(animated: false, fromTop: true) }
     }
 
@@ -78,7 +78,7 @@ struct GridBoard: View {
     @ViewBuilder
     private var squares: some View {
         let axes = layout.scrolling
-        let content = BoardSquares(session: session, geometry: layout.geometry, touch: touch, tool: tool, scrolling: axes)
+        let content = BoardSquares(session: session, geometry: layout.geometry, touch: touch, tool: tool, scrolling: axes, nextUndo: nextUndo)
         if axes.isEmpty {
             content
         } else {
@@ -98,7 +98,7 @@ struct GridBoard: View {
     private func reveal(animated: Bool, fromTop: Bool) {
         guard !scroll.isLeaving || fromTop else { return }
         guard layout.scrollsAcross || layout.scrollsDown else { return scroll.place(at: .zero) }
-        let target = layout.offset(showing: session.place.square, from: fromTop ? .zero : scroll.offset)
+        let target = layout.offset(showing: nextUndo.squares.first(where: session.place.section.contains) ?? session.place.square, from: fromTop ? .zero : scroll.offset)
         guard fromTop || target != scroll.offset else { return }
         if fromTop { scroll.place(at: target) } else { scroll.follow() }
         withAnimation(animated && !reduceMotion ? .default : nil) { position.scrollTo(point: target) }

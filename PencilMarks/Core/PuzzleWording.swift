@@ -65,6 +65,24 @@ struct PuzzleWording {
         return (text, sharesA && sharesB ? definition.pairName(match) : definition.name(of: other))
     }
 
+    /// What the next Undo would do.
+    func willUndo(_ change: GridChange) -> String {
+        let net = change.net, (matches, crosses) = Self.takenAway(net)
+        let what: String
+        switch change.action {
+        case .restart: what = "bring back your marks and clues"
+        case .crossOut where net.count > 1:
+            what = "take away \(Self.counted(matches: 0, crosses: net.count))"
+        case .clearWrongMatches where matches + crosses > 0:
+            what = "bring back \(Self.counted(matches: matches, crosses: crosses))"
+        default:
+            guard let first = net.first else { return "Undo will take back your last step. Tap Undo again to do it." }
+            what = "change \(definition.pairName(first.address)) from \(first.to.word) to \(first.from.word)"
+                + (net.count > 1 ? ", and \(OrganizeWording.count(net.count - 1, "other square", "other squares"))" : "")
+        }
+        return "Undo will \(what). Tap Undo again to do it."
+    }
+
     func undone(_ change: GridChange) -> String {
         switch change.action {
         case .restart: return "Undone. Your marks and clues are back."

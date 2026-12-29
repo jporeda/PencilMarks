@@ -122,18 +122,50 @@ struct FewerSavesTests {
         #expect(new.work.marks.isEmpty && new.clues[0].state == .notDone)
     }
 
-    @Test func theOldestStepsLeaveTheHistory() {
-        var work = GridWork()
-        let most = GridWork.mostUndoSteps
-        for step in 0..<(most + 30) { work.setMark(step.isMultiple(of: 2) ? .no : .blank, at: cell(0, step % 4 / 2, 1, 0)) }
-        #expect(work.undoStack.count == most)
-        let marks = work.marks
+    /// As many steps as are kept, every tenth a slide, are all saved and can all be undone.
+    @Test func aLongHistoryIsSavedWhole() throws {
+        let puzzle = try OpenPuzzle(), session = try puzzle.open(), steps = GridWork.mostUndoSteps
+        session.changeWork { work in
+            for step in 0..<steps {
+                let row = step / 10 % 5, column = step / 50 % 5
+                if step % 10 == 9 {
+                    let mark: CellMark = work.mark(at: cell(0, row, 2, 0)) == .no ? .blank : .no
+                    work.setMarks(mark, at: (0..<5).map { cell(0, row, 2, $0) }, as: .crossOut)
+                } else {
+                    work.setMark([CellMark.no, .yes, .blank][step % 10 % 3], at: cell(0, row, 1, column))
+                }
+            }
+        }
+        #expect(session.work.undoStack.count == steps)
+        var work = try JSONDecoder().decode(GridWork.self, from: puzzle.record.workData)
+        #expect(work == session.work)
         while work.canUndo { work.undo() }
-        #expect(work.redoStack.count == most)
-        while work.canRedo { work.redo() }
-        #expect(work.marks == marks && work.undoStack.count == most)
-        work.restart(from: RestartedState(clues: [], wasFinished: false))
-        #expect(work.undoStack.count == most && work.undoStack.last?.action == .restart)
+        #expect(work.marks.isEmpty && work.redoStack.count == steps)
+    }
+
+    @Test func theOldestStepLeavesTheHistoryAndItsMarkStays() {
+        var work = GridWork()
+        let first = cell(0, 0, 2, 0), other = cell(0, 0, 1, 0)
+        work.setMark(.yes, at: first)
+        for step in 0..<500 { work.setMark(step.isMultiple(of: 2) ? .no : .blank, at: other) }
+        #expect(work.undoStack.count == 500)
+        var undone = 0
+        while work.canUndo { work.undo(); undone += 1 }
+        #expect(undone == 500 && work.marks == [first: .yes])
+    }
+
+    /// A puzzle saved with more opens with all of them, and is cut to the latest at the next change.
+    @Test func aLongerHistoryOpensAndIsCutAtTheNextChange() throws {
+        var kept = GridWork()
+        for step in 0..<500 { kept.setMark(step.isMultiple(of: 2) ? .no : .blank, at: cell(0, 0, 1, 0)) }
+        var saved = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(kept)) as? [String: Any])
+        let steps = try #require(saved["undoStack"] as? [Any])
+        saved["undoStack"] = steps + steps
+        var work = try JSONDecoder().decode(GridWork.self, from: JSONSerialization.data(withJSONObject: saved))
+        #expect(work.undoStack.count == 1000)
+        work.setMark(.yes, at: cell(0, 1, 1, 1))
+        #expect(work.undoStack.count == 500 && work.undoStack.last?.squares.first?.to == .yes)
+        #expect(work.marks == [cell(0, 1, 1, 1): .yes])
     }
 
     /// Marking reads no series, and a new icon there still shows at once.

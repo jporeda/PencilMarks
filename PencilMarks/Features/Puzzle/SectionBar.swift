@@ -8,6 +8,7 @@ struct SectionBar: View {
     let session: GridPuzzleSession
     let room: PuzzleRoom
     let onWholeGrid: () -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         if room.form == .card { large } else { usual }
@@ -36,6 +37,7 @@ struct SectionBar: View {
                 .controlBackground(PageColor.card, isLarge: false)
         }
         .buttonStyle(ControlButtonStyle())
+        .disabled(isOff)
         .accessibilityHint("Shows every section")
     }
 

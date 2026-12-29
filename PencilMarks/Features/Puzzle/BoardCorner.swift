@@ -38,6 +38,7 @@ struct NamesButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(ControlButtonStyle())
+        .disabled(isOff)
         .environment(\.smallWords, SmallWords(words: ["Names"], width: shown.width))
         .accessibilityLabel("Names")
         .accessibilityValue(areShown ? "On" : "Off")

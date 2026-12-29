@@ -33,7 +33,7 @@ final class SectionChoice {
     func start(from button: CGRect) {
         isOn = true
         hold(button)
-        say("Choose a section")
+        Spoken.say("Choose a section")
     }
 
     /// Ends the choosing without a section. `place` is what was tapped, if it is under the title bar.
@@ -41,7 +41,7 @@ final class SectionChoice {
     func cancel(from place: CGRect = .zero) {
         guard isOn, shield?.contains(CGPoint(x: place.midX, y: place.midY)) != true else { return }
         end(at: place)
-        say("Zoom canceled")
+        Spoken.say("Zoom canceled")
     }
 
     func cancel(at point: CGPoint) { cancel(from: Self.around(point)) }
@@ -69,13 +69,6 @@ final class SectionChoice {
 
     private static func around(_ point: CGPoint) -> CGRect {
         CGRect(x: point.x, y: point.y, width: 0, height: 0).insetBy(dx: -reach, dy: -reach)
-    }
-
-    private func say(_ words: String) {
-        var words = AttributedString(words)
-        // Not to be lost under the name of the button just pressed.
-        words.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(words).post()
     }
 }
 

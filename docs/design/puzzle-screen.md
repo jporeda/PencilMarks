@@ -128,9 +128,17 @@ Tapping a name opens its category (section 8).
 - Sliding along a row or column crosses out its blank squares, in a section, or with Cross or Everything. Cross never changes a match.
 - Highlight switches the marking of the clue's names. Reading another clue turns it on again.
 - Undo (`UndoButton`) takes back one step: a mark, a slide, Clear Them or a restart. It is gray with nothing to take back.
-  - It opens the section of the change. On a whole grid that slides, it goes there only when the change is out of view.
-  - The changed squares have a blue outline for 3 seconds, and what came back is over the clue for 4 (`UndoNotice`), or until the next
-    thing the person does. Nothing moves or changes size for it.
+  - It takes two taps. The first outlines in thick red (`PageColor.undo`) every square that would change, and changes none; the button is as red until the second,
+    which takes the step back and ends the outline (`UndoPreview`). The next tap shows the step before. Two quick taps count as both.
+  - The first tap opens the section of the change. A whole grid that slides goes there only when the change is out of view, and nowhere for
+    a restart. The second tap moves nothing.
+  - In between every other control is gray and off, in its place and size, as while Zoom waits for a section. Names keep their color, to be read.
+    A tap anywhere but on Undo, or a slide over the squares, cancels and does nothing else, and the second tap of a double tap there neither
+    (`HidesNextUndo`). Back leaves the puzzle. A change from another device ends it too. Sliding a large grid to look doesn't. There is no timer, and
+    it is never saved. Zoom and Undo never wait at the same time.
+  - With VoiceOver a scrub cancels, "Undo canceled", and the squares can be read meanwhile but not marked.
+  - The outlined squares are those of the step itself. Crosses that help fills in from a match aren't, though they go with it.
+  - The last 500 steps can be undone. A slide, Clear Them and a restart are one step each.
 - The code for redo and partly done clues is kept (`redo()`, `ClueState.partlyDone`), with no button.
 
 ## 6. The bottom buttons
@@ -203,7 +211,7 @@ With 3 categories it is about 174 x 50, no larger than "Everything".
 
 **Messages** (`FloatingStatus`) lie over the clue's words, never its buttons, and can be closed. They are only for: a full grid, with Check My Marks (or
 Mark as Finished when the app can't check); wrong matches, with Clear Them, which asks first; a check that takes over half a
-second, with Cancel; a check that failed; what Undo brought back; and, on the whole grid, the two names under the finger. VoiceOver reads every status.
+second, with Cancel; a check that failed; and, on the whole grid, the two names under the finger. VoiceOver reads every status.
 
 **Pages** (`PuzzlePage`) cover the whole screen without sliding in. Back to Grid is at the top and a wide Return at the bottom.
 

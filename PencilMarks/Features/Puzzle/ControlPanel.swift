@@ -12,12 +12,13 @@ struct ControlPanel: View {
     let session: GridPuzzleSession
     let height: CGFloat
     let kind: Kind
-    let undone: UndoNotice
+    let nextUndo: UndoPreview
     @Binding var tab: PuzzleTab
     /// The section's category names; nil for a whole grid, which always has them.
     let titles: TitlesButton.Titles?
     /// Goes from the whole grid to the open section.
     let onZoom: () -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         GeometryReader { proxy in
@@ -30,9 +31,11 @@ struct ControlPanel: View {
                         PartButton(part: .notes, symbol: "note.text", tab: $tab)
                         if kind == .wholePuzzle { Color.clear.accessibilityHidden(true) }
                     }
+                    .disabled(isOff)
+                    // Undo stays on while it waits for its second tap.
                     HStack(spacing: ControlPanelMetrics.gap) { marking }
                 }
-                if kind != .wholePuzzle { arrows.frame(width: place * 3 + ControlPanelMetrics.gap * 2) }
+                if kind != .wholePuzzle { arrows.disabled(isOff).frame(width: place * 3 + ControlPanelMetrics.gap * 2) }
             }
             .environment(\.smallWords, SmallWords(words: words, width: place))
         }
@@ -49,13 +52,13 @@ struct ControlPanel: View {
     @ViewBuilder
     private var marking: some View {
         if kind == .section {
-            HighlightButton(session: session, isLarge: false)
-            UndoButton(session: session, undone: undone)
-            if let titles { TitlesButton(titles: titles) }
+            HighlightButton(session: session, isLarge: false).disabled(isOff)
+            UndoButton(session: session, nextUndo: nextUndo)
+            if let titles { TitlesButton(titles: titles).disabled(isOff) }
         } else {
-            ToolMenu(session: session, isLarge: false)
-            UndoButton(session: session, undone: undone)
-            HighlightButton(session: session, isLarge: false)
+            ToolMenu(session: session, isLarge: false).disabled(isOff)
+            UndoButton(session: session, nextUndo: nextUndo)
+            HighlightButton(session: session, isLarge: false).disabled(isOff)
         }
     }
 

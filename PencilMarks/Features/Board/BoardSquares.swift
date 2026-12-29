@@ -12,6 +12,7 @@ struct BoardSquares: View {
     let tool: MarkTool?
     /// The ways the squares scroll.
     let scrolling: Axis.Set
+    let nextUndo: UndoPreview
     @Environment(\.areControlsOff) private var isOff
 
     /// How far the picture goes on around the squares, for the half of the thick outer
@@ -28,13 +29,18 @@ struct BoardSquares: View {
         .overlay(alignment: .topLeading) { if session.lock == nil { PressedSquares(geometry: geometry, touch: touch) } }
         .contentShape(Rectangle())
         .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: (tool ?? session.tool).canSlide,
-                                    touch: touch, isOff: isOff, onLift: lift))
+                                    touch: touch, isOff: isOff, onDragWhileOff: nextUndo.cancel, onLift: lift))
         // iOS gives a tap to a small button near it unless the place tapped takes taps
         // itself, and it doesn't count the gesture above. Without this, taps on the
         // squares beside small names open their categories.
         .simultaneousGesture(TapGesture())
         .accessibilityHidden(true)
-        .overlay { if !isOff { BoardElements(session: session, geometry: geometry, picture: picture, tool: tool) } }
+        // While Undo waits the squares can be read, to hear what it would change, but not marked.
+        .overlay {
+            if !isOff || nextUndo.isReady {
+                BoardElements(session: session, geometry: geometry, picture: picture, tool: tool, isOff: session.lock != nil || nextUndo.isReady)
+            }
+        }
     }
 
     private func lift(_ outcome: BoardTouchTracker.Outcome) {
@@ -66,13 +72,14 @@ private struct BoardElements: View {
     let geometry: BoardGeometry
     let picture: BoardPicture
     let tool: MarkTool?
+    let isOff: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(geometry.blocks, id: \.self) { block in
                 if let frame = geometry.frame(of: block) {
                     SectionElements(block: block, definition: session.definition, square: geometry.square,
-                                    values: values(of: block), isLocked: session.lock != nil, onMark: mark)
+                                    values: values(of: block), isOff: isOff, onMark: mark)
                         .equatable()
                         .offset(x: frame.minX, y: frame.minY)
                 }
@@ -104,13 +111,13 @@ private struct SectionElements: View, Equatable {
     let definition: GridDefinition
     let square: CGSize
     let values: [[String]]
-    /// The puzzle can only be looked at: VoiceOver calls each square dimmed.
-    let isLocked: Bool
+    /// The squares can't be marked now: VoiceOver calls each one dimmed.
+    let isOff: Bool
     let onMark: (CellAddress, MarkTool?) -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.block == rhs.block && lhs.definition == rhs.definition && lhs.values == rhs.values
-            && lhs.square == rhs.square && lhs.isLocked == rhs.isLocked
+            && lhs.square == rhs.square && lhs.isOff == rhs.isOff
     }
 
     var body: some View {
@@ -141,6 +148,6 @@ private struct SectionElements: View, Equatable {
             .accessibilityAction(named: "Cross") { onMark(address, .cross) }
             .accessibilityAction(named: "Match") { onMark(address, .match) }
             .accessibilityAction(named: "Clear") { onMark(address, .clear) }
-            .disabled(isLocked)
+            .disabled(isOff)
     }
 }

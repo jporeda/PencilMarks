@@ -220,7 +220,9 @@ extension GridPuzzleSession {
                 }
                 setFinished(before.wasFinished)
             }
-            follow(undone)
+            openSection(of: undone)
+            // The person saw the squares before, so none is outlined after.
+            changePlace { $0.square = nil }
             say(PuzzleStatus(wording.undone(undone)))
             return undone
         }
@@ -240,6 +242,12 @@ extension GridPuzzleSession {
     }
 
     /// Opens the section a change was in. A restart was everywhere.
+    func openSection(of change: GridChange) {
+        guard change.action != .restart, let section = change.squares.first.flatMap({ definition.section(of: $0.address) }) else { return }
+        open(section)
+    }
+
+    /// The same, with the square outlined.
     private func follow(_ change: GridChange) {
         guard change.action != .restart, let square = change.squares.first?.address else { return }
         open(square)

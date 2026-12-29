@@ -4,7 +4,8 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    /// The controls are off while a section is chosen, and drawn grey in the same place.
+    /// The controls are off while a section is chosen, or while Undo shows what it would change, and drawn grey in
+    /// the same place.
     @Entry var areControlsOff = false
 }
 

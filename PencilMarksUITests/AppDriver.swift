@@ -202,6 +202,33 @@ struct AppDriver {
         XCTAssertTrue(app.buttons["Whole Grid"].waitForExistence(timeout: 10), "\(section) didn't open. \(onScreen)", file: file, line: line)
     }
 
+    /// Whether Undo has shown what it would change, and waits for the tap that does it.
+    func checkUndo(isReady: Bool, after action: String = "a tap on Undo", file: StaticString = #filePath, line: UInt = #line) {
+        let undo = app.buttons["Undo"]
+        let isSo = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in undo.isSelected == isReady }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [isSo], timeout: 10), .completed,
+                       "After \(action) Undo should \(isReady ? "" : "not ")be ready.", file: file, line: line)
+    }
+
+    /// Taps every control and square while Undo waits. Each keeps its place, is off, and only cancels.
+    func checkEveryTapCancelsUndo(controls: [String], squares: [String], nothingChanged: () -> Void) {
+        let elements = controls.map { ($0, button(startingWith: $0)) }
+        let places = elements.map(\.1.frame) + squares.map { square($0).frame }
+        for (number, name) in (controls + squares).enumerated() {
+            let place = places[number]
+            tap("Undo")
+            checkUndo(isReady: true)
+            if number < controls.count, elements[number].1.exists {
+                XCTAssertFalse(elements[number].1.isEnabled, "\(name) should be off")
+                XCTAssertEqual(elements[number].1.frame, place, "\(name) moved or changed its size")
+            }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+            checkUndo(isReady: false, after: "a tap on \(name)")
+            XCTAssertFalse(app.buttons["Edit Names"].exists, name)
+            nothingChanged()
+        }
+    }
+
     /// The three switches for what is beside the whole grid, in their order.
     static let labels = ["Titles", "Icons", "Names"]
 

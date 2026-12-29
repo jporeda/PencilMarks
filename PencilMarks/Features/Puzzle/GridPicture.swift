@@ -18,7 +18,7 @@ struct GridPicture: View, @MainActor Animatable {
     /// The categories whose titles are lit, because their section is under the finger.
     var lit: Set<Int> = []
     let touch: BoardTouch
-    let undone: UndoNotice
+    let nextUndo: UndoPreview
 
     var animatableData: GridMoment.Numbers {
         get { moment.numbers }
@@ -50,7 +50,8 @@ struct GridPicture: View, @MainActor Animatable {
     /// Only the squares in view are drawn, sharp at every moment.
     private var squares: some View {
         // Read here, not in the Canvas closure, so a change redraws this view.
-        let picture = BoardPicture(evaluation: session.evaluation, outlined: session.place.square, flagged: session.flagged)
+        // While Undo waits only its red outlines show.
+        let picture = BoardPicture(evaluation: session.evaluation, outlined: nextUndo.isReady ? nil : session.place.square, flagged: session.flagged)
         let geometry = moment.geometry(of: session.definition), slid = moment.slid, bleed = BoardSquares.bleed
         let view = CGSize(width: max(0, moment.view.width), height: max(0, moment.view.height))
         return ZStack(alignment: .topLeading) {
@@ -66,7 +67,7 @@ struct GridPicture: View, @MainActor Animatable {
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                 }
-                UndoOutlines(geometry: geometry, undone: undone)
+                UndoPreviewOutlines(geometry: geometry, nextUndo: nextUndo)
             }
             .offset(x: -slid.x, y: -slid.y)
             if !openSides.isEmpty { HeldEdges(scrolling: openSides).stroke(.primary, lineWidth: BoardPainter.thickLine) }

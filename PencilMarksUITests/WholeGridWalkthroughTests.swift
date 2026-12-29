@@ -145,6 +145,25 @@ final class WholeGridWalkthroughTests: XCTestCase {
         XCTAssertFalse(app.buttons["Edit Kitchen"].exists)
     }
 
+    /// The same while Undo waits for its second tap, with Zoom among them, so that both never wait at once.
+    func testAnyTapOnlyCancelsUndo() throws {
+        let driver = try AppDriver.open(.manor())
+        driver.tap("Whole Grid")
+        driver.showLabels("Titles", "Names")
+        driver.tap("Ada, Library")
+        driver.checkEveryTapCancelsUndo(controls: ["Clues", "Matches", "Notes", "Highlight", "What Taps Do", "Titles", "Icons", "Names", "Zoom",
+                                                   "All Clues", "Next Clue", "Help", "More", "Kitchen"], squares: ["Ada, Library", "Ada, Hall"]) {
+            XCTAssertTrue(driver.app.buttons["Zoom"].exists)
+            XCTAssertTrue(driver.app.buttons["Clues"].isSelected)
+            XCTAssertEqual(driver.shownLabels, ["Titles", "Names"])
+            driver.check("Ada, Library", is: "cross")
+            driver.check("Ada, Hall", is: "blank")
+        }
+        driver.tap("Zoom")
+        XCTAssertTrue(driver.app.buttons["Cancel Zoom"].waitForExistence(timeout: 10))
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
+    }
+
     /// The second tap of a double tap marks nothing in the section that just opened, and ends nothing.
     func testADoubleTapCountsOnce() throws {
         let driver = try AppDriver.open(.garden()), app = driver.app
@@ -174,17 +193,21 @@ final class WholeGridWalkthroughTests: XCTestCase {
         let place = driver.square("Ada, Library").frame, undo = driver.app.buttons["Undo"].frame
         driver.tap("Ada, Library")
         driver.tap("Lemon, Cellar")
-        driver.tap("Undo")
-        driver.check("Lemon, Cellar", is: "blank")
-        driver.checkSays("Undone. Cellar and Lemon is blank again.")
-        driver.tap("Undo")
-        driver.check("Ada, Library", is: "blank")
+        for square in ["Lemon, Cellar", "Ada, Library"] {
+            driver.tap("Undo")
+            driver.checkUndo(isReady: true)
+            driver.check(square, is: "cross")
+            driver.tap("Undo")
+            driver.checkUndo(isReady: false)
+            driver.check(square, is: "blank")
+        }
         XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
         XCTAssertEqual(driver.square("Ada, Library").frame, place)
         XCTAssertEqual(driver.app.buttons["Undo"].frame, undo)
     }
 
-    /// A grid that slides goes to what Undo changed.
+    /// A grid that slides goes to what Undo would change at the first tap, and stays there at the second.
+    /// Sliding it to look keeps what Undo shows.
     func testUndoOutOfViewSlidesThere() throws {
         let driver = try AppDriver.open(.large())
         driver.tap("Whole Grid")
@@ -193,9 +216,15 @@ final class WholeGridWalkthroughTests: XCTestCase {
         for _ in 0..<2 { slide(driver, by: CGVector(dx: -0.5, dy: 0)) }
         XCTAssertLessThan(driver.square("A2, B2").frame.maxX, 20, "it is out of view")
         driver.tap("Undo")
-        driver.check("A2, B2", is: "blank")
         let isBack = expectation(for: NSPredicate { _, _ in abs(driver.square("A2, B2").frame.minX - place.minX) < 1 }, evaluatedWith: nil)
         wait(for: [isBack], timeout: 10)
+        driver.check("A2, B2", is: "cross")
+        slide(driver, by: CGVector(dx: -0.3, dy: 0))
+        driver.checkUndo(isReady: true)
+        let slid = driver.square("A2, B2").frame
+        driver.tap("Undo")
+        driver.check("A2, B2", is: "blank")
+        XCTAssertEqual(driver.square("A2, B2").frame.minX, slid.minX, accuracy: 1, "the second tap moves nothing")
         XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
     }
 

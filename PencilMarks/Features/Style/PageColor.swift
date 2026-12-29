@@ -30,6 +30,11 @@ enum PageColor {
     /// A section where names of the clue being read cross.
     static let crossing = adaptive(light: 0xB3126B, dark: 0xFF7ABF)
 
+    /// What Undo is about to change, and behind the words of its button. At least 3:1 on every square, mistakes too.
+    static let undo = adaptive(light: 0xC8102E, dark: 0xFF5A52)
+    /// The words on it, at least 4.5:1.
+    static let undoText = adaptive(light: 0xFFFFFF, dark: 0x000000)
+
     /// Words and symbols of a control that is off for a moment, at least 5:1 on the two greys behind them.
     static let off = adaptive(light: 0x57575C, dark: 0xB4B4BA)
     /// Behind such a control, and behind one that is on.

@@ -83,6 +83,7 @@ struct StaircaseCornerMap: View {
     let view: CGSize
     let scroll: BoardScrollState
     let onChoose: (GridBlock) -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     /// The space between the map and the sections beside it.
     private static let clear = WholeGridCorner.clear
@@ -108,7 +109,9 @@ struct StaircaseCornerMap: View {
                 }
         }
         .padding(8)
-        .background(PageColor.card, in: .rect(cornerRadius: 12))
+        .background(isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: 12))
+        .saturation(isOff ? 0 : 1)
+        .allowsHitTesting(!isOff)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Map of the grid")
     }

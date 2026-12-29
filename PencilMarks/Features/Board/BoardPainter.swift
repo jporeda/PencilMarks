@@ -23,6 +23,7 @@ enum BoardPainter {
     /// Up to this the lines are thinner, so that the marks stand out. From there they get thicker little by little.
     private static let smallSquare: CGFloat = 10
     private static let outlineLine: CGFloat = 2.5
+    static let wrongWash = 0.18
 
     /// `visible` is the part of the squares that shows. Sections outside it are left out.
     static func draw(_ geometry: BoardGeometry, _ picture: BoardPicture, in context: inout GraphicsContext, visible: CGRect = .infinite) {
@@ -71,7 +72,7 @@ enum BoardPainter {
 
     /// A red wash, and a solid corner so it doesn't depend on color.
     private static func drawWrong(in square: CGRect, context: inout GraphicsContext) {
-        context.fill(Path(square), with: .color(.red.opacity(0.18)))
+        context.fill(Path(square), with: .color(.red.opacity(wrongWash)))
         let side = min(square.width, square.height) * 0.36
         var corner = Path()
         corner.move(to: CGPoint(x: square.maxX - side, y: square.minY))

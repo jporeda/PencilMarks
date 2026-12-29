@@ -17,7 +17,7 @@ struct LabeledGrid: View {
     let slide: WholeGridScroll
     /// A section is being chosen, for which `SectionChooser` lies over this.
     let isChoosing: Bool
-    let undone: UndoNotice
+    let nextUndo: UndoPreview
     /// Called with a name the person tapped.
     let onName: (ItemRef) -> Void
     /// Called with a category whose title the person tapped, which they can when there are no names or icons.
@@ -40,11 +40,11 @@ struct LabeledGrid: View {
         return axes
     }
 
-    /// What moves the open section or square, together, since one Undo changes several.
+    /// What moves the open section or square, together, since showing what Undo would change moves several.
     private struct Place: Equatable {
         var section: GridBlock
         var square: CellAddress?
-        var undone: Int
+        var nextUndo: Int
     }
 
     var body: some View {
@@ -65,8 +65,8 @@ struct LabeledGrid: View {
         .onAppear {
             slide(to: slide.change(to: layout, view: view), isAnimated: false, isNew: true)
         }
-        .onChange(of: Place(section: session.place.section, square: session.place.square, undone: undone.count)) { old, new in
-            if old.undone != new.undone { showUndone() } else if old.square != new.square { follow(new.square) } else {
+        .onChange(of: Place(section: session.place.section, square: session.place.square, nextUndo: nextUndo.shown)) { old, new in
+            if old.nextUndo != new.nextUndo { showNextUndo() } else if old.square != new.square { follow(new.square) } else {
                 if !isFollowingTap { reveal(from: scroll.offset, isAnimated: !reducesMotion) }
                 isFollowingTap = false
             }
@@ -88,7 +88,7 @@ struct LabeledGrid: View {
     private var squares: some View {
         let axes = axes
         let geometry = layout.geometry(of: session.definition)
-        let content = BoardSquares(session: session, geometry: geometry, touch: touch, tool: nil, scrolling: axes)
+        let content = BoardSquares(session: session, geometry: geometry, touch: touch, tool: nil, scrolling: axes, nextUndo: nextUndo)
         if axes.isEmpty {
             content
         } else {
@@ -138,10 +138,11 @@ struct LabeledGrid: View {
               isAnimated: isAnimated)
     }
 
-    /// Slides to what Undo changed in the section it opened, unless all of that is in view.
-    private func showUndone() {
+    /// Slides to what Undo would change in the section it opened, unless all of that is in view. A restart was everywhere.
+    private func showNextUndo() {
+        guard nextUndo.change?.action != .restart else { return }
         let geometry = layout.geometry(of: session.definition), section = session.place.section
-        let frames = undone.squares.filter(section.contains).compactMap { geometry.hit(for: $0).flatMap(geometry.frame(of:)) }
+        let frames = nextUndo.squares.filter(section.contains).compactMap { geometry.hit(for: $0).flatMap(geometry.frame(of:)) }
         slide(to: LabeledGridLayout.offset(showing: frames, of: geometry.frame(of: section), in: view, of: layout.squares, from: scroll.offset),
               isAnimated: !reducesMotion)
     }

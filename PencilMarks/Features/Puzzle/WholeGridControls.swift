@@ -10,7 +10,7 @@ struct WholeGridControls: View {
     let slots: [WholeGridCorner.Slot]
     let size: CGSize
     let choice: SectionChoice
-    let undone: UndoNotice
+    let nextUndo: UndoPreview
     /// The buttons glide when these change too.
     let angles: NameAngles
     @Binding var labels: WholeGridLabels
@@ -36,7 +36,7 @@ struct WholeGridControls: View {
                         ChooseSectionButton(choice: choice, size: size).disabled(isOff)
                     } else {
                         button(slot.control, size: size)
-                            .disabled(choice.isOn || isOff)
+                            .disabled(choice.isOn || (isOff && slot.control != .undo))
                             .overlay { ChoiceCover(choice: choice) }
                     }
                 }
@@ -57,7 +57,7 @@ struct WholeGridControls: View {
         case .matches: PartButton(part: .matches, symbol: "tablecells", tab: $tab)
         case .notes: PartButton(part: .notes, symbol: "note.text", tab: $tab)
         case .highlight: HighlightButton(session: session, isLarge: false)
-        case .undo: UndoButton(session: session, undone: undone)
+        case .undo: UndoButton(session: session, nextUndo: nextUndo)
         case .tool: ToolMenu(session: session, isLarge: false)
         case .labels: WholeGridLabelsToggles(labels: $labels, size: size)
         case .category, .crossOut, .zoom: EmptyView()

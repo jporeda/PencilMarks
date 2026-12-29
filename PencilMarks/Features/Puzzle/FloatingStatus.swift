@@ -8,8 +8,6 @@ struct FloatingStatus: View {
     let session: GridPuzzleSession
     /// Names the square under the finger, for a grid that may have no names beside it.
     let touch: BoardTouch?
-    /// What Undo just brought back.
-    let undone: UndoNotice
 
     private static let height: CGFloat = 48
 
@@ -21,9 +19,7 @@ struct FloatingStatus: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if touch?.press == nil, let text = undone.text {
-                card { UndoneWords(text: text) }.allowsHitTesting(false)
-            } else if touch?.press != nil || message != nil || isWaiting || hasFailed {
+            if touch?.press != nil || message != nil || isWaiting || hasFailed {
                 card {
                     StatusRow(session: session, touch: touch)
                     if touch?.press == nil, message != nil || hasFailed { close }
@@ -66,19 +62,5 @@ struct FloatingStatus: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hide Message")
-    }
-}
-
-/// What Undo brought back, in as many lines as it needs.
-private struct UndoneWords: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 15))
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 5)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

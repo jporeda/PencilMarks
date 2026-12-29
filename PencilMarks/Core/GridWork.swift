@@ -27,7 +27,7 @@ enum CellMark: String, Codable, Sendable {
 struct GridWork: Codable, Hashable, Sendable {
     /// How many changes can be undone. Every one is saved with the marks, so
     /// without an end each mark would cost more than the last.
-    static let mostUndoSteps = 200
+    static let mostUndoSteps = 500
 
     /// The person's marks. A square that is not in the dictionary is blank.
     private(set) var marks: [CellAddress: CellMark] = [:]

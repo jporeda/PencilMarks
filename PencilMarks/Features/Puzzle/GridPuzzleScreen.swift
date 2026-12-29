@@ -22,6 +22,8 @@ struct GridPuzzleScreen: View {
     /// Whether a section of the whole grid is being chosen, which turns off the title bar's buttons too.
     @State private var choice = SectionChoice()
     @State private var nameAngles = NameAnglesChoice()
+    /// What Undo shows before it does it, which turns them off as well.
+    @State private var nextUndo = UndoPreview()
     @State private var width: CGFloat = 390
     @State private var isEditingNames = false
     @State private var isSeriesShown = false
@@ -34,7 +36,7 @@ struct GridPuzzleScreen: View {
             // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
             if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
             PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, choice: choice,
-                            nameAngles: nameAngles, opensNotes: opensNotes)
+                            nameAngles: nameAngles, nextUndo: nextUndo, opensNotes: opensNotes)
         }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -44,7 +46,7 @@ struct GridPuzzleScreen: View {
             .navigationBarBackButtonHidden(nameAngles.isOn)
             .toolbar {
                 PuzzleToolbar(session: session, screenWidth: width, isLargestText: typeSize.isAccessibilitySize,
-                              isInSeries: puzzle.seriesID != nil, choice: choice, nameAngles: nameAngles,
+                              isInSeries: puzzle.seriesID != nil, choice: choice, nameAngles: nameAngles, isUndoReady: nextUndo.isReady,
                               onHelp: { page = .help }, onEditNames: { isEditingNames = true },
                               onSeries: { isSeriesShown = true }, onOrganize: { isOrganizing = true },
                               onRestart: { isConfirmingRestart = true })
@@ -86,12 +88,16 @@ private struct PuzzleToolbar: ToolbarContent {
     let isInSeries: Bool
     let choice: SectionChoice
     let nameAngles: NameAnglesChoice
+    let isUndoReady: Bool
     let onHelp: () -> Void
     let onEditNames: () -> Void
     let onSeries: () -> Void
     /// Opens the sheet with the puzzle's folder and tags.
     let onOrganize: () -> Void
     let onRestart: () -> Void
+
+    /// Off, and a tap does nothing here.
+    private var isOff: Bool { nameAngles.isOn || isUndoReady }
 
     var body: some ToolbarContent {
         if nameAngles.isOn {
@@ -107,9 +113,9 @@ private struct PuzzleToolbar: ToolbarContent {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button { if choice.holdsTitleBar { choice.cancel() } else { onHelp() } } label: {
-                PuzzleHelpLabel(isLargestText: isLargestText, isOff: choice.isOn || nameAngles.isOn)
+                PuzzleHelpLabel(isLargestText: isLargestText, isOff: choice.isOn || isOff)
             }
-            .disabled(nameAngles.isOn)
+            .disabled(isOff)
             .accessibilityLabel("Help")
             .accessibilityHint(choice.isOn ? "Cancels Zoom" : "")
         }
@@ -120,7 +126,7 @@ private struct PuzzleToolbar: ToolbarContent {
                     .tint(choice.isOn ? PageColor.off : nil)
                     .accessibilityHint("Cancels Zoom")
             } else {
-                menu.disabled(nameAngles.isOn)
+                menu.disabled(isOff)
             }
         }
     }

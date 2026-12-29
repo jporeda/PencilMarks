@@ -325,9 +325,13 @@ and `+Check`. The rules and all wording are in `Core/`.
 - **Clues.** `ClueState` is read from the two flags `Clue` stores.
   `ClueSubject` is the names in a clue and its places in the grid, from the
   made clue's data or else from its words (`NameFinder`).
-- **Undo.** `UndoButton` calls `undo()` through `UndoNotice`, which keeps the
-  changed squares and the words while the screen shows them. `UndoOutlines` draws
-  the squares in both grids, and `FloatingStatus` shows the words. Restart and clearing wrong matches
+- **Undo.** `UndoButton` taps `UndoPreview`, which first keeps the last step to
+  show it and at the next tap calls `undo()`, if that is still the last step.
+  `UndoPreviewOutlines` draws its squares in both grids. Meanwhile
+  `areControlsOff` turns off every control but Undo, as for Zoom, and
+  `HidesNextUndo` cancels at a tap elsewhere: `TapWatcher` hears every tap in the
+  window, also on what is off, and takes only the second
+  tap of a double tap (`ScreenTap`). Restart and clearing wrong matches
   (`OfferButton`) also ask first.
 - **Partly done and redo have no controls.** `ClueState.partlyDone` and `redo()`
   work and are saved, but screens show partly done as not done (`ClueState.shown`).
@@ -399,13 +403,15 @@ and `+Check`. The rules and all wording are in `Core/`.
   The items share the page's height, in the largest size whose words stay on one line. Only the pencil on a card opens `PuzzleItemBox`.
   `NamePage`, with a name's clues, opens from All Clues.
 - **Messages.** Marks show none. `FloatingStatus` is a card over the clue box for what ends a
-  puzzle, what Undo brought back, a check that is running or failed, and on the whole grid the square under the finger.
+  puzzle, a check that is running or failed, and on the whole grid the square under the finger.
 - **Saving.** One thing the person does is one save: a method of
   `GridPuzzleSession` that changes several things does so inside `asOneSave`.
   Only the `PuzzleParts` that differ from the record are encoded, and a change
   that changes nothing isn't saved. `StoredPuzzleParts` tells what another device
   changed, part by part, as iCloud may bring a part without its date. Typed text is saved with every letter, so
-  none is lost. `GridWork` keeps the last 200 steps for undo.
+  none is lost.
+- **The history.** `GridWork.undoStack` is a list with a `GridChange` for each step, saved
+  whole with the marks. Undo removes its last one, and the first goes when there are over 500 (`mostUndoSteps`).
 - **Icons of an open puzzle.** `PuzzleIconCache` works them out again only when
   the series' lists, the names or the puzzle's own item changes differ, since
   every mark draws the screen again.

@@ -16,24 +16,98 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
             driver.tap("Ada, Library")
             driver.check("Ada, Library", is: mark)
         }
-        for mark in ["match", "cross", "blank"] {
+        // Three steps, of two taps each.
+        for (before, after) in [("blank", "match"), ("match", "cross"), ("cross", "blank")] {
             driver.tap("Undo")
-            driver.check("Ada, Library", is: mark)
+            driver.checkUndo(isReady: true)
+            driver.check("Ada, Library", is: before)
+            XCTAssertEqual(undo.frame, place)
+            driver.tap("Undo")
+            driver.checkUndo(isReady: false)
+            driver.check("Ada, Library", is: after)
         }
         XCTAssertFalse(undo.isEnabled)
         XCTAssertEqual(undo.frame, place)
-        XCTAssertEqual(driver.square("Ada, Library").frame, square, "what Undo says moves nothing")
+        XCTAssertEqual(driver.square("Ada, Library").frame, square, "Undo moves nothing")
     }
 
-    /// Undo opens the section of what it takes back.
+    /// While Undo waits for its second tap every other control is off, and a tap anywhere only cancels.
+    func testAnyTapOnlyCancelsUndoInASection() throws {
+        let driver = try AppDriver.open(.garden())
+        driver.tap("Ada, Library")
+        driver.checkEveryTapCancelsUndo(controls: ["Clues", "Matches", "Notes", "Highlight", "Category Titles", "Section to the Right", "Section Below",
+                                                   "Whole Grid", "Names", "All Clues", "Next Clue", "Clue 1 done", "Help", "More", "Kitchen"],
+                                        squares: ["Ada, Library", "Ben, Attic"]) {
+            XCTAssertTrue(driver.app.buttons["Whole Grid"].exists)
+            XCTAssertTrue(driver.app.buttons["Clues"].isSelected)
+            XCTAssertEqual(driver.labelSwitch("Names").value as? String, "On")
+            driver.check("Ada, Library", is: "cross")
+            driver.check("Ben, Attic", is: "blank")
+        }
+        // A slide over squares crosses none out.
+        driver.tap("Undo")
+        driver.square("Ben, Library").press(forDuration: 0.05, thenDragTo: driver.square("Ben, Cellar"))
+        driver.checkUndo(isReady: false, after: "a slide")
+        driver.check("Ben, Library", is: "blank")
+        // Then Undo starts anew, and the squares take taps.
+        driver.tap("Ben, Library")
+        driver.check("Ben, Library", is: "cross")
+        driver.tap("Undo")
+        driver.check("Ben, Library", is: "cross")
+        driver.tap("Undo")
+        driver.check("Ben, Library", is: "blank")
+        driver.check("Ada, Library", is: "cross")
+    }
+
+    /// The second tap of a double tap doesn't do what the first one was kept from, and Undo takes both.
+    func testDoubleTapsWhileUndoWaits() throws {
+        let driver = try AppDriver.open(.garden())
+        driver.tap("Ada, Library")
+        driver.tap("Undo")
+        driver.square("Ben, Attic").doubleTap()
+        driver.checkUndo(isReady: false, after: "a double tap")
+        driver.check("Ben, Attic", is: "blank")
+        // On buttons too.
+        driver.tap("Undo")
+        driver.app.buttons["Highlight"].doubleTap()
+        driver.checkUndo(isReady: false, after: "a double tap")
+        XCTAssertTrue(driver.app.buttons["Highlight"].isSelected)
+        driver.tap("Undo")
+        driver.app.buttons["Help"].doubleTap()
+        driver.checkUndo(isReady: false, after: "a double tap")
+        XCTAssertTrue(driver.app.buttons["Highlight"].isHittable, "Help didn't open")
+        driver.app.buttons["Undo"].doubleTap()
+        driver.check("Ada, Library", is: "blank")
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
+        // Nothing is left to undo, so everything is on again.
+        XCTAssertTrue(driver.app.buttons["Highlight"].isEnabled)
+    }
+
+    /// Back leaves the puzzle, and nothing waits when it is opened again.
+    func testBackLeavesWhileUndoWaits() throws {
+        let driver = try AppDriver.open(.garden())
+        driver.tap("Ada, Library")
+        driver.tap("Undo")
+        driver.goBack()
+        driver.openPuzzle("Garden Party")
+        driver.checkUndo(isReady: false, after: "Back")
+        XCTAssertTrue(driver.app.buttons["Highlight"].isEnabled)
+        driver.check("Ada, Library", is: "cross")
+    }
+
+    /// The first tap opens the section of what would change, and the second changes it there.
     func testUndoGoesToAnotherSection() throws {
         let driver = try AppDriver.open(.garden())
         driver.tap("Ada, Library")
         driver.tap("Section to the Right")
         XCTAssertTrue(driver.square("Ada, Lemon").waitForExistence(timeout: 10))
         driver.tap("Undo")
+        driver.check("Ada, Library", is: "cross")
+        driver.checkUndo(isReady: true)
+        let place = driver.square("Ada, Library").frame
+        driver.tap("Undo")
         driver.check("Ada, Library", is: "blank")
-        driver.checkSays("Undone. Ada and Library is blank again.")
+        XCTAssertEqual(driver.square("Ada, Library").frame, place)
     }
 
     /// On the whole grid, and in a section at the largest text size.

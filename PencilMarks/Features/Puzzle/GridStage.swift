@@ -39,7 +39,7 @@ struct GridStage: View {
     let wholeScroll: WholeGridScroll
     let sectionScroll: BoardScrollState
     let touch: BoardTouch
-    let undone: UndoNotice
+    let nextUndo: UndoPreview
 
     /// How the picture looks and looked.
     @State private var looks = GridLookCache()
@@ -54,7 +54,7 @@ struct GridStage: View {
             ZStack {
                 GridPicture(session: session, icons: icons, looks: shown, moment: rest, rest: rest, openSides: pose.openSides,
                             outlinesOpen: whole?.hasArrows == true, lit: isChoosing ? choice.pressed.map { [$0.rowCategory, $0.columnCategory] } ?? [] : [],
-                            touch: touch, undone: undone)
+                            touch: touch, nextUndo: nextUndo)
                     // With Reduce Motion one picture fades into the next.
                     .id(reducesMotion ? movement.hashValue : 0)
                     .transition(.opacity)
