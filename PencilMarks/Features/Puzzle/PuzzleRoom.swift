@@ -21,6 +21,8 @@ struct PuzzleRoomRequest: Equatable {
     var showsOnlyIcons = false
     /// One section shows its two categories' names at its edges.
     var showsTitles = false
+    /// How the names at both edges lean.
+    var angles = NameAngles.best
 }
 
 /// The form and sizes of the puzzle screen.
@@ -54,15 +56,42 @@ struct PuzzleRoom: Equatable {
     /// Works out the form and sizes. `measurer` measures bold words at a size.
     static func fit(_ request: PuzzleRoomRequest,
                     measurer: @escaping (CGFloat) -> BoardTextMeasurer) -> PuzzleRoom {
-        var fitting = RoomFitting(request: request, measurer: measurer)
-        fitting.request.size.width = min(request.size.width, widest)
+        Upright(request, measurer: measurer).leaning(request.angles)
+    }
+
+    /// The form and sizes with names that don't lean, which are the same for every angle.
+    struct Upright {
+        /// Without its angles.
+        let request: PuzzleRoomRequest
+        let room: PuzzleRoom
+        private let fitting: RoomFitting
+
+        init(_ request: PuzzleRoomRequest, measurer: @escaping (CGFloat) -> BoardTextMeasurer) {
+            var upright = request
+            upright.angles = .best
+            var fitting = RoomFitting(request: upright, measurer: measurer)
+            fitting.request.size.width = min(request.size.width, PuzzleRoom.widest)
+            (self.request, self.fitting, room) = (upright, fitting, PuzzleRoom.upright(fitting))
+        }
+
+        func leaning(_ angles: NameAngles) -> PuzzleRoom {
+            guard request.isLargestText || !request.showsOnlyIcons else { return room }
+            var room = room, fitting = fitting
+            fitting.request.angles = angles
+            room.board = fitting.leaning(room.board, hasCorner: !request.isLargestText)
+            return room
+        }
+    }
+
+    private static func upright(_ fitting: RoomFitting) -> PuzzleRoom {
+        let request = fitting.request
         var room = fitting.room()
         guard !request.isLargestText else { return room }
         // The grid takes the height that the largest clue doesn't need.
         let clue = fitting.wholeClue
         let taken = gap * (room.isWholeGrid ? 3 : 4) + room.sectionBar + room.board.size.height + room.controls + clue
         room.board = room.board.taller(by: request.size.height - taken, definition: request.definition)
-        if request.showsOnlyIcons { room.board = room.board.withOnlyIcons(definition: request.definition, width: fitting.request.size.width) }
+        if request.showsOnlyIcons { room.board = room.board.withOnlyIcons(definition: request.definition, width: request.size.width) }
         return room
     }
 
@@ -104,6 +133,41 @@ private struct RoomFitting {
         var tight = self
         tight.isTight = true
         return tight.room()
+    }
+
+    /// The grid with its names leaning as far as there is room. The names or icons switch keeps
+    /// enough of the corner for a finger. Highlight is there too where that leaves room for it.
+    func leaning(_ board: BoardLayout, hasCorner: Bool) -> BoardLayout {
+        let level = leaningTop(board, hasCorner: hasCorner, upright: board.corner), asked = request.angles.side
+        var best: BoardLayout?
+        for choice in BoardLayout.sideChoices(asked ?? NameLean.bestAtSide) {
+            // The largest angle there is room for; two lines only where they give wider squares.
+            if let best, best.sideLean?.degrees != choice.degrees { break }
+            guard let side = board.leaningSide(choice, isAsked: asked != nil, definition: request.definition, width: request.size.width, measurer: measurer),
+                  side.geometry.square.width > best?.geometry.square.width ?? 0 else { continue }
+            let both = leaningTop(side, hasCorner: hasCorner, upright: board.corner)
+            // The names on top lean as far as beside level ones, and those at the side stay under them.
+            let top = both.lean?.degrees ?? 0
+            guard top >= level.lean?.degrees ?? 0, top + choice.degrees <= 90,
+                  asked != nil || both.geometry.square.height >= level.geometry.square.height else { continue }
+            guard hasCorner ? holds(both.corner, as: board.corner) : both.sideLean?.overhang ?? 0 <= both.top else { continue }
+            best = both
+        }
+        return best ?? level
+    }
+
+    private func leaningTop(_ board: BoardLayout, hasCorner: Bool, upright: BoardCorner) -> BoardLayout {
+        board.leaning(request.angles.top ?? NameLean.bestAtTop, definition: request.definition,
+                      measurer: measurer) { overhang, height in
+            guard hasCorner else { return overhang <= board.left }
+            let height = board.headTitleHeight + height - (board.sideLean?.overhang ?? 0)
+            return holds(BoardCorner(size: CGSize(width: board.left - overhang, height: height)), as: upright)
+        }
+    }
+
+    /// Whether a corner beside leaning names has room for a finger, if the one beside upright names had.
+    private func holds(_ corner: BoardCorner, as upright: BoardCorner) -> Bool {
+        min(corner.room.width, corner.room.height) >= min(BoardCorner.finger, upright.room.width, upright.room.height)
     }
 
     private func sections() -> PuzzleRoom {

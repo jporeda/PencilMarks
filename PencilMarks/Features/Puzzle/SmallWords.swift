@@ -6,8 +6,9 @@ import UIKit
 /// One size and one width of letters for buttons that show together.
 struct SmallWords: Equatable {
     var size: CGFloat
-    /// Narrower letters, so that they can be larger.
-    var isNarrow: Bool
+    /// 1 for narrower letters, so that they can be larger, and 0 for usual ones. In between only while a button moves.
+    var narrowness: CGFloat
+    var isNarrow: Bool { narrowness > 0.5 }
     /// The words would be too small to read, so the buttons have only their symbols.
     var isSymbolsOnly = false
 
@@ -21,11 +22,12 @@ struct SmallWords: Equatable {
     /// narrow place have their own, so that they make no others smaller: what taps do, and Highlight.
     static func each(of buttons: [WholeGridCorner.Slot]) -> [WholeGridCorner.Control: SmallWords] {
         let alike = buttons.filter { ![.zoom, .tool, .highlight, .labels].contains($0.control) }
-        let shared = SmallWords(buttons: alike.map { ($0.control, $0.frame.width) })
+        let shared = SmallWords(buttons: alike.map { ($0.control, $0.frame.width) }), most = shared.isSymbolsOnly ? usual : shared.size
         return Dictionary(uniqueKeysWithValues: buttons.map { button in
             switch button.control {
-            case .tool: (.tool, own(.tool, width: button.frame.width))
-            case .highlight: (.highlight, own(.highlight, width: button.frame.width, most: shared.isSymbolsOnly ? usual : shared.size))
+            case .tool: (.tool, own(.tool, width: button.frame.width, most: most))
+            case .labels: (.labels, WholeGridLabelsToggles.Cut(button.frame.size).words)
+            case .highlight: (.highlight, own(.highlight, width: button.frame.width, most: most))
             default: (button.control, shared)
             }
         })
@@ -48,7 +50,8 @@ struct SmallWords: Equatable {
             }
         }
         let wide = largest(.standard) ?? 0
-        isNarrow = wide < Self.leastWide
+        let isNarrow = wide < Self.leastWide
+        narrowness = isNarrow ? 1 : 0
         let fitting = isNarrow ? min(Self.leastWide, largest(.condensed) ?? 0) : wide
         size = max(Self.least, fitting)
         isSymbolsOnly = fitting < leastRead
@@ -59,7 +62,7 @@ extension WholeGridCorner.Control {
     /// The words its button can show that could be the longest.
     var words: [String] {
         switch self {
-        case .labels: WholeGridLabels.allCases.map(\.word)
+        case .labels: WholeGridLabels.each.map(\.word)
         case .zoom: ["Zoom"]
         case .clues: [PuzzleTab.clues.rawValue]
         case .matches: [PuzzleTab.matches.rawValue]

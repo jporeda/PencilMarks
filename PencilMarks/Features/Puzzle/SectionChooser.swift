@@ -2,34 +2,26 @@
 
 import SwiftUI
 
-/// Lies over the whole grid, with a button on every section. A grid that
-/// slides is drawn again, small enough for all of them to be in view.
+/// Lies over the whole grid, with a button on every section. The picture under it shows them all, also of a grid that slides.
 struct SectionChooser: View {
     let session: GridPuzzleSession
     /// The grid's own sizes, or those with every section in view.
     let layout: LabeledGridLayout
-    /// The grid is drawn here too, and not only its buttons.
-    let isRedrawn: Bool
-    /// Names or icons are beside the grid.
-    let hasNames: Bool
-    /// The titles are buttons, which are off now.
-    let hasTitleButtons: Bool
     let choice: SectionChoice
     let onOpen: (GridBlock) -> Void
 
-    @State private var isInPlace = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The grid's titles are buttons, which are off now.
+    let hasTitleButtons: Bool
 
     var body: some View {
         let geometry = layout.geometry(of: session.definition)
         let targets = SectionTargets(geometry: geometry, squares: CGPoint(x: layout.left, y: layout.head),
-                                     titleBand: layout.titleBand, hasNames: hasNames, hasTitleButtons: hasTitleButtons)
+                                     titleBand: layout.titleBand, hasNames: layout.labels.hasItems, hasTitleButtons: hasTitleButtons,
+                                     slope: layout.lean?.slope ?? 0, sideSlope: layout.sideLean?.slope ?? 0, straight: layout.iconBand)
         let marked = marked(in: geometry)
-        let isLarge = !isRedrawn || reduceMotion || isInPlace
         GeometryReader { proxy in
             let origin = proxy.frame(in: .named(SectionChoice.space)).origin
             ZStack(alignment: .topLeading) {
-                if isRedrawn { grid(geometry) }
                 ForEach(geometry.blocks, id: \.self) { section in
                     if let frame = targets.button(of: section) {
                         SectionTile(section: section, names: names(of: section), size: frame.size, choice: choice)
@@ -42,15 +34,12 @@ struct SectionChooser: View {
                     }
                 }
             }
-            .scaleEffect(isLarge ? 1 : 1.6, anchor: .topLeading)
-            .opacity(isLarge ? 1 : 0.3)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .contentShape(Rectangle())
             .gesture(tap(targets, origin: origin))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Choose a section")
-        .onAppear { withAnimation(.easeOut(duration: 0.2)) { isInPlace = true } }
     }
 
     /// One gesture for all, so that a tap just beside a section counts too.
@@ -77,26 +66,6 @@ struct SectionChooser: View {
     private func open(_ section: GridBlock, at point: CGPoint?) {
         choice.choose(at: point)
         onOpen(section)
-    }
-
-    private func grid(_ geometry: BoardGeometry) -> some View {
-        let picture = BoardPicture(evaluation: session.evaluation, outlined: nil, flagged: session.flagged)
-        return ZStack(alignment: .topLeading) {
-            ForEach([BoardNames.Edge.top, .side], id: \.self) { edge in
-                LabeledGridBand(session: session, edge: edge, labels: .none, icons: [:], letters: [:], layout: layout,
-                                length: edge == .top ? layout.squares.width : layout.squares.height, scroll: BoardScrollState(),
-                                touch: BoardTouch(), lit: choice.pressed.map { [$0.rowCategory, $0.columnCategory] } ?? [], onName: { _ in }, onTitle: { _ in })
-                    .offset(x: edge == .top ? layout.left : 0, y: edge == .side ? layout.head : 0)
-            }
-            Canvas { context, _ in
-                context.translateBy(x: BoardSquares.bleed, y: BoardSquares.bleed)
-                BoardPainter.draw(geometry, picture, in: &context)
-            }
-            .padding(-BoardSquares.bleed)
-            .frame(width: geometry.size.width, height: geometry.size.height)
-            .offset(x: layout.left, y: layout.head)
-        }
-        .accessibilityHidden(true)
     }
 
     private func names(of section: GridBlock) -> [String] {

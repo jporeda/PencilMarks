@@ -44,24 +44,28 @@ struct WholeGridCorner: Equatable {
     /// Where a button would be narrower or lower, they are all under the grid.
     private static let least: CGFloat = 30
     /// What a finger needs. Smaller buttons count for less.
-    private static let finger: CGFloat = 44
+    static let finger: CGFloat = 44
     /// Zoom is at least so many times as large as any other button.
     private static let zoomShare: CGFloat = 1.5
 
-    /// Nil when the buttons would be too small to hit.
-    ///
-    /// `others` are the rooms with the other labels on. All of them get the same
-    /// arrangement, so the buttons move as little as can be.
-    init?(room: Room, others: [Room] = [], textScale: CGFloat) {
-        let count = room.columns - 1
-        guard (1...4).contains(count), room.part.width > 0, room.part.height > 0 else { return nil }
-        let all = ([room] + others).map(Self.steps)
-        guard let best = Self.best(in: all, steps: count) else { return nil }
-        let cells = Self.cells(best, in: Self.steps(room))
-        guard all.allSatisfy({ steps in
-            Self.cells(best, in: steps).free.allSatisfy { min($0.width, $0.height) >= Self.least * max(1, textScale) }
-        }) else { return nil }
-        let lowest = Self.steps(room)[count - 1]
+    /// The corners of a puzzle's grids with different labels, the one with the largest sections first. As many of
+    /// them as it leaves large enough buttons share one arrangement, so the buttons move as little as can be.
+    /// The others get none.
+    static func sharing(_ rooms: [Room], textScale: CGFloat) -> [WholeGridCorner] {
+        let rooms = rooms.prefix { (2...5).contains($0.columns) && $0.part.width > 0 && $0.part.height > 0 }
+        for count in stride(from: rooms.count, to: 0, by: -1) {
+            let all = rooms.prefix(count), steps = all.map(Self.steps)
+            guard let best = best(in: steps, steps: steps[0].count) else { continue }
+            let isLarge = steps.allSatisfy { step in
+                cells(best, in: step).free.allSatisfy { min($0.width, $0.height) >= least * max(1, textScale) }
+            }
+            if isLarge { return all.map { WholeGridCorner($0, best) } }
+        }
+        return []
+    }
+
+    private init(_ room: Room, _ arrangement: Arrangement) {
+        let steps = Self.steps(room), lowest = steps[steps.count - 1], cells = Self.cells(arrangement, in: steps)
         size = CGSize(width: lowest.width, height: lowest.maxY)
         slots = [Slot(control: .zoom, frame: cells.zoom)] + Self.placed(cells.free)
     }

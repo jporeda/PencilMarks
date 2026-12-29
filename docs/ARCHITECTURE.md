@@ -355,24 +355,37 @@ and `+Check`. The rules and all wording are in `Core/`.
   `GridBoard`, with the same clue box. `WholeGridRoom` shares
   out the height: the grid takes all of it under the clue box, so its squares can be
   higher than wide. `WholeGridCorner` cuts the corner the staircase leaves empty into
-  a block for Zoom and nine cells, in the way whose smallest cell is largest.
+  one large block and nine cells, in the way whose smallest cell is largest, and `WholeGridCorner.buttons` gives them to the buttons.
   A grid that slides has the buttons of `WholeGridPanel` below, two rows of the least height, and
   `StaircaseCornerMap` is a map to tap in the empty corner.
-  The largest text sizes keep the usual controls below. Both grids use `BoardSquares`, so marking
+  The largest text sizes keep the usual controls below. Both grids use `BoardSquares` for touches, so marking
   is the same. The open section follows the last marked square.
+- **Drawing and moving the grid.** One `GridPicture` draws the grid of both views: squares, titles, names and icons. `GridStage` puts it
+  behind the column of the puzzle's screen. `GridBoard`, `LabeledGrid` and `SectionChooser` lie over it, draw nothing of the grid, and are at once
+  where it ends up, so a tap during a movement counts. `GridPose` turns a layout into a `GridMoment`, which is every number the picture is drawn
+  by; SwiftUI goes from one moment to the next, and no layout is worked out in between. `GridLooks` are the two looks that take turns, for what
+  can't change little by little, such as a name in one line or two. `GridMoment.moving` is the one curve for everything: buttons glide with it by
+  `MovingSlot` and `MovesWithGrid`, and what appears or goes fades by `fadesWithGrid`. Where a grid slides to is decided before
+  anything changes (`WholeGridScroll`), as a change halfway would jump. `BoardSquares.bleed` is how far the lines go past the squares.
 - **Choosing a section.** `SectionChoice` is whether Zoom waits for a section.
   `GridPuzzleScreen` owns it, since it turns off the title bar's buttons too, and it is never saved.
   While it is on, `areControlsOff` in the environment draws controls grey, they are disabled, and a
   `ChoiceCover` over each takes the tap that ends it. `SectionChooser` lies over the grid with a button
   on each section, and `SectionTargets` says what a tap means, as pure maths. The grid under it stays as it is, so
-  its scroll position does too; a grid that slides is drawn again from `LabeledGridLayout.everySection`.
-  `BoardScrollState.returning` keeps where the whole grid was while one section shows.
+  its scroll position does too; the picture of a grid that slides goes to `LabeledGridLayout.everySection` meanwhile.
+  `BoardScrollState` keeps where the whole grid was while one section shows.
+- **Choosing the names' angles.** `NameAnglesChoice` is whether the panel is open, and a finger on a slider. The angles are two optional numbers in the
+  app's settings (`NameAngles.topKey` and `sideKey`), and part of `PuzzleRoomRequest`. `PuzzleRoomCache` keeps `PuzzleRoom.Upright`, which is the
+  same for every angle, and under a finger works out only the grid that shows where the buttons can't move (`WholeGridRoom.leaning`), so
+  each step fits in a frame or two. All combinations are worked out when the finger lifts. `followsFinger` turns off the movements meanwhile.
 - **Names and icons on the whole grid.** `WholeGridLabels` is what shows at
-  its edges, remembered for every puzzle; `WholeGridLabelsSelect` offers all three. `WholeGridPlaces.swift` says which button is in which place of `WholeGridCorner`. `LabeledGridLayout` picks sizes:
+  its edges, any of titles, icons and names, remembered for every puzzle; `WholeGridLabelsToggles` has a switch for each.
+  `WholeGridRoom.each` works out the room for all eight combinations at once, as they share one arrangement of the buttons. `WholeGridPlaces.swift` says which button is in which place of `WholeGridCorner`. `LabeledGridLayout` picks sizes:
   the whole grid if it can be read at the page's width, with rows high
   enough to fill the height, or else larger squares that slide. `LabeledGrid` keeps titles and names in place.
   Names at the side wrap on two lines where the rows are high enough and the
-  squares gain by it. `IconLetters` gives two letters to names whose icons
+  squares gain by it (`BoardTextFitting.lines` breaks them). `NameLean` is how the names on both edges lean in both
+  grids, as pure maths, with the best angles in `bestAtTop` and `bestAtSide`; `NameStrip` is where one takes taps. `IconLetters` gives two letters to names whose icons
   look the same, and `SmallWords` one size of words to all the small buttons.
 - **Clue box.** `ClueBoxHeight` measures the largest clue, and the box is that
   high for every clue. With one section, matches and notes take all the free room.
@@ -474,8 +487,8 @@ under the bar, in one column at most 600 points wide.
   and only then do the squares scroll under their names.
   Squares are 38 points wide or more, or 36 when that keeps every column in
   view. When rows scroll, the last one is cut near its middle on purpose.
-- `GridBoard` draws it. `BoardSquares` is one drawing plus an
-  accessibility element for each square. `BoardTouch` holds the finger in
+- `GridBoard` takes its touches and slides it; `GridPicture` draws it. `BoardSquares` has an
+  accessibility element for each square, and `BoardPainter` draws them all. `BoardTouch` holds the finger in
   an object of its own, so a slide redraws the names, the pressed squares
   and the card over the clue box only.
 - `BoardTouchTracker` decides what a finger means, as pure maths.

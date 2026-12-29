@@ -37,8 +37,14 @@ struct BoardLayout: Equatable {
     /// The height of the names across the top, and of the category names above them.
     var headHeight: CGFloat
     var headTitleHeight: CGFloat
-    /// The categories whose names across the top are turned to read upwards.
+    /// The categories whose names across the top are turned, as one is too long to be level.
     var turned: Set<Int>
+    /// How the turned names lean.
+    var lean: NameLean?
+    /// How the names at the side lean. Nil when they are level.
+    var sideLean: NameLean?
+    /// The part of the side names' room at the squares that their icons stand in, when they lean.
+    var sideStraight: CGFloat = 0
     /// The room the squares show in. Smaller than the squares when they scroll.
     var viewport: CGSize
 
@@ -81,6 +87,7 @@ extension BoardLayout {
         layout.showsIcons = true
         layout.showsOnlyIcons = true
         layout.turned = []
+        layout.lean = nil
         let columns = CGFloat(geometry.itemCount * geometry.columns.count), rows = CGFloat(geometry.itemCount * geometry.rows.count)
         // Low names leave less for the icons than their usual size, rather than cutting off a row.
         let lowest = Self.smallestSquare.height
@@ -125,13 +132,13 @@ extension BoardLayout {
     /// Space before a name at the side, between its icon and its words, and after it.
     static let sidePadding: (before: CGFloat, afterIcon: CGFloat, after: CGFloat) = (8, 6, 4)
     /// The most of the width the names at the side may take.
-    private static let largestSideShare: CGFloat = 0.5
+    static let largestSideShare: CGFloat = 0.5
     /// The smallest names for someone who asked for larger text.
     private static let smallestLargeName: CGFloat = 16
     /// Clear space at the two ends of a turned name.
     static let turnedPadding: CGFloat = 5
     /// The longest a turned name may be before it has to shrink.
-    private static let longestTurnedName: CGFloat = 250
+    static let longestTurnedName: CGFloat = 250
 
     /// The best fit for one section, or the first that keeps enough squares
     /// in view when it can't all show. Icons go first, then the larger
@@ -204,14 +211,22 @@ extension BoardLayout {
 
         let around = (icons ? sidePadding.before : slimBefore) + sidePadding.after + (icons ? iconSize + sidePadding.afterIcon : 0)
         let wrapped = BoardTextFitting.minimalWidth(for: sideNames, lines: 2, text: sideText)
-        let words = min(wrapped, request.width * largestSideShare - around).rounded(.up)
+        let mostWords = request.width * largestSideShare - around
+        var words = min(wrapped, mostWords).rounded(.up)
         let titleBand = showsTitles ? headText.lineHeight + 4 : 0
 
-        let room = max(0, request.width - titleBand - words - around - (icons ? rightMargin : slimMargin))
-        let widest = definition.itemCount < 5 ? widestSquareOfFew : widestSquare
+        var room = max(0, request.width - titleBand - words - around - (icons ? rightMargin : slimMargin))
+        let widest = widest(of: definition.itemCount)
         let across = count * CGFloat(request.columns.count)
         let share = (room / max(1, across)).rounded(.down)
         let width = min(widest, share >= narrowSquare ? share : smallestSquare.width)
+
+        // Names stay on one line in room that the squares have no use for.
+        let level = min(BoardTextFitting.minimalWidth(for: sideNames, lines: 1, text: sideText), mostWords)
+        if level > words, width * across + level - words <= room {
+            room -= level - words
+            words = level
+        }
 
         let sideLines = sideNames.map { BoardTextFitting.lineCount(of: $0, width: words, text: sideText) }.max() ?? 1
         let nameHeight = CGFloat(sideLines) * sideText.lineHeight + 2
@@ -233,6 +248,9 @@ extension BoardLayout {
                            turned: heads.turned, viewport: viewport)
     }
 
+    /// The widest a square gets with so many items.
+    static func widest(of items: Int) -> CGFloat { items < 5 ? widestSquareOfFew : widestSquare }
+
     /// The height the rows show in. When they scroll, the last one is cut near
     /// its middle, so it is plain that there is more below.
     private static func rowsInView(_ room: CGFloat, row: CGFloat, all: CGFloat) -> CGFloat {
@@ -253,13 +271,16 @@ extension BoardLayout {
             }
         })
         let level = text.lineHeight + (icons ? iconSize + 10 : 10)
-        let lines = max(1, Int((square - 2) / text.lineHeight))
+        let lines = linesTurned(square: square, text: text)
         let upright = BoardTextFitting.minimalWidth(for: names(in: definition, Array(turned)), lines: lines, text: text)
         let height = turned.isEmpty ? level : max(level, min(longestTurnedName, upright) + turnedPadding)
         return (height.rounded(.up), turned)
     }
 
-    private static func names(in definition: GridDefinition, _ categories: [Int]) -> [String] {
+    static func names(in definition: GridDefinition, _ categories: [Int]) -> [String] {
         categories.filter(definition.categories.indices.contains).flatMap { definition.categories[$0].items }
     }
+
+    /// How many lines a turned name can have in its column.
+    static func linesTurned(square: CGFloat, text: BoardTextMeasurer) -> Int { max(1, Int((square - 2) / text.lineHeight)) }
 }

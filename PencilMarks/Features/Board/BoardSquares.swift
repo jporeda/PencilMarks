@@ -1,10 +1,9 @@
-// The squares of the grid: one picture of all of them, one gesture, and an
-// element for VoiceOver over each.
+// What takes the touches on the squares of the grid: one gesture for all of them, and an
+// element for VoiceOver over each. They are drawn in the grid's picture.
 
 import SwiftUI
 
-/// The squares a person marks. One Canvas serves them all, so a mark
-/// redraws one picture instead of laying out dozens of views.
+/// The squares a person marks, where they are at rest.
 struct BoardSquares: View {
     let session: GridPuzzleSession
     let geometry: BoardGeometry
@@ -13,25 +12,21 @@ struct BoardSquares: View {
     let scrolling: Axis.Set
     @Environment(\.areControlsOff) private var isOff
 
-    /// Extra canvas around the squares, for the half of the thick outer
+    /// How far the picture goes on around the squares, for the half of the thick outer
     /// lines and of the blue outline that lies outside them.
-    static let bleed: CGFloat = 2
+    nonisolated static let bleed: CGFloat = 2
 
     var body: some View {
         // Read here, not in the Canvas closure, so a change redraws this view.
         let picture = BoardPicture(evaluation: session.evaluation, outlined: session.place.square,
                                    flagged: session.flagged)
-        Canvas { context, _ in
-            context.translateBy(x: Self.bleed, y: Self.bleed)
-            BoardPainter.draw(geometry, picture, in: &context)
-        }
-        .padding(-Self.bleed)
+        Color.clear
         .frame(width: geometry.size.width, height: geometry.size.height)
         // No tint in a puzzle that can't be changed: lifting the finger would mark nothing.
         .overlay(alignment: .topLeading) { if session.lock == nil { PressedSquares(geometry: geometry, touch: touch) } }
         .contentShape(Rectangle())
         .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool.canSlide,
-                                    touch: touch, onLift: lift))
+                                    touch: touch, isOff: isOff, onLift: lift))
         // iOS gives a tap to a small button near it unless the place tapped takes taps
         // itself, and it doesn't count the gesture above. Without this, taps on the
         // squares beside small names open their categories.

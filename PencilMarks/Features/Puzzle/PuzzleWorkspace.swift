@@ -11,62 +11,33 @@ enum PuzzleTab: String, CaseIterable {
     case notes = "Notes"
 }
 
-/// Remembers the last fit, since measuring every name is slow and the
-/// answer changes only with the names, the text size and the room.
-@MainActor
-final class PuzzleRoomCache {
-    private var last: (request: PuzzleRoomRequest, room: PuzzleRoom)?
-
-    func room(for request: PuzzleRoomRequest) -> PuzzleRoom {
-        if let last, last.request == request { return last.room }
-        let room = PuzzleRoom.fit(request, measurer: BoardFonts.measurer(size:))
-        last = (request, room)
-        return room
-    }
-
-    private var lastClues: (request: ClueBoxHeight, height: CGFloat)?
-
-    /// The height that shows the largest clue.
-    func clueHeight(for request: ClueBoxHeight) -> CGFloat {
-        if let lastClues, lastClues.request == request { return lastClues.height }
-        let height = request.largest
-        lastClues = (request, height)
-        return height
-    }
-
-    private var lastWhole: (request: PuzzleRoomRequest, labels: WholeGridLabels, room: WholeGridRoom)?
-
-    /// The room for the whole grid with these labels.
-    func wholeGrid(for request: PuzzleRoomRequest, labels: WholeGridLabels) -> WholeGridRoom {
-        if let lastWhole, lastWhole.request == request, lastWhole.labels == labels { return lastWhole.room }
-        let whole = WholeGridRoom(request: request, room: room(for: request), labels: labels)
-        lastWhole = (request, labels, whole)
-        return whole
-    }
-}
-
 /// Everything a person plays with, in one column.
 struct PuzzleWorkspace: View {
     let session: GridPuzzleSession
     let icons: PuzzleIcons
     @Binding var page: PuzzlePage?
     let choice: SectionChoice
+    let nameAngles: NameAnglesChoice
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cache = PuzzleRoomCache()
     @State private var touch = BoardTouch()
     @State private var undone = UndoNotice()
-    /// How far the whole grid has slid, kept while one section shows.
-    @State private var wholeScroll = BoardScrollState()
+    /// How far the whole grid has slid, kept while one section shows, and how far one section has.
+    @State private var wholeScroll = WholeGridScroll()
+    @State private var sectionScroll = BoardScrollState()
     @Environment(\.dismiss) private var dismiss
     @State private var tab: PuzzleTab
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
-    @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.none
+    @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.atFirst()
     /// What one section shows beside its squares: names, or icons in their place.
     @AppStorage(WholeGridLabels.sectionKey) private var sectionShowsIcons = false
     /// Whether one section has its two categories' names at its edges.
     @AppStorage(WholeGridLabels.titlesKey) private var sectionShowsTitles = true
+    /// The angles that were chosen for the names of every puzzle, if any were.
+    @AppStorage(NameAngles.topKey) private var topAngle: Double?
+    @AppStorage(NameAngles.sideKey) private var sideAngle: Double?
     @AppStorage(ClueLines.key) private var clueLines = ClueLines.usual
     private let opensNotes: Bool
     @State private var hasOpenedNotes = false
@@ -74,11 +45,12 @@ struct PuzzleWorkspace: View {
     /// The result to show on the "Not quite yet" card.
     @State private var card: CheckResult?
 
-    init(session: GridPuzzleSession, icons: PuzzleIcons, page: Binding<PuzzlePage?>, choice: SectionChoice, opensNotes: Bool = false) {
+    init(session: GridPuzzleSession, icons: PuzzleIcons, page: Binding<PuzzlePage?>, choice: SectionChoice, nameAngles: NameAnglesChoice, opensNotes: Bool = false) {
         self.session = session
         self.icons = icons
         _page = page
         self.choice = choice
+        self.nameAngles = nameAngles
         // With no clues in the app, the matches are what there is to see.
         _tab = State(initialValue: opensNotes ? .notes : session.clues.isEmpty ? .matches : .clues)
         self.opensNotes = opensNotes
@@ -88,17 +60,25 @@ struct PuzzleWorkspace: View {
         GeometryReader { proxy in
             let request = request(size: proxy.size)
             let room = cache.room(for: request)
-            column(room, whole: showsWholeGrid && !room.isWholeGrid
-                   ? cache.wholeGrid(for: request, labels: labels) : nil,
+            let whole = showsWholeGrid && !room.isWholeGrid ? cache.wholeGrid(for: request, labels: shownLabels, followsFinger: nameAngles.isSliding) : nil
+            column(room, whole: whole,
                    clueHeight: room.form == .usual && tab == .clues && request.clue > 0 ? request.clue : .infinity,
-                   bottomInset: proxy.safeAreaInsets.bottom)
+                   bottomInset: proxy.safeAreaInsets.bottom, size: proxy.size)
+                .background {
+                    if !isTyping(room) {
+                        GridStage(session: session, icons: icons, board: board(room), controls: room.controls, whole: whole,
+                                  shows: .init(labels: shownLabels, sectionIcons: hasOnlyIcons, sectionTitles: sectionShowsTitles), angles: angles,
+                                  choice: choice, wholeScroll: wholeScroll, sectionScroll: sectionScroll, touch: touch, undone: undone)
+                    }
+                }
                 .frame(maxWidth: PuzzleRoom.widest)
                 .frame(maxWidth: .infinity)
                 .overlay { DoubleTapShield(choice: choice) }
                 .coordinateSpace(.named(SectionChoice.space))
         }
         // VoiceOver's scrub leaves the puzzle, as everywhere, but first only the choosing of a section.
-        .accessibilityAction(.escape) { if choice.isOn { choice.cancel() } else { dismiss() } }
+        .accessibilityAction(.escape) { if nameAngles.isOn { nameAngles.close() } else if choice.isOn { choice.cancel() } else { dismiss() } }
+        .environment(\.followsFinger, nameAngles.isSliding)
         // The keyboard must not change which form fits. Notes make room for it themselves.
         .ignoresSafeArea(.keyboard)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
@@ -106,6 +86,11 @@ struct PuzzleWorkspace: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardHeight = 0
+        }
+        // Works out the whole grid while the person looks at the section, so that zooming out starts at once.
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            _ = cache.wholeGrid(labels: labels)
         }
         .onChange(of: session.check) { _, check in checkChanged(check) }
         // The largest text sizes have no box for notes, only their page.
@@ -122,18 +107,41 @@ struct PuzzleWorkspace: View {
     private func request(size: CGSize) -> PuzzleRoomRequest {
         PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: !icons.own.isEmpty,
                           textScale: PuzzleText.scale(typeSize), isLargestText: typeSize.isAccessibilitySize,
-                          clue: clueHeight(width: size.width), showsOnlyIcons: sectionShowsIcons, showsTitles: sectionShowsTitles)
+                          clue: clueHeight(width: size.width), showsOnlyIcons: hasOnlyIcons, showsTitles: sectionShowsTitles, angles: angles)
+    }
+
+    // MARK: The names' angles
+
+    private var angles: NameAngles { NameAngles(top: topAngle.map { CGFloat($0) }, side: sideAngle.map { CGFloat($0) }) }
+
+    /// While the angles are chosen the names show, and what was switched on stays as it is.
+    private var shownLabels: WholeGridLabels { nameAngles.isOn ? labels.union(.names) : labels }
+    private var hasOnlyIcons: Bool { sectionShowsIcons && !nameAngles.isOn }
+
+    /// In the clue box's place, so that all of the grid stays in view.
+    @ViewBuilder
+    private func anglesPanel(_ room: PuzzleRoom, whole: WholeGridRoom?, size: CGSize) -> some View {
+        if nameAngles.isOn {
+            NameAnglesPanel(choice: nameAngles, asked: Binding { angles } set: { (topAngle, sideAngle) = ($0.top.map(Double.init), $0.side.map(Double.init)) },
+                            now: whole?.grid.angles ?? board(room).angles) {
+                // Asked for just after a choice, before anything is drawn with it.
+                let request = self.request(size: size)
+                return cache.limits(for: request, whole: whole == nil ? nil : cache.wholeGrid(for: request, labels: shownLabels), section: session.place.section)
+            }
+                .padding(.horizontal, 8)
+                .transition(.opacity.animation(GridMoment.fading))
+        }
     }
 
     // MARK: The column
 
-    private func column(_ room: PuzzleRoom, whole: WholeGridRoom?, clueHeight: CGFloat, bottomInset: CGFloat) -> some View {
+    private func column(_ room: PuzzleRoom, whole: WholeGridRoom?, clueHeight: CGFloat, bottomInset: CGFloat, size: CGSize) -> some View {
         // While notes are typed, everything else gives its room to them.
-        let isTyping = room.form == .usual && tab == .notes && keyboardHeight > 0 && page == nil
+        let isTyping = isTyping(room), isOff = choice.isOn || nameAngles.isOn
         return VStack(spacing: 0) {
             clues(room)
-                .disabled(choice.isOn)
-                .environment(\.areControlsOff, choice.isOn)
+                .disabled(isOff)
+                .environment(\.areControlsOff, isOff)
                 .overlay { ChoiceCover(choice: choice) }
                 .frame(maxHeight: clueHeight)
                 .overlay(alignment: .bottom) {
@@ -144,19 +152,26 @@ struct PuzzleWorkspace: View {
                             .padding(.bottom, tab == .clues && !session.clues.isEmpty ? ClueBoxMetrics.button : 0)
                     }
                 }
+                .accessibilityHidden(nameAngles.isOn)
+                .overlay { anglesPanel(room, whole: whole, size: size) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.bottom, PuzzleRoom.gap)
             if !isTyping {
-                if let whole {
-                    wholeGrid(whole)
-                } else {
-                    section(room)
+                Group {
+                    if let whole {
+                        wholeGrid(whole).fadesWithGrid(leavesSooner: choice.isOn)
+                    } else {
+                        section(room)
+                    }
+                    controls(room, whole: whole).padding(.bottom, PuzzleRoom.gap)
                 }
-                controls(room, whole: whole).padding(.bottom, PuzzleRoom.gap)
+                .environment(\.areControlsOff, nameAngles.isOn)
             }
         }
         .padding(.bottom, isTyping ? max(0, keyboardHeight - bottomInset) : 0)
     }
+
+    private func isTyping(_ room: PuzzleRoom) -> Bool { room.form == .usual && tab == .notes && keyboardHeight > 0 && page == nil }
 
     /// How high the clue box is, where there is that much room: as high as the
     /// largest clue needs, up to the lines chosen on the home screen. Matches and notes take all the room, as they go on.
@@ -172,18 +187,21 @@ struct PuzzleWorkspace: View {
     @ViewBuilder
     private func section(_ room: PuzzleRoom) -> some View {
         if !room.isWholeGrid {
-            SectionBar(session: session, room: room, undone: undone, onWholeGrid: { showsWholeGrid = true })
+            SectionBar(session: session, room: room, undone: undone, onWholeGrid: showWholeGrid)
+                .disabled(nameAngles.isOn)
                 .frame(height: room.sectionBar)
                 .padding(.bottom, PuzzleRoom.gap)
+                .fadesWithGrid()
         }
-        GridBoard(session: session, layout: board(room), icons: room.board.showsOnlyIcons ? icons.all : icons.own, letters: icons.letters, touch: touch,
-                  undone: undone, onName: open)
+        GridBoard(session: session, layout: board(room), touch: touch, scroll: sectionScroll, undone: undone, onName: open)
             .overlay(alignment: .topLeading) {
                 if room.form == .usual {
                     BoardCornerButtons(session: session, corner: room.board.corner, labels: sectionLabels)
+                        .disabled(nameAngles.isOn)
                         .accessibilitySortPriority(1)
                 }
             }
+            .fadesWithGrid()
             .frame(maxWidth: .infinity)
             .padding(.bottom, PuzzleRoom.gap)
     }
@@ -192,15 +210,19 @@ struct PuzzleWorkspace: View {
     private func wholeGrid(_ whole: WholeGridRoom) -> some View {
         VStack(spacing: PuzzleRoom.gap) {
             if whole.place == .row {
-                WholeGridRow(session: session, labels: $labels, onZoom: { showsWholeGrid = false })
+                WholeGridRow(session: session, labels: $labels, onZoom: showSection)
             }
-            LabeledGrid(session: session, labels: labels, icons: icons.all, letters: icons.letters, layout: whole.grid, room: whole.most,
-                        outlinesOpen: whole.hasArrows,
-                        touch: touch, scroll: wholeScroll, choice: choice, undone: undone,
-                        onName: open, onTitle: { page = .category($0, first: nil) }, onZoom: zoom)
+            LabeledGrid(session: session, layout: whole.grid, room: whole.most, touch: touch, slide: wholeScroll, isChoosing: choice.isOn,
+                        undone: undone, onName: open, onTitle: { page = .category($0, first: nil) })
+                .overlay {
+                    if choice.isOn {
+                        SectionChooser(session: session, layout: whole.grid(isChoosing: true, of: session.definition), choice: choice, onOpen: zoom,
+                                       hasTitleButtons: whole.grid.labels == .titles)
+                            .fadesOverGrid()
+                    }
+                }
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottomTrailing) {
-                    if case let .all(corner) = whole.place { controls(corner.slots, size: corner.size) }
                     if whole.place == .corner || whole.place == .stackedCorner {
                         WholeGridButtons(size: whole.button, isStacked: whole.place == .stackedCorner, labels: $labels)
                             .padding(.trailing, WholeGridRoom.margin)
@@ -209,6 +231,15 @@ struct PuzzleWorkspace: View {
                 }
             if whole.place == .strip {
                 WholeGridStrip(session: session, size: whole.button, labels: $labels).accessibilitySortPriority(1)
+            }
+            if case let .panel(panel) = whole.place { Color.clear.frame(height: panel.size.height).accessibilityHidden(true) }
+        }
+        // The same buttons in the grid's corner and under it, so that they glide from one to the other.
+        .overlay(alignment: .bottomTrailing) {
+            switch whole.place {
+            case let .all(corner): controls(corner.slots, size: corner.size)
+            case let .panel(panel): controls(panel.slots, size: panel.size)
+            default: EmptyView()
             }
         }
         .accessibilityElement(children: .contain)
@@ -225,11 +256,28 @@ struct PuzzleWorkspace: View {
             AccessibilityNotification.Announcement(session.definition.sectionName(section)).post()
         }
         session.open(section)
+        showSection()
+    }
+
+    /// Goes from the whole grid to the open section, scrolled to where it is wanted before anything moves.
+    private func showSection() {
+        if let room = cache.lastRoom { sectionScroll.place(at: board(room).offset(showing: session.place.square, from: .zero)) }
+        wholeScroll.state.leave()
         showsWholeGrid = false
     }
 
+    /// Leaves one section for the whole grid, slid to where it is wanted before anything moves.
+    private func showWholeGrid() {
+        if let whole = cache.wholeGrid(labels: labels) {
+            wholeScroll.comeBack(to: session.place.section, in: whole.grid, view: whole.grid.view(in: whole.most), of: session.definition)
+        }
+        sectionScroll.leave()
+        showsWholeGrid = true
+    }
+
     private func controls(_ slots: [WholeGridCorner.Slot], size: CGSize) -> some View {
-        WholeGridControls(session: session, slots: slots, size: size, choice: choice, undone: undone, labels: $labels, tab: $tab)
+        WholeGridControls(session: session, slots: slots, size: size, choice: choice, undone: undone, angles: angles,
+                          labels: Binding { shownLabels } set: { labels = $0 }, tab: $tab)
             .padding(.horizontal, WholeGridRoom.margin)
             .accessibilitySortPriority(1)
     }
@@ -238,16 +286,14 @@ struct PuzzleWorkspace: View {
     private func controls(_ room: PuzzleRoom, whole: WholeGridRoom?) -> some View {
         switch room.form {
         case .usual:
-            if case .all = whole?.place {
-                EmptyView()
-            } else if case let .panel(panel) = whole?.place {
-                controls(panel.slots, size: panel.size)
-            } else {
+            if whole == nil || whole?.hasArrows == true {
                 ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid,
                              isZoomShown: whole != nil,
                              hasHighlight: whole != nil || !room.board.corner.holdsHighlight, undone: undone, tab: $tab,
                              titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil,
-                             onWholeGrid: { showsWholeGrid.toggle() })
+                             onWholeGrid: { if showsWholeGrid { showSection() } else { showWholeGrid() } })
+                    .disabled(nameAngles.isOn)
+                    .fadesWithGrid()
             }
         case .card:
             MarkBar(session: session).frame(height: room.controls)
@@ -256,7 +302,7 @@ struct PuzzleWorkspace: View {
 
     /// Names or icons for one section. One of them is always on, as the squares mean nothing without.
     private var sectionLabels: Binding<WholeGridLabels> {
-        Binding { sectionShowsIcons ? .icons : .names } set: { if $0 != .none { sectionShowsIcons = $0 == .icons } }
+        Binding { hasOnlyIcons ? .icons : .names } set: { sectionShowsIcons = $0 == .icons }
     }
 
     /// Whether the section's categories show, and a way to change it where there is room for them.

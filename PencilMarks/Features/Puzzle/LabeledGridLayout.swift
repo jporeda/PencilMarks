@@ -3,75 +3,37 @@
 
 import CoreGraphics
 
-/// What the whole grid shows beside its squares. The category names always show.
-enum WholeGridLabels: String, CaseIterable {
-    case none, names, icons
-
-    /// Where the choice is remembered, for every puzzle.
-    static let key = "wholeGridLabels"
-    /// The same for one section: whether it shows icons in place of names.
-    static let sectionKey = "sectionShowsIcons"
-    /// Where it is remembered whether one section shows its categories' names.
-    static let titlesKey = "sectionShowsTitles"
-
-    /// All three in the order they are offered, with the least beside the grid first.
-    static let round: [WholeGridLabels] = [.none, .icons, .names]
-
-    /// What tapping one of the three leaves on: that one, or the next when it was on already.
-    func choosing(_ choice: WholeGridLabels) -> WholeGridLabels { self == choice ? next : choice }
-
-    /// The next of the three, and after names titles only again.
-    var next: WholeGridLabels {
-        switch self {
-        case .none: .icons
-        case .icons: .names
-        case .names: .none
-        }
-    }
-
-    /// What shows, on its button.
-    var word: String {
-        switch self {
-        case .none: "Titles"
-        case .icons: "Icons"
-        case .names: "Names"
-        }
-    }
-
-    /// What shows, for VoiceOver.
-    var spoken: String {
-        switch self {
-        case .none: "Titles only"
-        case .icons: "Titles and icons"
-        case .names: "Titles and names"
-        }
-    }
-
-    /// What tapping a button leaves on: the other one goes off, and the one that is on goes off.
-    func tapping(_ button: WholeGridLabels) -> WholeGridLabels { self == button ? .none : button }
-}
-
-/// The room for names or icons down the side and across the top.
+/// The room for something down the side and across the top.
 struct Bands: Equatable {
     var side: CGFloat
     var top: CGFloat
 }
 
-/// Squares, titles and the names or icons if any, all at one size at both edges.
+/// Squares, and the titles, names and icons that are on, each at one size at both edges.
+/// Icons are next to the squares, names beside those and titles outermost.
 struct LabeledGridLayout: Equatable {
+    let labels: WholeGridLabels
     /// The width of one square.
     var square: CGFloat
     /// The height of one square: as much as fills the page, however wide it is.
-    private(set) var row: CGFloat = 0
+    var row: CGFloat = 0
     /// The size of the names; 0 without names.
     var fontSize: CGFloat
-    /// The room for the names or icons, which is their length; 0 without either.
-    var band: Bands
+    /// The room for the names, which is their length; 0 without them.
+    var names: Bands
+    /// The room for the icons at both edges; 0 without them.
+    var iconBand: CGFloat
+    /// How the names across the top lean, if there are any.
+    private(set) var lean: NameLean?
+    /// How the names at the side lean. Nil when they are level.
+    private(set) var sideLean: NameLean?
+    /// The room above the squares when the names there are upright.
+    private var uprightHead: CGFloat = 0
     /// How many lines a name at the side can take.
     private(set) var sideLines = 1
     var titleSize: CGFloat
     var titleLines: Int
-    /// The room for the category names.
+    /// The room for the category names; 0 without them.
     var titleBand: CGFloat
     let itemCount: Int
     let columns: Int
@@ -84,9 +46,18 @@ struct LabeledGridLayout: Equatable {
     /// A square of a grid that slides anyway.
     private static let slidingSquare: CGFloat = 22
     private static let usualTile: CGFloat = 28
+    private static let aroundIcons: CGFloat = 6
+    /// Less of an angle at the side hardly looks like leaning.
+    static let plainAngle: CGFloat = 20
     /// The part of the page a name may take when the grid slides.
     private static let largestBand: CGFloat = 0.45
+    /// The clear space at the two ends of a name together.
+    static let aroundNames: CGFloat = 8
+    /// How much wider names on two lines have to make the squares.
+    static let leastGain: CGFloat = 0.5
 
+    /// The room between the titles and the squares.
+    var band: Bands { Bands(side: names.side + iconBand, top: names.top + iconBand) }
     /// The size of one section.
     var part: CGSize { CGSize(width: square * CGFloat(itemCount), height: row * CGFloat(itemCount)) }
     /// The room at the left of the squares.
@@ -95,35 +66,103 @@ struct LabeledGridLayout: Equatable {
     var head: CGFloat { titleBand + band.top }
     /// The size of all the squares.
     var squares: CGSize { CGSize(width: part.width * CGFloat(columns), height: part.height * CGFloat(columns)) }
-    /// The height of everything with squares as high as they are wide.
-    var leastHeight: CGFloat { head + square * CGFloat(itemCount * columns) }
-    var tile: CGFloat { min(Self.usualTile, square - 1) }
+    /// The height of everything with squares as high as they are wide and names upright, so that
+    /// what leaning saves goes to the squares and nowhere else.
+    var leastHeight: CGFloat { uprightHead + square * CGFloat(itemCount * columns) }
+    var tile: CGFloat { iconBand > 0 ? iconBand - Self.aroundIcons : min(Self.usualTile, square - 1) }
 
-    init(definition: GridDefinition, labels: WholeGridLabels, page: CGSize, textScale: CGFloat) {
+    /// `sideAngle` is the angle decided for this puzzle, which names at the side have as far as it fits. It is the
+    /// same with and without titles and icons, so that names don't change their look when those go on or off.
+    init(definition: GridDefinition, labels: WholeGridLabels, page: CGSize, textScale: CGFloat,
+         angles: NameAngles = .best, sideAngle: CGFloat? = nil) {
         let sizes = Sizes(definition: definition, labels: labels, textScale: textScale)
-        self = sizes.fitting(page) ?? sizes.sliding(in: page)
-        // Squares fill the page: all of them, or as many whole ones as are in view of a grid that slides.
-        let count = itemCount * columns
-        func filling(_ length: CGFloat) -> CGFloat {
-            Self.down(length / CGFloat(min(count, max(1, Int(length / square + 0.001)))))
-        }
-        row = max(1, filling(page.height - head))
-        if left + squares.width > page.width + 0.5 { square = max(square, filling(page.width - left)) }
+        let wish = angles.side ?? sideAngle ?? NameLean.bestAtSide
+        self = sizes.fitting(page, angles, wish: wish) ?? sizes.sliding(in: page).leaning(page, angles, wish: wish)
     }
 
-    /// The same grid with every section in view, however small its squares, and only titles beside it.
-    static func everySection(of definition: GridDefinition, page: CGSize) -> LabeledGridLayout {
-        Sizes(definition: definition, labels: .none, textScale: 1).everySection(in: page)
+    /// The same with squares that fill the page: all of them, or as many whole ones as are in view of a
+    /// grid that slides, none narrower than `least`. The names across the top lean as far as asked, if there are any.
+    private func filling(_ page: CGSize, _ angles: NameAngles, least: CGFloat = 0) -> LabeledGridLayout {
+        var layout = self
+        let count = itemCount * columns
+        func inView(_ length: CGFloat) -> CGFloat { CGFloat(min(count, max(1, Int(length / square + 0.001)))) }
+        layout.uprightHead = head
+        // As many rows as with upright names, so that leaning makes them higher.
+        let rows = inView(page.height - head)
+        if left + squares.width > page.width + 0.5 {
+            let room = page.width - left, most = least > 0 ? (room / least + 0.001).rounded(.down) : .infinity
+            layout.square = max(square, Self.down(room / max(1, min(inView(room), most))))
+        }
+        if labels.contains(.names) { layout.lean(angles) }
+        layout.row = max(1, Self.down((page.height - layout.head) / rows))
+        return layout
+    }
+
+    /// Lets the names across the top lean, which makes their band lower.
+    private mutating func lean(_ angles: NameAngles) {
+        let names = NameLean.Names(longest: self.names.top - Self.aroundNames, font: BoardFonts.lean(size: fontSize), square: square,
+                                   height: self.names.top, padding: Self.aroundNames)
+        // The corner over the side has nothing but the first names of the side, which stay under these.
+        let lean = NameLean(angles.top ?? NameLean.bestAtTop, names: names, mayGrow: angles.top != nil) { overhang, _ in overhang <= left }
+        self.names.top = lean.height
+        self.lean = lean
+    }
+
+    /// The same page with the names at the side leaning as far as there is room, which makes their band narrower
+    /// and the squares wider. `longest` is a name's longest line, on `lines` lines, and `sized` gives the squares
+    /// their size beside a band. Nil when there is no room to lean, or nothing to gain.
+    private func leaningSide(_ page: CGSize, _ angles: NameAngles, wish most: CGFloat, longest: CGFloat, lines: Int, least: CGFloat = 0, sized: (LabeledGridLayout) -> LabeledGridLayout?) -> LabeledGridLayout? {
+        guard labels.contains(.names) else { return nil }
+        // Nil where level names would need smaller letters.
+        let level = sized(self)?.filling(page, angles), font = BoardFonts.lean(size: fontSize)
+        let highest = level.map { $0.row + 1 } ?? page.height / CGFloat(itemCount * columns)
+        for wish in stride(from: most, through: 1, by: -1) {
+            func lean(row: CGFloat, corner: CGFloat) -> NameLean {
+                let names = NameLean.Names(longest: longest, lines: lines, font: font, square: row, height: longest + Self.aroundNames,
+                                           padding: Self.aroundNames, between: NameLean.between)
+                return NameLean(wish, edge: .side, names: names, mayGrow: angles.side != nil) { overhang, _ in overhang <= corner }
+            }
+            // The most the rows and the corner can be: a quick way past angles there is no room for.
+            let first = lean(row: highest, corner: head)
+            guard first.degrees == wish else { continue }
+            var layout = self
+            layout.sideLines = lines
+            layout.names.side = first.height
+            // Less of an angle only makes the band wider.
+            guard let filled = sized(layout)?.filling(page, angles, least: least), let top = filled.lean else { return nil }
+            // The names on top lean as far as beside level ones, and those at the side stay under them.
+            guard top.degrees >= level?.lean?.degrees ?? 0, top.degrees + wish <= 90 else { continue }
+            let last = lean(row: filled.row, corner: filled.head)
+            guard last == first else { continue }
+            var leaning = filled
+            leaning.sideLean = last
+            return leaning
+        }
+        return nil
+    }
+
+    /// A grid that slides, with names that lean on both edges. Its squares are no smaller than beside level
+    /// names, and what is left goes to more of them.
+    private func leaning(_ page: CGSize, _ angles: NameAngles, wish: CGFloat) -> LabeledGridLayout {
+        let level = filling(page, angles)
+        return leaningSide(page, angles, wish: wish, longest: names.side - Self.aroundNames, lines: 1, least: level.square) { $0 } ?? level
+    }
+
+    /// The same grid with every section in view, however small its squares, and at most titles beside it.
+    static func everySection(of definition: GridDefinition, page: CGSize, hasTitles: Bool = true) -> LabeledGridLayout {
+        Sizes(definition: definition, labels: hasTitles ? .titles : [], textScale: 1).everySection(in: page)
     }
 
     /// Rounded down to a pixel of the sharpest screens.
     private static func down(_ length: CGFloat) -> CGFloat { (length * 3).rounded(.down) / 3 }
 
-    private init(square: CGFloat, fontSize: CGFloat, band: Bands, title: (size: CGFloat, lines: Int, band: CGFloat),
+    private init(labels: WholeGridLabels, square: CGFloat, fontSize: CGFloat, names: Bands, iconBand: CGFloat, title: (size: CGFloat, lines: Int, band: CGFloat),
                  itemCount: Int, columns: Int) {
+        self.labels = labels
         self.square = square
         self.fontSize = fontSize
-        self.band = band
+        self.names = names
+        self.iconBand = iconBand
         titleSize = title.size
         titleLines = title.lines
         titleBand = title.band
@@ -150,6 +189,9 @@ struct LabeledGridLayout: Equatable {
         return CGSize(width: whole(room.width - left, square, squares.width),
                       height: whole(room.height - head, row, squares.height))
     }
+
+    /// Whether some squares are out of view.
+    func slides(in view: CGSize) -> Bool { squares.width > view.width || squares.height > view.height }
 
     /// The part of a section's edge that is in view, from `start` to `end`: all of it opens the section's
     /// category when there are only titles. Nil when none is.
@@ -263,6 +305,9 @@ struct LabeledGridLayout: Equatable {
         return (leastFont, 2)
     }
 
+    /// How far the names at the side lean.
+    private static func degrees(_ layout: LabeledGridLayout) -> CGFloat { layout.sideLean?.degrees ?? 0 }
+
     // MARK: Sizes
 
     /// Tries sizes for one puzzle.
@@ -277,45 +322,84 @@ struct LabeledGridLayout: Equatable {
 
         /// The largest squares with everything in view, or nil when they
         /// would be too small to read beside.
-        func fitting(_ page: CGSize) -> LabeledGridLayout? {
+        func fitting(_ page: CGSize, _ angles: NameAngles, wish: CGFloat) -> LabeledGridLayout? {
             let width = page.width
-            func layout(font: CGFloat, sideLines: Int = 1) -> LabeledGridLayout? {
+            func layout(font: CGFloat, sideLines: Int = 1, leans: Bool = false, tile: CGFloat = usualTile) -> LabeledGridLayout? {
                 for lines in 1...2 {
-                    var layout = LabeledGridLayout(square: 0, fontSize: font, band: bands(font: font, square: largestSquare),
+                    var layout = LabeledGridLayout(labels: labels, square: 0, fontSize: font, names: nameBands(font: font), iconBand: iconBand(largestSquare, tile),
                                                    title: title(lines: lines, size: titleSize), itemCount: items,
                                                    columns: columns)
                     if sideLines > 1 {
                         layout.sideLines = sideLines
-                        layout.band.side = wrappedBand(font: font, lines: sideLines)
-                        let row = (page.height - layout.head) / CGFloat(items * columns)
-                        guard row >= BoardFonts.measurer(size: font).lineHeight * CGFloat(sideLines) else { return nil }
+                        layout.names.side = wrappedBand(font: font, lines: sideLines)
                     }
-                    layout.square = square(width, layout)
-                    if labels == .icons { layout.band = bands(font: 0, square: layout.square) }
-                    guard layout.square >= least(font: font) else { return nil }
-                    if let title = fittingTitle(side: layout.part.width, lines: lines) {
+                    func sized(_ layout: LabeledGridLayout) -> LabeledGridLayout? {
+                        var layout = layout
+                        layout.square = square(width, layout, tile)
+                        layout.iconBand = iconBand(layout.square, tile)
+                        guard layout.square >= least(font: font), let title = fittingTitle(side: layout.part.width, lines: lines) else { return nil }
                         (layout.titleSize, layout.titleLines) = (title, lines)
                         return layout
                     }
+                    let found = leans ? layout.leaningSide(page, angles, wish: wish, longest: layout.names.side - aroundNames, lines: sideLines, sized: sized)
+                        : sized(layout)?.filling(page, angles)
+                    if let found { return found }
                 }
                 return nil
             }
-            if labels != .names { return layout(font: 0) }
+            guard labels.contains(.names) else { return layout(font: 0) }
             let fonts = [usualFont, 12, leastFont].map { min(BoardFonts.largest, $0 * textScale) }
-            let plain = fonts.lazy.compactMap { layout(font: $0) }.first
-            // Long names at the side take two lines where that makes the squares clearly wider.
-            let wrapped = fonts.lazy.compactMap { layout(font: $0, sideLines: 2) }.first
-            guard let wrapped, wrapped.square > (plain?.square ?? 0) * 1.1 else { return plain }
-            return wrapped
+            // A grid that slides with level names keeps its larger squares and letters.
+            guard let level = level(fonts, in: page, layout: { layout(font: $0, sideLines: $1) }) else { return nil }
+            // The icons are no larger than beside level names: in wider squares they would grow, and make the rows lower.
+            func leaning(_ fonts: [CGFloat]) -> [LabeledGridLayout] {
+                fonts.flatMap { font in [1, 2].compactMap { layout(font: font, sideLines: $0, leans: true, tile: level.tile) } }
+            }
+            let large = fonts.filter { $0 >= level.fontSize }
+            if angles.side != nil {
+                // The angle that was asked for, however wide its band is.
+                return leaning(large).max { ($0.sideLean?.degrees ?? 0, $0.square) < ($1.sideLean?.degrees ?? 0, $1.square) } ?? level
+            }
+            let usual = Self.best(leaning(large), beside: level, wish: wish)
+            if degrees(usual) >= min(wish, plainAngle) { return usual }
+            // Letters a little smaller than beside level names, where only those can lean plainly.
+            return fonts.lazy.filter { $0 < level.fontSize }.map { Self.best(leaning([$0]), beside: level, wish: wish) }
+                .first { degrees($0) >= min(wish, plainAngle) } ?? usual
+        }
+
+        /// The layout whose names lean as wished, or at least plainly, with the widest squares: on one line unless two
+        /// make them wider. No square is smaller than beside level names.
+        private static func best(_ leaning: [LabeledGridLayout], beside level: LabeledGridLayout, wish: CGFloat) -> LabeledGridLayout {
+            let good = leaning.filter { $0.square >= level.square && $0.row >= level.row }
+            let enough = min(good.map(degrees).max() ?? 0, wish < NameLean.bestAtSide ? wish : plainAngle)
+            let plain = good.filter { degrees($0) >= enough }, widest = plain.map(\.square).max() ?? 0
+            return plain.first { $0.square >= widest - ($0.sideLines > 1 ? 0 : leastGain) } ?? level
+        }
+
+        /// Level names at the side, on one line or two.
+        private func level(_ fonts: [CGFloat], in page: CGSize, layout: @escaping (_ font: CGFloat, _ lines: Int) -> LabeledGridLayout?) -> LabeledGridLayout? {
+            let plain = fonts.lazy.compactMap { layout($0, 1) }.first
+            let wrapped = fonts.lazy.compactMap { layout($0, 2) }
+            func lines(_ layout: LabeledGridLayout) -> CGFloat { BoardFonts.measurer(size: layout.fontSize).lineHeight * 2 }
+            // Names of several words at the side take two lines where that makes the squares wider, or keeps
+            // them all in view, in letters no smaller than on one line.
+            let clear = wrapped.first {
+                $0.fontSize >= plain?.fontSize ?? 0 && $0.row >= lines($0) + NameLean.between && $0.square >= (plain?.square ?? 0) + leastGain
+            }
+            if let clear { return clear }
+            // With less space between them only where the squares get much wider.
+            let close = wrapped.first { (page.height - $0.uprightHead) / CGFloat(items * columns) >= lines($0) }
+            guard let close, close.square > (plain?.square ?? 0) * 1.1 else { return plain }
+            return close
         }
 
         /// Every section in the page.
         func everySection(in page: CGSize) -> LabeledGridLayout {
-            let names = definition.categories.map(\.name)
+            let names = labels.contains(.titles) ? definition.categories.map(\.name) : []
             // The room beside a title of two lines, the most it can take.
             let most = title(lines: 2, size: titleSize).band
             let title = LabeledGridLayout.fitting(names, width: (page.width - most) / CGFloat(columns) - 4)
-            var layout = LabeledGridLayout(square: 0, fontSize: 0, band: Bands(side: 0, top: 0),
+            var layout = LabeledGridLayout(labels: labels, square: 0, fontSize: 0, names: Bands(side: 0, top: 0), iconBand: 0,
                                            title: self.title(lines: title.lines, size: title.size), itemCount: items, columns: columns)
             layout.square = max(1, (page.width - layout.left) / CGFloat(items * columns))
             layout.row = max(1, (page.height - layout.head) / CGFloat(items * columns))
@@ -324,13 +408,13 @@ struct LabeledGridLayout: Equatable {
 
         /// Comfortable sizes, for a grid that is larger than the page.
         func sliding(in page: CGSize) -> LabeledGridLayout {
-            var font: CGFloat = labels == .names ? min(BoardFonts.largest, usualFont * textScale) : 0
+            var font: CGFloat = labels.contains(.names) ? min(BoardFonts.largest, usualFont * textScale) : 0
             let most = min(page.width, page.height) * largestBand
-            while font > usualFont, longest(bands(font: font, square: 0)) > most { font = max(usualFont, font - 1) }
+            while font > usualFont, longest(nameBands(font: font)) > most { font = max(usualFont, font - 1) }
             // Smaller still, rather than names with hardly any squares.
             func isTight(_ square: CGFloat) -> Bool {
-                let bands = bands(font: font, square: square)
-                return page.height - titleBand - bands.top < square * 3 || page.width - titleBand - bands.side < square * 5
+                let names = nameBands(font: font), rest = titleBand + iconBand(square)
+                return page.height - rest - names.top < square * 3 || page.width - rest - names.side < square * 5
             }
             while font > leastFont, isTight(slidingSquare(font: font)) { font = max(leastFont, font - 1) }
             var square = slidingSquare(font: font)
@@ -339,7 +423,7 @@ struct LabeledGridLayout: Equatable {
             while fittingTitle(side: square * CGFloat(items), lines: 2) == nil, square < largestSquare { square += 1 }
             let side = square * CGFloat(items)
             let lines = fittingTitle(side: side, lines: 1) == nil ? 2 : 1
-            return LabeledGridLayout(square: square, fontSize: font, band: bands(font: font, square: square),
+            return LabeledGridLayout(labels: labels, square: square, fontSize: font, names: nameBands(font: font), iconBand: iconBand(square),
                                      title: title(lines: lines, size: fittingTitle(side: side, lines: lines) ?? 11),
                                      itemCount: items, columns: columns)
         }
@@ -350,56 +434,54 @@ struct LabeledGridLayout: Equatable {
             max((LabeledGridLayout.slidingSquare * iconScale).rounded(), least(font: font) + 1)
         }
 
-        private func square(_ width: CGFloat, _ layout: LabeledGridLayout) -> CGFloat {
+        private func square(_ width: CGFloat, _ layout: LabeledGridLayout, _ tile: CGFloat) -> CGFloat {
             let count = CGFloat(items * columns)
             var square = min(largestSquare, down((width - layout.left) / count))
-            guard labels == .icons else { return square }
+            guard labels.contains(.icons) else { return square }
             // Smaller squares have smaller icons, which leave more room.
             let step: CGFloat = 1 / 3
             while square + step <= largestSquare,
-                  (square + step) * count + layout.titleBand + bands(font: 0, square: square + step).side <= width { square += step }
+                  (square + step) * count + layout.titleBand + layout.names.side + iconBand(square + step, tile) <= width { square += step }
             return square
         }
 
         private func least(font: CGFloat) -> CGFloat {
-            switch labels {
-            case .none: leastSquare
-            case .icons: leastSquare * iconScale
-            case .names: max(leastSquare, BoardFonts.measurer(size: font).lineHeight)
-            }
+            max(leastSquare * (labels.contains(.icons) ? iconScale : 1), labels.contains(.names) ? BoardFonts.measurer(size: font).lineHeight : 0)
         }
 
         private func longest(_ bands: Bands) -> CGFloat { max(bands.side, bands.top) }
 
-        private func bands(font: CGFloat, square: CGFloat) -> Bands {
-            Bands(side: band(definition.rowCategories, font: font, square: square),
-                  top: band(definition.columnCategories, font: font, square: square))
+        /// The room for icons, which are no larger than the squares or than `most`.
+        private func iconBand(_ square: CGFloat, _ most: CGFloat = usualTile) -> CGFloat { labels.contains(.icons) ? min(most, square - 1) + aroundIcons : 0 }
+
+        private func nameBands(font: CGFloat) -> Bands {
+            Bands(side: nameBand(definition.rowCategories, font: font), top: nameBand(definition.columnCategories, font: font))
         }
 
-        private func band(_ categories: [Int], font: CGFloat, square: CGFloat) -> CGFloat {
-            if labels == .none { return 0 }
-            if labels == .icons { return min(usualTile, square - 1) + 6 }
+        private func nameBand(_ categories: [Int], font: CGFloat) -> CGFloat {
+            guard labels.contains(.names) else { return 0 }
             let text = BoardFonts.measurer(size: font)
             // A name of over 20 characters may be drawn a little smaller.
             let widths = categories.flatMap { definition.categories[$0].items }
                 .map { BoardTextFitting.singleLineWidth(of: $0, text: text) * ($0.count > 20 ? 0.6 : 1) }
-            return (widths.max() ?? 0).rounded(.up) + 8
+            return (widths.max() ?? 0).rounded(.up) + aroundNames
         }
 
         /// The room at the side for names of up to so many lines, with no word broken.
         private func wrappedBand(font: CGFloat, lines: Int) -> CGFloat {
             let names = definition.rowCategories.flatMap { definition.categories[$0].items }
-            return BoardTextFitting.minimalWidth(for: names, lines: lines, text: BoardFonts.measurer(size: font)) + 8
+            return BoardTextFitting.minimalWidth(for: names, lines: lines, text: BoardFonts.measurer(size: font)) + aroundNames
         }
 
         private var titleSize: CGFloat { min(BoardFonts.largest, usualFont * textScale) }
 
         private func title(lines: Int, size: CGFloat) -> (size: CGFloat, lines: Int, band: CGFloat) {
-            (size, lines, BoardFonts.measurer(size: titleSize).lineHeight * CGFloat(lines) + 2)
+            (size, lines, labels.contains(.titles) ? BoardFonts.measurer(size: titleSize).lineHeight * CGFloat(lines) + 2 : 0)
         }
 
         /// The largest size at which every title fits a section's side without breaking a word.
         private func fittingTitle(side: CGFloat, lines: Int) -> CGFloat? {
+            guard labels.contains(.titles) else { return titleSize }
             let names = (definition.rowCategories + definition.columnCategories).map { definition.categories[$0].name }
             return stride(from: titleSize, through: 11, by: -1).first { size in
                 BoardTextFitting.minimalWidth(for: names, lines: lines, text: BoardFonts.measurer(size: size)) <= side - 4

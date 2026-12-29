@@ -52,4 +52,40 @@ enum BoardTest {
         PuzzleRoom.fit(PuzzleRoomRequest(definition: definition, size: size, hasIcons: hasIcons, textScale: scale,
                                          isLargestText: isLargest), measurer: BoardFonts.measurer(size:))
     }
+
+    /// A puzzle on a phone, and what to say when a test of it fails.
+    struct NameCase {
+        let request: PuzzleRoomRequest
+        let comment: String
+        var names: [String] { request.definition.categories[0].items }
+    }
+
+    /// Names as people have them, all of 20 letters, one long name first or later, two words each, and two words once.
+    static let nameSets: [[String]] = [
+        ["Library", "Kitchen", "Lantern", "Conservatory", "Hall", "Study", "Nursery", "Garden Room"],
+        longNames,
+        ["Alexandra Montgomery", "Ben", "Cy", "Dot", "Eve", "Fay", "Gus", "Hal"],
+        ["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery", "Fay", "Gus", "Hal"],
+        ["Early Mail", "Coast Line", "Night Express", "Slow Local", "Royal Scot", "Blue Arrow", "Market Train", "Sunday Special"],
+        ["Night Mail", "Owl", "Hen", "Attic", "Bee", "Cat", "Dog", "Elk"]
+    ]
+
+    /// The sizes the names are tried in: the least, usual and most items, on small, usual and large phones.
+    static let nameCases: [NameCase] = categoryCounts.flatMap { categories in
+        [3, 5, 8].flatMap { items in
+            [phones[0], phones[2], phones[4]].flatMap { size in
+                nameSets.enumerated().map { index, names in
+                    NameCase(request: PuzzleRoomRequest(definition: definition(categories: categories, items: items, names: names), size: size,
+                                                        hasIcons: true, textScale: 1, isLargestText: false, showsTitles: true),
+                             comment: "\(categories)x\(items), \(size), names \(index)")
+                }
+            }
+        }
+    }
+
+    /// The room of the whole grid with these labels.
+    static func whole(_ request: PuzzleRoomRequest, _ room: PuzzleRoom, _ labels: WholeGridLabels) -> WholeGridRoom {
+        guard let whole = WholeGridRoom.each(request: request, room: room)[labels] else { fatalError("no room for \(labels)") }
+        return whole
+    }
 }

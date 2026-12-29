@@ -202,22 +202,29 @@ struct AppDriver {
         XCTAssertTrue(app.buttons["Whole Grid"].waitForExistence(timeout: 10), "\(section) didn't open. \(onScreen)", file: file, line: line)
     }
 
-    /// The three choices of what is beside the whole grid, in their order.
+    /// The three switches for what is beside the whole grid, in their order.
     static let labels = ["Titles", "Icons", "Names"]
 
-    /// Which of them is on.
-    var shownLabels: [String] { Self.labels.filter { app.buttons[$0].firstMatch.isSelected } }
-
-    /// Chooses what is beside the whole grid. A tap on the one that is on would go to the next.
-    func showLabels(_ wanted: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.buttons[wanted].firstMatch.waitForExistence(timeout: 10), file: file, line: line)
-        if shownLabels != [wanted] { app.buttons[wanted].firstMatch.tap() }
-        XCTAssertEqual(shownLabels, [wanted], file: file, line: line)
+    /// One of them. The system counts a switch neither as a button nor as one of its own switches.
+    func labelSwitch(_ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value IN {'On', 'Off'}", label)).firstMatch
     }
 
-    /// The first button whose label starts this way.
+    /// Which of them is on.
+    var shownLabels: [String] { Self.labels.filter { labelSwitch($0).value as? String == "On" } }
+
+    /// Turns on what is wanted beside the whole grid, and the rest off.
+    func showLabels(_ wanted: String..., file: StaticString = #filePath, line: UInt = #line) { showLabels(wanted, file: file, line: line) }
+
+    func showLabels(_ wanted: [String], file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(labelSwitch("Titles").waitForExistence(timeout: 10), file: file, line: line)
+        for label in Self.labels where shownLabels.contains(label) != wanted.contains(label) { labelSwitch(label).tap() }
+        XCTAssertEqual(shownLabels, Self.labels.filter(wanted.contains), file: file, line: line)
+    }
+
+    /// The first button whose label starts this way, or one of the three switches.
     func button(startingWith label: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        Self.labels.contains(label) ? labelSwitch(label) : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
     /// Waits until the named field has the cursor. Keys sent before that go elsewhere.

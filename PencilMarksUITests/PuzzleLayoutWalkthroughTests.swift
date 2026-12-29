@@ -28,7 +28,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.app.buttons["Highlight"].firstMatch.isHittable)
         XCTAssertGreaterThan(driver.app.buttons["Highlight"].firstMatch.frame.minY, square.frame.maxY, "at the bottom now")
         driver.tap("Whole Grid")
-        XCTAssertTrue(driver.app.buttons["Titles"].waitForExistence(timeout: 10), "the whole grid has its own choice")
+        XCTAssertTrue(driver.labelSwitch("Titles").waitForExistence(timeout: 10), "the whole grid has its own choice")
         driver.zoom(to: "People and Rooms")
         XCTAssertTrue(labels.waitForExistence(timeout: 10))
         XCTAssertEqual(labels.value as? String, "Icons")

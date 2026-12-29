@@ -22,6 +22,20 @@ enum BoardTextFitting {
         name.split(whereSeparator: \.isWhitespace).map(String.init)
     }
 
+    /// A name's lines at a width: as few as fit it, up to `most`, broken where the longest of them is shortest.
+    /// No word is broken, so one wider than the width has a line that is too long.
+    static func lines(of name: String, width: CGFloat, most: Int, text: BoardTextMeasurer) -> [String] {
+        let count = min(most, lineCount(of: name, width: width, text: text))
+        let narrowest = minimalWidth(for: [name], lines: count, text: text)
+        return words(of: name).reduce(into: []) { lines, word in
+            if let last = lines.last, lines.count == count || singleLineWidth(of: last + " " + word, text: text) <= narrowest {
+                lines[lines.count - 1] = last + " " + word
+            } else {
+                lines.append(word)
+            }
+        }
+    }
+
     /// The width of a name on one line.
     static func singleLineWidth(of name: String, text: BoardTextMeasurer) -> CGFloat {
         let widths = words(of: name).map(text.wordWidth)
@@ -54,18 +68,16 @@ enum BoardTextFitting {
     /// The narrowest width at which every name takes at most `lines` lines
     /// and no word is broken. Never narrower than the widest single word.
     static func minimalWidth(for names: [String], lines: Int, text: BoardTextMeasurer) -> CGFloat {
-        let widestWord = names.flatMap(words(of:)).map(text.wordWidth).max() ?? 0
-        let widestName = names.map { singleLineWidth(of: $0, text: text) }.max() ?? 0
-        guard lines > 1 else { return widestName.rounded(.up) }
-        // The answer is always the width of some run of neighbouring words
-        // of one name, so try those, narrowest first.
-        let candidates = names.flatMap { runWidths(of: $0, text: text) }
-            .filter { $0 >= widestWord && $0 < widestName }
-            .sorted()
-        let narrowest = candidates.first { width in
-            names.allSatisfy { lineCount(of: $0, width: width, text: text) <= lines }
-        }
-        return (narrowest ?? widestName).rounded(.up)
+        guard lines > 1 else { return (names.map { singleLineWidth(of: $0, text: text) }.max() ?? 0).rounded(.up) }
+        // What the name that needs the most needs by itself.
+        return (names.map { ownWidth(of: $0, lines: lines, text: text) }.max() ?? 0).rounded(.up)
+    }
+
+    /// The narrowest width for one name, which is always the width of some run of its neighbouring words.
+    private static func ownWidth(of name: String, lines: Int, text: BoardTextMeasurer) -> CGFloat {
+        let widestWord = words(of: name).map(text.wordWidth).max() ?? 0
+        let runs = runWidths(of: name, text: text).filter { $0 >= widestWord }.sorted()
+        return runs.first { lineCount(of: name, width: $0, text: text) <= lines } ?? singleLineWidth(of: name, text: text)
     }
 
     /// The width of every run of neighbouring words in a name.

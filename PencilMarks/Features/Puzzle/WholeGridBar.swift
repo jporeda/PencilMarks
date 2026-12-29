@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// Names and Icons for larger text, of which at most one is on.
+/// Names and Icons for larger text, each on or off.
 struct WholeGridButtons: View {
     let size: CGSize
     let isStacked: Bool
@@ -30,8 +30,8 @@ struct WholeGridLabelButton: View {
     @Binding var labels: WholeGridLabels
 
     var body: some View {
-        let isOn = labels == kind
-        Button { labels = labels.tapping(kind) } label: {
+        let isOn = labels.contains(kind)
+        Button { labels.formSymmetricDifference(kind) } label: {
             ControlLabel(title: title, symbol: symbol, isLarge: false)
                 .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)
                 .controlBackground(isOn ? PageColor.shown : PageColor.card, isLarge: false)
@@ -129,8 +129,8 @@ struct WholeGridRow: View {
     }
 
     private func button(_ title: String, _ kind: WholeGridLabels) -> some View {
-        let isOn = labels == kind
-        return Button { labels = labels.tapping(kind) } label: { word(title, isOn: isOn) }
+        let isOn = labels.contains(kind)
+        return Button { labels.formSymmetricDifference(kind) } label: { word(title, isOn: isOn) }
             .buttonStyle(ControlButtonStyle())
             .labelsAccessibility(title, isOn: isOn)
     }

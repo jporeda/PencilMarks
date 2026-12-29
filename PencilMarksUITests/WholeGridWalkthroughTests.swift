@@ -30,32 +30,52 @@ final class WholeGridWalkthroughTests: XCTestCase {
         XCTAssertFalse(driver.square("Ada, Library").exists)
     }
 
-    /// Titles, icons and names are in one control. A tap chooses one, a tap on the one that shows goes round, and the choice is remembered.
-    func testOneControlChoosesTitlesIconsOrNames() throws {
+    /// Titles, icons and names each go on and off by themselves, in any combination, and that is remembered.
+    func testTitlesIconsAndNamesGoOnAndOffByThemselves() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
         driver.tap("Whole Grid")
-        XCTAssertTrue(app.buttons["Titles"].waitForExistence(timeout: 10))
+        XCTAssertTrue(driver.labelSwitch("Titles").waitForExistence(timeout: 10))
         XCTAssertTrue(app.otherElements["Beside the grid"].exists)
         XCTAssertEqual(driver.shownLabels, ["Titles"])
-        for choice in ["Names", "Icons", "Titles"] {
-            app.buttons[choice].firstMatch.tap()
-            XCTAssertEqual(driver.shownLabels, [choice])
+        for (tapped, shown) in [("Names", ["Titles", "Names"]), ("Icons", ["Titles", "Icons", "Names"]), ("Titles", ["Icons", "Names"]),
+                                ("Names", ["Icons"]), ("Icons", [])] {
+            driver.labelSwitch(tapped).tap()
+            XCTAssertEqual(driver.shownLabels, shown, "after \(tapped)")
+            XCTAssertEqual(app.buttons["Cellar"].exists, shown.contains("Names") || shown.contains("Icons"), "\(shown)")
         }
-        for (on, next) in [("Titles", "Icons"), ("Icons", "Names"), ("Names", "Titles")] {
-            app.buttons[on].firstMatch.tap()
-            XCTAssertEqual(driver.shownLabels, [next], "after \(on)")
+        XCTAssertFalse(app.buttons["Things"].exists, "nothing beside the grid can be tapped")
+        let bare = driver.square("Ada, Library").frame
+        driver.showLabels("Titles", "Icons", "Names")
+        XCTAssertLessThan(driver.square("Ada, Library").frame.width, bare.width, "the grid has the room of what is off")
+        // They are side by side or over each other, and leave no room between them.
+        let frames = AppDriver.labels.map { driver.labelSwitch($0).frame }
+        for (one, next) in zip(frames, frames.dropFirst()) {
+            XCTAssertLessThanOrEqual(min(abs(one.maxY - next.minY), abs(one.maxX - next.minX)), 1, "\(frames)")
         }
-        // They are over each other and leave no room between them.
-        let frames = AppDriver.labels.map { app.buttons[$0].firstMatch.frame }
-        for (over, under) in zip(frames, frames.dropFirst()) { XCTAssertEqual(over.maxY, under.minY, accuracy: 1) }
-        driver.showLabels("Icons")
+        driver.showLabels("Icons", "Names")
         driver.zoom(to: "People and Cakes")
         driver.tap("Whole Grid")
-        XCTAssertTrue(app.buttons["Icons"].waitForExistence(timeout: 10))
-        XCTAssertEqual(driver.shownLabels, ["Icons"], "the choice is remembered")
-        driver.showLabels("Names")
+        XCTAssertTrue(driver.labelSwitch("Icons").waitForExistence(timeout: 10))
+        XCTAssertEqual(driver.shownLabels, ["Icons", "Names"], "the choice is remembered")
         driver.tap("Cellar")
-        XCTAssertTrue(driver.app.buttons["Edit Cellar"].waitForExistence(timeout: 10), "a name opens its category")
+        XCTAssertTrue(app.buttons["Edit Cellar"].waitForExistence(timeout: 10), "a name opens its category")
+    }
+
+    /// A tap while the grid still moves counts, on the switches and on the squares.
+    func testTapsDuringTheMovementCount() throws {
+        let driver = try AppDriver.open(.manor())
+        driver.tap("Whole Grid")
+        let square = driver.square("Ada, Library"), names = driver.labelSwitch("Names")
+        XCTAssertTrue(names.waitForExistence(timeout: 10))
+        let bare = square.frame
+        names.tap(withNumberOfTaps: 2, numberOfTouches: 1)
+        XCTAssertEqual(driver.shownLabels, ["Titles"], "on and off again")
+        XCTAssertEqual(square.frame, bare, "back where it was")
+        names.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        XCTAssertEqual(driver.shownLabels, ["Titles", "Names"], "all three taps count")
+        XCTAssertLessThan(square.frame.width, bare.width)
+        square.tap()
+        XCTAssertNotEqual(square.value as? String, "blank", "the square takes the tap where it is now")
     }
 
     /// With titles only, a title opens its category in the usual order. With names on it is no button.
@@ -88,7 +108,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(place).tap()
         XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Edit Ada"].exists)
-        driver.showLabels("Names")
+        driver.showLabels("Titles", "Names")
         XCTAssertFalse(app.buttons["Things"].exists)
     }
 
@@ -96,7 +116,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     func testAnyControlOnlyCancelsZoom() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
         driver.tap("Whole Grid")
-        driver.showLabels("Names")
+        driver.showLabels("Titles", "Names")
         driver.tap("Ada, Library")
         func frames(_ labels: [String]) -> [CGRect] { labels.map { driver.button(startingWith: $0).frame } }
         let controls = ["Matches", "Notes", "Highlight", "Undo", "What Taps Do", "Titles", "Icons", "Names", "Clue 3 done",
@@ -114,7 +134,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
             // Nothing else happened: no page, menu or other part, and the mark and the labels are as they were.
             XCTAssertTrue(app.buttons["Clues"].isSelected, control)
             XCTAssertTrue(driver.button(startingWith: clue).isHittable, control)
-            XCTAssertEqual(driver.shownLabels, ["Names"], control)
+            XCTAssertEqual(driver.shownLabels, ["Titles", "Names"], control)
             driver.check("Ada, Library", is: "cross")
         }
         // A name beside the grid too.
@@ -191,7 +211,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         let driver = try AppDriver.open(.manor())
         driver.tap("Whole Grid")
         for labels in ["Icons", "Names"] {
-            driver.showLabels(labels)
+            driver.showLabels("Titles", labels)
             for square in ["Ada, Library", "Dot, Library", "Ada, Hall", "Bell, Library"] {
                 let before = driver.square(square).value as? String
                 let frame = driver.square(square).frame
@@ -215,7 +235,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
         driver.tap("Whole Grid")
         let first = driver.square("Ada, Library"), last = driver.square("Bell, Hall")
         XCTAssertTrue(last.waitForExistence(timeout: 10))
-        for labels in ["Titles", "Icons", "Names"] {
+        for labels in [[], ["Titles"], ["Titles", "Names"], AppDriver.labels] {
             driver.showLabels(labels)
             for control in ["Clues", "Matches", "Notes", "Zoom", "Highlight", "What Taps Do", "Undo"] + AppDriver.labels {
                 let button = driver.button(startingWith: control)
@@ -229,9 +249,14 @@ final class WholeGridWalkthroughTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(frame.height, AppDriver.labels.contains(control) ? 32 : 38, control)
             }
         }
-        let zoom = driver.app.buttons["Zoom"].frame, tool = driver.app.buttons["What Taps Do"].frame, undo = driver.app.buttons["Undo"].frame
-        XCTAssertGreaterThan(zoom.width * zoom.height, tool.width * tool.height * 1.4, "Zoom is the largest")
-        XCTAssertEqual(undo.midY, tool.midY, accuracy: 1, "Undo is beside what taps do")
+        let zoom = driver.app.buttons["Zoom"].frame
+        let three = ["What Taps Do", "Undo", "Highlight"].map { driver.app.buttons[$0].frame }
+        for frame in three {
+            XCTAssertGreaterThan(zoom.width * zoom.height, frame.width * frame.height * 1.4, "Zoom is the largest")
+            XCTAssertLessThan(zoom.minY, frame.minY, "Zoom is above the three that share its old place")
+        }
+        let together = three.reduce(CGRect.null) { $0.union($1) }
+        XCTAssertLessThan(together.width * together.height, three.reduce(0) { $0 + $1.width * $1.height } * 1.15, "The three are beside each other")
     }
 
     func testTheMapOfASlidingGridOpensASection() throws {
@@ -256,7 +281,7 @@ final class WholeGridWalkthroughTests: XCTestCase {
     func testALargeWholeGridSlides() throws {
         let driver = try AppDriver.open(.large()), app = driver.app
         driver.tap("Whole Grid")
-        driver.showLabels("Names")
+        driver.showLabels("Titles", "Names")
         let before = driver.square("A3, B8").frame.minX
         driver.square("A3, B8").press(forDuration: 0.05, thenDragTo: driver.square("A3, B2"))
         XCTAssertLessThan(driver.square("A3, B8").frame.minX, before - 40, "the squares moved")
@@ -275,6 +300,6 @@ final class WholeGridWalkthroughTests: XCTestCase {
         driver.check("A2, F2", is: "cross")
         driver.tap("Whole Grid")
         XCTAssertTrue(driver.square("A2, F2").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.frame.contains(driver.square("A2, F2").frame), "the open section came into view")
+        XCTAssertTrue(app.frame.contains(driver.square("A2, F2").frame), "the open section came into view: \(driver.square("A2, F2").frame), \(driver.square("A1, B1").frame)")
     }
 }

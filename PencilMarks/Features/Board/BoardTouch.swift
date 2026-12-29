@@ -136,6 +136,8 @@ struct SquareTouchGesture: UIGestureRecognizerRepresentable {
     let scrolling: Axis.Set
     let canSlide: Bool
     let touch: BoardTouch
+    /// The squares can be slid and not marked.
+    let isOff: Bool
     let onLift: (BoardTouchTracker.Outcome) -> Void
 
     final class Coordinator {
@@ -158,7 +160,7 @@ struct SquareTouchGesture: UIGestureRecognizerRepresentable {
         let point = context.converter.localLocation
         switch recognizer.state {
         case .began:
-            context.coordinator.tracker = BoardTouchTracker(geometry: geometry, at: point, canSlide: canSlide)
+            context.coordinator.tracker = isOff ? nil : BoardTouchTracker(geometry: geometry, at: point, canSlide: canSlide)
         case .changed:
             context.coordinator.tracker?.move(to: point)
         case .ended:

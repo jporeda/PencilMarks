@@ -1,6 +1,7 @@
 // Tests for the sizes of the whole grid, with and without names or icons at its edges.
 
 import CoreGraphics
+import Foundation
 import Testing
 import UIKit
 @testable import PencilMarks
@@ -21,31 +22,43 @@ struct LabeledGridTests {
         layout.left + layout.squares.width <= width
     }
 
-    @Test func oneOrNeitherIsOn() {
-        #expect(WholeGridLabels.none.tapping(.names) == .names)
-        #expect(WholeGridLabels.names.tapping(.icons) == .icons)
-        #expect(WholeGridLabels.icons.tapping(.names) == .names)
-        #expect(WholeGridLabels.names.tapping(.names) == .none)
-        #expect(WholeGridLabels.icons.tapping(.icons) == .none)
-        #expect(WholeGridLabels(rawValue: "both") == nil)
-        // The one button for all three goes round, and what was stored before still means the same.
-        #expect(WholeGridLabels.none.next == .icons && WholeGridLabels.icons.next == .names && WholeGridLabels.names.next == .none)
-        #expect(["none", "icons", "names"].map { WholeGridLabels(rawValue: $0)?.word } == ["Titles", "Icons", "Names"])
+    @Test func eachOfTheThreeIsOnOrOffByItself() {
+        var labels: WholeGridLabels = .titles
+        for (tapped, then) in [(WholeGridLabels.names, WholeGridLabels([.titles, .names])), (.icons, [.titles, .names, .icons]),
+                               (.titles, [.names, .icons]), (.names, .icons), (.icons, [])] {
+            labels.formSymmetricDifference(tapped)
+            #expect(labels == then)
+        }
+        #expect(WholeGridLabels.each.map(\.word) == ["Titles", "Icons", "Names"])
+        #expect(Set(WholeGridLabels.combinations).count == 8)
+    }
+
+    /// What an earlier version stored goes on, and that version still finds it.
+    @Test func whatWasChosenBeforeStillShows() throws {
+        let name = "WholeGridLabels.tests", defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(WholeGridLabels.atFirst(in: defaults) == .titles)
+        for (word, labels) in [("none", WholeGridLabels.titles), ("icons", [.titles, .icons]), ("names", [.titles, .names]), ("other", .titles)] {
+            defaults.set(word, forKey: WholeGridLabels.earlierKey)
+            #expect(WholeGridLabels.atFirst(in: defaults) == labels)
+        }
+        #expect(WholeGridLabels.key != WholeGridLabels.earlierKey, "a number there would mean nothing to the earlier version")
+        #expect(WholeGridLabels(rawValue: 12) == .names, "what a later version adds is left out")
     }
 
     @Test func usualGridsFitAndTheLargestSlides() {
-        for labels in [WholeGridLabels.none, .names, .icons] {
+        for labels in WholeGridLabels.combinations {
             for width in [CGFloat(358), 370] {
                 #expect(fits(layout(3, 3, labels, width: width), width))
                 #expect(fits(layout(4, 5, labels, width: width), width))
                 #expect(!fits(layout(6, 8, labels, width: width), width))
             }
         }
-        #expect(layout(4, 5, .names).fontSize == 13)
+        #expect(layout(4, 5, [.titles, .names]).fontSize == 13)
     }
 
     @Test func everySquareCanBeTapped() {
-        for labels in [WholeGridLabels.none, .names, .icons] {
+        for labels in WholeGridLabels.combinations {
             for categories in BoardTest.categoryCounts {
                 for items in BoardTest.itemCounts {
                     #expect(layout(categories, items, labels, width: 343).square >= LabeledGridLayout.leastSquare)
@@ -61,11 +74,11 @@ struct LabeledGridTests {
         for definition in definitions {
             for size in [CGSize(width: 375, height: 640), CGSize(width: 390, height: 719), CGSize(width: 402, height: 734)] {
                 for (scale, isLargest) in [(CGFloat(1), false), (1.35, false), (3.2, true)] {
-                    for labels in [WholeGridLabels.none, .names, .icons] {
+                    for labels in WholeGridLabels.combinations {
                         let room = BoardTest.room(definition, size, scale: scale, isLargest: isLargest)
                         let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true,
                                                         textScale: scale, isLargestText: isLargest)
-                        let whole = WholeGridRoom(request: request, room: room, labels: labels)
+                        let whole = BoardTest.whole(request, room, labels)
                         let view = whole.grid.view(in: whole.most)
                         let comment: Comment = "\(definition.categories.count) at \(size), \(scale), \(labels)"
                         #expect(view.width >= whole.grid.square * 5, comment)
@@ -77,7 +90,7 @@ struct LabeledGridTests {
         let request = PuzzleRoomRequest(definition: definitions[0], size: CGSize(width: 390, height: 719), hasIcons: true,
                                         textScale: 1, isLargestText: false)
         let room = BoardTest.room(definitions[0], request.size)
-        let whole = WholeGridRoom(request: request, room: room, labels: .names)
+        let whole = BoardTest.whole(request, room, [.titles, .names])
         #expect(whole.grid.view(in: whole.most) == whole.grid.squares, "4 x 5 is wholly in view")
     }
 
@@ -86,15 +99,15 @@ struct LabeledGridTests {
             for (categories, items) in [(3, 3), (4, 5), (5, 5), (6, 8)] {
                 for width in [CGFloat(343), 358, 370] {
                     for scale in [CGFloat(1), 1.5, 3.2] {
-                        let layout = layout(categories, items, .names, width: width, scale: scale, names: names)
+                        let layout = layout(categories, items, [.titles, .names], width: width, scale: scale, names: names)
                         let text = BoardFonts.measurer(size: layout.fontSize)
                         let comment: Comment = "\(categories)x\(items) at \(width), text \(scale)"
                         #expect(layout.fontSize >= 11, comment)
                         #expect(layout.square >= text.lineHeight, comment)
                         #expect(layout.band.side < width / 2 || fits(layout, width), comment)
                         for name in names.prefix(items) {
-                            #expect(BoardTextFitting.singleLineWidth(of: name, text: text) + 8 <= layout.band.top, comment)
-                            #expect(BoardTextFitting.lineCount(of: name, width: layout.band.side - 8, text: text) <= layout.sideLines, comment)
+                            #expect(BoardTextFitting.singleLineWidth(of: name, text: text) <= layout.lean?.length ?? 0, comment)
+                            #expect(BoardTextFitting.lineCount(of: name, width: layout.sideLean?.length ?? layout.band.side - 8, text: text) <= layout.sideLines, comment)
                             #expect(layout.row >= text.lineHeight * CGFloat(layout.sideLines) - 0.5, comment)
                         }
                         let title = BoardFonts.measurer(size: layout.titleSize)
@@ -113,10 +126,9 @@ struct LabeledGridTests {
             let size = CGSize(width: 402, height: 734)
             let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true, textScale: scale,
                                             isLargestText: isLargest)
-            return WholeGridRoom(request: request,
-                                 room: BoardTest.room(definition, size, scale: scale, isLargest: isLargest), labels: labels)
+            return BoardTest.whole(request, BoardTest.room(definition, size, scale: scale, isLargest: isLargest), labels)
         }
-        for labels in [WholeGridLabels.none, .names, .icons] {
+        for labels in WholeGridLabels.combinations {
             #expect(whole(6, 8, labels).place == .panel(WholeGridPanel(width: 386, hasLabelsAtRight: false)))
             let large = whole(6, 8, labels), view = large.grid.view(in: large.most)
             #expect(large.most.width - large.grid.left - view.width < 6 && large.most.height - large.grid.head - view.height < 6,
@@ -154,7 +166,7 @@ struct LabeledGridTests {
     }
 
     @Test func aSlideNeverEndsInTheEmptyCorner() {
-        let layout = layout(6, 8, .names)
+        let layout = layout(6, 8, [.titles, .names])
         let part = layout.part, view = part
         let kept = CGPoint(x: part.width, y: part.height * 2)
         #expect(layout.offsetOnSections(kept, view: view) == kept)
@@ -168,7 +180,7 @@ struct LabeledGridTests {
 
     /// Where two sections are in view each way, at most one of the four places is empty.
     @Test func aSlideStopsEarlierWhereMoreIsInView() {
-        let layout = layout(6, 8, .none)
+        let layout = layout(6, 8, .titles)
         let part = layout.part, view = CGSize(width: part.width * 2, height: part.height * 2)
         let end = layout.offsetOnSections(CGPoint(x: part.width * 2, y: part.height * 2), view: view)
         #expect(abs(end.x / part.width + end.y / part.height - 3) < 0.01)
@@ -176,7 +188,7 @@ struct LabeledGridTests {
 
     /// One map at a time, in the empty place that shows most.
     @Test func theMapIsInTheEmptyPlaceMostInView() {
-        let layout = layout(6, 8, .none)
+        let layout = layout(6, 8, .titles)
         let part = layout.part, view = CGSize(width: part.width * 1.9, height: part.height * 1.9)
         #expect(layout.mapRow(at: .zero, view: view) == nil, "nothing is empty at the first sections")
         #expect(layout.mapRow(at: CGPoint(x: part.width, y: part.height * 2), view: view) == 3)
@@ -199,7 +211,7 @@ struct LabeledGridTests {
     }
 
     @Test func aSlideEndsBetweenSquares() {
-        let layout = layout(6, 8, .icons)
+        let layout = layout(6, 8, [.titles, .icons])
         let place = layout.wholeSquares(CGPoint(x: layout.square * 2.4, y: layout.row * 3.6))
         #expect(abs(place.x - layout.square * 2) < 0.01 && abs(place.y - layout.row * 4) < 0.01)
     }
@@ -208,7 +220,7 @@ struct LabeledGridTests {
     @Test func onlyWholeSquaresAreInView() {
         for width in [CGFloat(343), 358, 370] {
             let room = CGSize(width: width, height: 401)
-            let layout = layout(6, 8, .names, width: width)
+            let layout = layout(6, 8, [.titles, .names], width: width)
             let view = layout.view(in: room)
             #expect(view.width.isMultiple(of: layout.square))
             #expect(view.height.isMultiple(of: layout.row))
@@ -222,7 +234,7 @@ struct LabeledGridTests {
             PuzzleCategory(name: "Rooms", items: ["Hall", "Attic", "Cellar"]),
             PuzzleCategory(name: "Cakes", items: ["Plum", "Lemon", "Cherry"])
         ])
-        let layout = LabeledGridLayout(definition: definition, labels: .names, page: CGSize(width: 370, height: 450),
+        let layout = LabeledGridLayout(definition: definition, labels: [.titles, .names], page: CGSize(width: 370, height: 450),
                                        textScale: 1)
         #expect(layout.band.top < layout.band.side)
     }
@@ -236,10 +248,10 @@ struct LabeledGridTests {
             PuzzleCategory(name: "Things", items: ["Lantern", "Rope", "Book", "Key", "Vase"])
         ])
         for (width, height) in [(CGFloat(374), CGFloat(560)), (386, 570)] {
-            let layout = LabeledGridLayout(definition: definition, labels: .names, page: CGSize(width: width, height: height), textScale: 1)
+            let layout = LabeledGridLayout(definition: definition, labels: [.titles, .names], page: CGSize(width: width, height: height), textScale: 1)
             #expect(layout.sideLines == 2 && layout.square >= 16.5, "\(layout.square) at \(width)")
         }
-        let low = LabeledGridLayout(definition: definition, labels: .names, page: CGSize(width: 374, height: 400), textScale: 1)
+        let low = LabeledGridLayout(definition: definition, labels: [.titles, .names], page: CGSize(width: 374, height: 400), textScale: 1)
         #expect(low.sideLines == 1, "two lines need higher rows")
     }
 

@@ -11,30 +11,42 @@ struct WholeGridControls: View {
     let size: CGSize
     let choice: SectionChoice
     let undone: UndoNotice
+    /// The buttons glide when these change too.
+    let angles: NameAngles
     @Binding var labels: WholeGridLabels
     @Binding var tab: PuzzleTab
 
+    /// Every control is off, for another reason than choosing a section.
+    @Environment(\.areControlsOff) private var isOff
+
+    private struct Change: Equatable {
+        var labels: WholeGridLabels
+        var angles: NameAngles
+    }
+
     var body: some View {
         let buttons = WholeGridCorner.buttons(in: slots), words = SmallWords.each(of: buttons)
+        // Placed from the bottom right, which stays where it is.
         ZStack(alignment: .topLeading) {
             Color.clear.allowsHitTesting(false)
             ForEach(buttons) { slot in
-                Group {
+                let place = slot.frame.offsetBy(dx: -size.width, dy: -size.height)
+                MovingSlot(place, words: slot.control == .zoom ? nil : words[slot.control]) { size in
                     if slot.control == .zoom {
-                        ChooseSectionButton(choice: choice, size: slot.frame.size)
+                        ChooseSectionButton(choice: choice, size: size).disabled(isOff)
                     } else {
-                        button(slot.control, size: slot.frame.size)
-                            .environment(\.smallWords, words[slot.control])
-                            .disabled(choice.isOn)
+                        button(slot.control, size: size)
+                            .disabled(choice.isOn || isOff)
                             .overlay { ChoiceCover(choice: choice) }
                     }
                 }
-                .frame(width: slot.frame.width, height: slot.frame.height)
-                .offset(x: slot.frame.minX, y: slot.frame.minY)
+                // Each glides to its new place when the labels change.
+                .modifier(MovesWithGrid(value: Change(labels: labels, angles: angles), place: place))
             }
         }
-        .environment(\.areControlsOff, choice.isOn)
-        .frame(width: size.width, height: size.height)
+        .environment(\.areControlsOff, choice.isOn || isOff)
+        .frame(width: 0, height: 0, alignment: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .bottomTrailing)
         .accessibilityElement(children: .contain)
     }
 
@@ -47,7 +59,7 @@ struct WholeGridControls: View {
         case .highlight: HighlightButton(session: session, isLarge: false)
         case .undo: UndoButton(session: session, undone: undone)
         case .tool: ToolMenu(session: session, isLarge: false)
-        case .labels: WholeGridLabelsSelect(labels: $labels, size: size)
+        case .labels: WholeGridLabelsToggles(labels: $labels, size: size)
         case .category, .crossOut, .zoom: EmptyView()
         }
     }
@@ -61,18 +73,21 @@ struct ChooseSectionButton: View {
 
     /// Where the button is, for the second tap of a double tap.
     @State private var place = CGRect.zero
+    @Environment(\.restingPlace) private var restingPlace
+    @Environment(\.areControlsOff) private var areControlsOff
 
-    private var isNarrow: Bool { size.width < 120 }
+    /// 0 for a narrow button and 1 for a wide one. In between it changes little by little, as the button does.
+    private var wideness: CGFloat { min(1, max(0, (size.width - 110) / 20)) }
 
     var body: some View {
-        let isOn = choice.isOn
+        let isOn = choice.isOn, isOff = areControlsOff && !isOn
         Button { if isOn { choice.cancel(from: place) } else { choice.start(from: place) } } label: {
             Group { if isOn { choosing } else { zoom } }
-                .padding(3)
+                .padding(ZoomWords.around)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .foregroundStyle(isOn ? Color.white : PageColor.link)
-                .background(isOn ? PageColor.solid : PageColor.card, in: .rect(cornerRadius: 10))
-                .contentShape(Rectangle())
+                .foregroundStyle(isOn ? Color.white : isOff ? PageColor.off : PageColor.link)
+                .background(isOn ? PageColor.solid : isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: 10))
+                .contentShape(RestingShape(place: restingPlace))
         }
         .buttonStyle(ControlButtonStyle())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SectionChoice.space)) } action: { place = $0 }
@@ -85,51 +100,37 @@ struct ChooseSectionButton: View {
     private var zoom: some View {
         ViewThatFits {
             VStack(spacing: 2) {
-                Image(systemName: "plus.magnifyingglass").font(.system(size: isNarrow ? 27 : 32, weight: .semibold))
-                word("Zoom", size: isNarrow ? 17 : 20)
+                Image(systemName: "plus.magnifyingglass").font(.system(size: 27 + 5 * wideness, weight: .semibold))
+                word("Zoom", size: 17 + 3 * wideness)
             }
             HStack(spacing: 8) {
                 Image(systemName: "plus.magnifyingglass").font(.system(size: 24, weight: .semibold))
                 word("Zoom", size: 20)
             }
-            word("Zoom", size: 17)
+            // The narrowest, with long names in many categories.
+            VStack(spacing: 2) {
+                Image(systemName: "plus.magnifyingglass").font(.system(size: 22, weight: .semibold))
+                word("Zoom", size: 13)
+            }
+            word("Zoom", size: 13)
         }
     }
 
-    /// In the largest form there is room for, wide or high.
     private var choosing: some View {
-        ViewThatFits {
-            VStack(spacing: 7) {
-                word("Tap a section", size: 20)
-                pill(size: 15, height: 28)
+        let words = ZoomWords(button: size)
+        let layout = words.isBeside ? AnyLayout(HStackLayout(spacing: words.gap)) : AnyLayout(VStackLayout(spacing: words.gap))
+        return layout {
+            VStack(spacing: 0) {
+                ForEach(words.lines, id: \.self) { Text($0).font(Font(words.font)).lineLimit(1).fixedSize() }
             }
-            VStack(spacing: 6) {
-                VStack(spacing: 0) {
-                    word("Tap a", size: 17)
-                    word("section", size: 17)
-                }
-                pill(size: 14, height: 24)
-            }
-            HStack(spacing: 10) {
-                word("Tap a section", size: 17)
-                pill(size: 15, height: 28)
-            }
-            VStack(spacing: 2) {
-                word("Tap a section", size: 14)
-                pill(size: 12, height: 17)
-            }
+            Text(ZoomWords.cancel).font(Font(words.cancelFont)).lineLimit(1).fixedSize()
+                .foregroundStyle(PageColor.solid)
+                .frame(width: words.pill.width, height: words.pill.height)
+                .background(.white, in: .capsule)
         }
     }
 
     private func word(_ text: String, size: CGFloat) -> some View {
         Text(text).font(.system(size: size, weight: .semibold)).lineLimit(1).fixedSize()
-    }
-
-    private func pill(size: CGFloat, height: CGFloat) -> some View {
-        word("Cancel", size: size)
-            .foregroundStyle(PageColor.solid)
-            .padding(.horizontal, 12)
-            .frame(height: height)
-            .background(.white, in: .capsule)
     }
 }

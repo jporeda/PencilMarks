@@ -11,6 +11,7 @@ struct SectionArrow: View {
     /// The section the arrow goes on from.
     let from: GridBlock
     let onMove: (GridBlock) -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         let next = definition.section(direction, of: from)
@@ -18,7 +19,7 @@ struct SectionArrow: View {
             Image(systemName: direction.symbol)
                 .font(.system(size: 20, weight: .bold))
                 // An arrow that is off is still a button, so its place doesn't look empty.
-                .foregroundStyle(next == nil ? PageColor.quietText : PageColor.link)
+                .foregroundStyle(next == nil ? PageColor.quietText : isOff ? PageColor.off : PageColor.link)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .controlBackground(PageColor.card, isLarge: false)
         }

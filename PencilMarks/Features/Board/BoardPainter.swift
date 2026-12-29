@@ -20,12 +20,14 @@ struct BoardPicture {
 enum BoardPainter {
     static let thinLine: CGFloat = 1
     static let thickLine: CGFloat = 2
-    /// Below this the lines are thinner, so that the marks stand out.
-    private static let smallSquare: CGFloat = 12
+    /// Up to this the lines are thinner, so that the marks stand out. From there they get thicker little by little.
+    private static let smallSquare: CGFloat = 10
     private static let outlineLine: CGFloat = 2.5
 
-    static func draw(_ geometry: BoardGeometry, _ picture: BoardPicture, in context: inout GraphicsContext) {
-        for block in geometry.blocks {
+    /// `visible` is the part of the squares that shows. Sections outside it are left out.
+    static func draw(_ geometry: BoardGeometry, _ picture: BoardPicture, in context: inout GraphicsContext, visible: CGRect = .infinite) {
+        let blocks = geometry.blocks.filter { geometry.frame(of: $0).map(visible.intersects) ?? false }
+        for block in blocks {
             guard let frame = geometry.frame(of: block) else { continue }
             context.fill(Path(frame), with: .color(BoardColor.paper))
             eachSquare(of: block, geometry) { address, square in
@@ -33,9 +35,9 @@ enum BoardPainter {
                 drawMark(picture.evaluation.mark(at: address), in: square, context: &context)
             }
             context.stroke(lines(in: frame, geometry), with: .color(BoardColor.line),
-                           lineWidth: min(geometry.square.width, geometry.square.height) < smallSquare ? thinLine / 2 : thinLine)
+                           lineWidth: thinLine * min(1, max(0.5, 0.5 + (min(geometry.square.width, geometry.square.height) - smallSquare) / 4)))
         }
-        for block in geometry.blocks {
+        for block in blocks {
             guard let frame = geometry.frame(of: block) else { continue }
             context.stroke(Path(frame), with: .color(.primary), lineWidth: thickLine)
         }

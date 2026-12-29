@@ -21,6 +21,7 @@ struct GridPuzzleScreen: View {
     @State private var page: PuzzlePage?
     /// Whether a section of the whole grid is being chosen, which turns off the title bar's buttons too.
     @State private var choice = SectionChoice()
+    @State private var nameAngles = NameAnglesChoice()
     @State private var width: CGFloat = 390
     @State private var isEditingNames = false
     @State private var isSeriesShown = false
@@ -32,15 +33,18 @@ struct GridPuzzleScreen: View {
         VStack(spacing: 0) {
             // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
             if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
-            PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, choice: choice, opensNotes: opensNotes)
+            PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, choice: choice,
+                            nameAngles: nameAngles, opensNotes: opensNotes)
         }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarRole(.editor)
+            // Back closes the panel first, with a button of the screen's own.
+            .navigationBarBackButtonHidden(nameAngles.isOn)
             .toolbar {
                 PuzzleToolbar(session: session, screenWidth: width, isLargestText: typeSize.isAccessibilitySize,
-                              isInSeries: puzzle.seriesID != nil, choice: choice,
+                              isInSeries: puzzle.seriesID != nil, choice: choice, nameAngles: nameAngles,
                               onHelp: { page = .help }, onEditNames: { isEditingNames = true },
                               onSeries: { isSeriesShown = true }, onOrganize: { isOrganizing = true },
                               onRestart: { isConfirmingRestart = true })
@@ -81,6 +85,7 @@ private struct PuzzleToolbar: ToolbarContent {
     let isLargestText: Bool
     let isInSeries: Bool
     let choice: SectionChoice
+    let nameAngles: NameAnglesChoice
     let onHelp: () -> Void
     let onEditNames: () -> Void
     let onSeries: () -> Void
@@ -89,6 +94,11 @@ private struct PuzzleToolbar: ToolbarContent {
     let onRestart: () -> Void
 
     var body: some ToolbarContent {
+        if nameAngles.isOn {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward", action: nameAngles.close).accessibilityHint("Closes Name Angles")
+            }
+        }
         if #available(iOS 26.0, *) {
             ToolbarItem(placement: .topBarLeading) { title }
                 .sharedBackgroundVisibility(.hidden)
@@ -97,8 +107,9 @@ private struct PuzzleToolbar: ToolbarContent {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button { if choice.holdsTitleBar { choice.cancel() } else { onHelp() } } label: {
-                PuzzleHelpLabel(isLargestText: isLargestText, isOff: choice.isOn)
+                PuzzleHelpLabel(isLargestText: isLargestText, isOff: choice.isOn || nameAngles.isOn)
             }
+            .disabled(nameAngles.isOn)
             .accessibilityLabel("Help")
             .accessibilityHint(choice.isOn ? "Cancels Zoom" : "")
         }
@@ -109,7 +120,7 @@ private struct PuzzleToolbar: ToolbarContent {
                     .tint(choice.isOn ? PageColor.off : nil)
                     .accessibilityHint("Cancels Zoom")
             } else {
-                menu
+                menu.disabled(nameAngles.isOn)
             }
         }
     }
@@ -126,6 +137,8 @@ private struct PuzzleToolbar: ToolbarContent {
             Button(isInSeries ? "Change Series" : "Add to a Series", systemImage: "square.stack", action: onSeries)
                 .disabled(isLocked)
             Button(isInSeries ? "Folder and Tags" : "Tags", systemImage: "tag", action: onOrganize)
+            // The largest text sizes have their own room for names.
+            if !isLargestText { Button("Name Angles", systemImage: "angle", action: nameAngles.open) }
             Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
                    systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                 session.setFinished(!session.isFinished)

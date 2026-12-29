@@ -27,6 +27,7 @@ struct HelpPage: View {
                     heading("While You Play").padding(.top, 8)
                     HelpSwitches(session: session)
                     Text("Tip: slide along a row to cross out several.").quietText()
+                    Text("Tip: Name Angles in the More menu changes how far the names beside the grid lean.").quietText()
                 }
                 .padding(16)
             }

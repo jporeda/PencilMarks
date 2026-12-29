@@ -56,18 +56,23 @@ struct ControlPanel: View {
         GeometryReader { proxy in
             let count = 2 + (titles == nil ? 0 : 1) + (hasHighlight ? 1 : 0) + (isWholeGrid ? 1 : 0)
             let place = ControlPanelMetrics.place(width: proxy.size.width, columns: count)
-            HStack(spacing: ControlPanelMetrics.gap) {
-                Group {
+            let words = SmallWords(buttons: [.labels, .undo, .highlight].map { ($0, place) }, leastRead: 0)
+            let size = CGSize(width: place, height: proxy.size.height)
+            ZStack(alignment: .topLeading) {
+                RowSlot(index: 0, count: count, size: size, words: .own(.tool, width: place)) {
                     ToolMenu(session: session, isLarge: false)
-                    // With sections it is in their bar.
-                    if isWholeGrid { UndoButton(session: session, undone: undone) }
-                    empty
-                    if let titles { TitlesButton(titles: titles) }
-                    if hasHighlight { HighlightButton(session: session, isLarge: false) }
                 }
-                .frame(width: place)
+                // With sections it is in their bar.
+                if isWholeGrid {
+                    RowSlot(index: 1, count: count, size: size, words: words) { UndoButton(session: session, undone: undone) }
+                }
+                if let titles {
+                    RowSlot(index: count - (hasHighlight ? 2 : 1), count: count, size: size, words: words) { TitlesButton(titles: titles) }
+                }
+                if hasHighlight {
+                    RowSlot(index: count - 1, count: count, size: size, words: words) { HighlightButton(session: session, isLarge: false) }
+                }
             }
-            .environment(\.smallWords, SmallWords(buttons: WholeGridCorner.Control.allCases.map { ($0, place) }))
         }
     }
 
@@ -86,6 +91,22 @@ struct ControlPanel: View {
         }
         .buttonStyle(ControlButtonStyle())
         .accessibilityHint("Shows every section")
+    }
+}
+
+/// One of the places beside the arrows. The buttons there move when Highlight comes from the grid's corner or goes there.
+private struct RowSlot<Content: View>: View {
+    let index: Int
+    /// How many places there are.
+    let count: Int
+    let size: CGSize
+    let words: SmallWords
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        MovingSlot(CGRect(origin: CGPoint(x: (size.width + ControlPanelMetrics.gap) * CGFloat(index), y: 0), size: size), words: words) { _ in content() }
+            .modifier(MovesWithGrid(value: count))
+            .fadesWithGrid()
     }
 }
 

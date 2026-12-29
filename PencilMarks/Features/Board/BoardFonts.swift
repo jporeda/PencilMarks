@@ -2,6 +2,7 @@
 // out for a name is the room it takes.
 
 import SwiftUI
+import Synchronization
 import UIKit
 
 /// The sizes of the names beside the squares, down the side and across the top.
@@ -30,9 +31,36 @@ struct BoardFonts: Equatable {
     /// Measurements of a font for `BoardTextFitting`.
     static func measurer(for font: UIFont) -> BoardTextMeasurer {
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        return BoardTextMeasurer(
-            lineHeight: (font.lineHeight + max(0, font.leading)).rounded(.up),
-            spaceWidth: (" " as NSString).size(withAttributes: attributes).width,
-            wordWidth: { ($0 as NSString).size(withAttributes: attributes).width })
+        let widths = WordWidths.of(font)
+        func width(_ word: String) -> CGFloat { widths.width(of: word) { ($0 as NSString).size(withAttributes: attributes).width } }
+        return BoardTextMeasurer(lineHeight: (font.lineHeight + max(0, font.leading)).rounded(.up), spaceWidth: width(" "), wordWidth: width)
+    }
+}
+
+/// The widths of words in one font, kept once measured. Choosing the sizes of a grid asks for the same few
+/// words many hundreds of times, and measuring them is nearly all of that work.
+private final class WordWidths: Sendable {
+    private let known = Mutex<[String: CGFloat]>([:])
+    private static let fonts = Mutex<[UIFont: WordWidths]>([:])
+    /// Far more than the names of one puzzle. Past it everything is measured again.
+    private static let most = 2000
+
+    static func of(_ font: UIFont) -> WordWidths {
+        fonts.withLock { fonts in
+            if let widths = fonts[font] { return widths }
+            let widths = WordWidths()
+            fonts[font] = widths
+            return widths
+        }
+    }
+
+    func width(of word: String, measured: (String) -> CGFloat) -> CGFloat {
+        if let width = known.withLock({ $0[word] }) { return width }
+        let width = measured(word)
+        known.withLock { known in
+            if known.count >= Self.most { known.removeAll() }
+            known[word] = width
+        }
+        return width
     }
 }

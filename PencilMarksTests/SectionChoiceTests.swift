@@ -17,7 +17,8 @@ struct SectionChoiceTests {
 
     private func targets(_ layout: LabeledGridLayout, hasNames: Bool) -> SectionTargets {
         SectionTargets(geometry: layout.geometry(of: definition), squares: CGPoint(x: layout.left, y: layout.head),
-                       titleBand: layout.titleBand, hasNames: hasNames, hasTitleButtons: !hasNames)
+                       titleBand: layout.titleBand, hasNames: hasNames, hasTitleButtons: !hasNames,
+                       slope: layout.lean?.slope ?? 0, sideSlope: layout.sideLean?.slope ?? 0)
     }
 
     // MARK: The mode
@@ -64,7 +65,7 @@ struct SectionChoiceTests {
     // MARK: Taps
 
     @Test func everySectionTakesItsTaps() throws {
-        for (layout, hasNames) in [(LabeledGridLayout.everySection(of: definition, page: page), false), (layout(.names), true)] {
+        for (layout, hasNames) in [(LabeledGridLayout.everySection(of: definition, page: page), false), (layout([.titles, .names]), true)] {
             let targets = targets(layout, hasNames: hasNames)
             for section in definition.blocks {
                 let box = try #require(targets.button(of: section))
@@ -76,7 +77,7 @@ struct SectionChoiceTests {
     }
 
     @Test func aTapJustBesideASectionCountsButNotOnAName() throws {
-        let bare = layout(.none), named = layout(.names)
+        let bare = layout(.titles), named = layout([.titles, .names])
         let first = definition.blocks[0]
         #expect(targets(bare, hasNames: false).target(at: CGPoint(x: bare.left - 6, y: bare.head + 40)) == .section(first), "on a title")
         let besideNames = targets(named, hasNames: true)
@@ -91,12 +92,12 @@ struct SectionChoiceTests {
 
     /// Titles that are buttons end the choosing, but just beside a section the tap means the section.
     @Test func aTapOnATitleOnlyCancels() {
-        let bare = layout(.none), targets = targets(bare, hasNames: false)
+        let bare = layout(.titles), targets = targets(bare, hasNames: false)
         #expect(targets.target(at: CGPoint(x: 2, y: bare.head + 40)) == .name, "the side")
         #expect(targets.target(at: CGPoint(x: bare.left + 40, y: 2)) == .name, "the top")
         #expect(targets.target(at: CGPoint(x: bare.left - 5, y: bare.head + 40)) == .section(definition.blocks[0]))
         #expect(targets.target(at: CGPoint(x: 1, y: 1)) == .nothing, "between the bands")
-        let named = layout(.names)
+        let named = layout([.titles, .names])
         #expect(self.targets(named, hasNames: true).target(at: CGPoint(x: 2, y: named.head + 40)) == .nothing, "no button with names on")
     }
 
@@ -109,7 +110,7 @@ struct SectionChoiceTests {
         #expect((0...3).map { target($0, offset: 100) } == [nil, [0, 100], [100, 200], [200, 250]])
         #expect(target(0, offset: 60) == [0, 40])
         // The buttons end where the squares begin.
-        let bare = layout(.none)
+        let bare = layout(.titles)
         #expect(bare.left == bare.titleBand && bare.head == bare.titleBand)
     }
 
@@ -175,7 +176,7 @@ struct SectionChoiceTests {
     /// The same square is at the top left whichever labels are on.
     @Test func theFirstSquareStaysWhenTheLabelsChange() {
         let first = CGPoint(x: 5, y: 9)
-        for labels in WholeGridLabels.allCases {
+        for labels in WholeGridLabels.combinations {
             let layout = layout(labels), view = layout.view(in: page)
             #expect(layout.firstSquare(at: layout.offset(ofFirst: first, view: view)) == first, "\(labels)")
             let end = layout.offset(ofFirst: CGPoint(x: 49, y: 49), view: view)

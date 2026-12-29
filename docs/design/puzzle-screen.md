@@ -29,7 +29,7 @@ From top to bottom (`PuzzleWorkspace`): the clue box (`ClueBox`), the section ba
 `PuzzleRoom` works out the sizes.
 
 **Title bar** (`GridPuzzleScreen`): Back, the puzzle's name on up to two lines (`PuzzleTitle`), Help, and a "More"
-menu: Edit Names, Add to a Series or Change Series, Folder and Tags (only Tags without a series), Mark as
+menu: Edit Names, Add to a Series or Change Series, Folder and Tags (only Tags without a series), Name Angles, Mark as
 Finished or In Progress, Restart Puzzle. Restart asks first; it clears the marks and sets the clues to not done,
 and keeps the notes.
 
@@ -72,7 +72,31 @@ smaller letters or two lines, and never makes the bar higher.
 with fewer than 5 items. Free height makes the rows taller: up to as high as wide before the section bar gets any, up to twice its height, and then the rest.
 
 **Names.** Measured over the whole puzzle, so nothing shifts from one section to the next. At the side 15 pt, on up to two
-lines and at most half the width; at the top 13 pt, all turned when one doesn't fit level.
+lines and at most half the width, or on one where the squares have no use for the room. At the top 13 pt, all turned when one doesn't fit level.
+
+**Leaning names** (`NameLean`), in both grids. Names over the columns that can't be level lean 30 degrees to the left from upright.
+Names beside the rows lean up to 45 degrees from level, their beginning higher than their end, and give the width they save to the squares.
+All of them read towards the squares, and each ends in the middle of its own column or row. Lines of one name are beside each other and all end at the squares.
+- The strip that is tinted and takes taps is the column or row carried on along the lean. No strip lies over another, also not in the corner,
+  which the first names of both edges reach over.
+- They lean less where a name would touch its neighbor or leave the corner. All names of one edge have one angle.
+- At the side one line or two are used, whichever makes the squares wider, and one where that is the same. No square is ever smaller than with level
+  names. Letters are only smaller, down to 11 pt, where names could otherwise not lean at least 20 degrees, or
+  as far as without titles and icons.
+- On the whole grid the angle is decided once for a puzzle: as far as names lean by themselves, or a little less where that makes it the same with
+  titles and icons too. Names lean less with those on only where rows under about 32 pt are too low for two lines.
+- With one section names stay level where leaning gains no width, as with few items, where the squares are as wide as they get.
+- An icon beside a leaning name stands upright at the squares. Category titles stay straight.
+
+**Name Angles** (`NameAnglesPanel`), in the More menu, but not at the largest text sizes. A panel in the clue box's place, and over nothing
+else, with a slider for the top names (0 degrees is upright) and one for the side names (0 is level), "Best" and "Done".
+- The grid follows the finger at once, without the switches' movement. "Best" moves it.
+- A slider goes to 60 degrees, or ends at the largest angle there is room for in this grid (`NameAngleLimits`). An angle that was chosen for the
+  other edge is kept, and one that wasn't gives way. Names that fit level over their columns have no angle: the slider is off and says "Level".
+- One pair of angles counts for both views of every puzzle and is remembered on the device. Each grid uses the nearest there is room for. "Best"
+  forgets them, so later defaults reach those who chose none.
+- Meanwhile the names show, whatever is switched on. The grid can be slid and not marked, every other control is gray, and Back closes the
+  panel. VoiceOver changes an angle by 5 degrees.
 
 **When room is short,** in this order: the clue box and bars get smaller, icons beside the names go, the names shrink to
 13 pt, and last the squares scroll under names that stay, with a row cut near its middle to show there is more.
@@ -124,38 +148,46 @@ The two empty places keep their size until the owner decides what goes there. A 
 It takes the place of the section and the section bar, on the same screen and with the same clue box, so the clue is still there
 and marking works the same (`LabeledGrid`, `LabeledGridLayout`).
 
-- It takes all the height under the clue box, so squares are higher than wide. Category titles always show.
-- One control chooses what is beside the grid: Titles, Icons or Names, always with the titles (`WholeGridLabelsSelect`). All three are
-  in view, with the one that shows filled. A tap chooses one, and a tap on the one that shows goes to the next. They are side by side
-  where the control is wider than high, and otherwise over each other, and all of it takes taps. Where the words would be under 8 pt there are
-  only symbols. It starts with titles only, and the choice is remembered for every puzzle.
-  Names at the side take two lines where that makes the squares clearly wider. When the squares change size, the same one stays at the top left.
+- It takes all the height under the clue box, so squares are higher than wide. 
+- Three switches in one control choose what is beside the grid: Titles, Icons and Names (`WholeGridLabelsToggles`). Each goes on and off by itself, so all
+  eight combinations are possible, and the grid gets the room of what is off. With icons and names both on the icon is at the squares and the name leans
+  from it. The switches are side by side where the control is wider than high, and otherwise over each other, and all of it takes taps. Where the words
+  would be under 8 pt there are only symbols. It starts with titles only, and the choice is remembered for every puzzle.
+- A title is a button only while there are no names or icons, and with all three off nothing beside the grid can be tapped.
+- When the squares change size, the same one stays at the top left.
+- **The grid moves, it doesn't jump.** When Titles, Icons or Names goes on or off, in both views, the grid grows or shrinks to its new size in 0.32
+  seconds, and its titles, names, icons and the buttons that change places go with it. So it does from the whole grid to a section and back: the
+  section grows from its place. What comes or goes fades. Taps count at once, for what is there at the end. Going to another section with the arrows
+  changes at once. With Reduce Motion nothing moves; one picture fades into the next.
 - Names whose icons look the same get two letters in place of the icon (`IconLetters`).
 - Marking a square makes its section the open one.
 - When the squares would be too small to hit, the grid slides under names that stay, in whole squares only, and stops at the
   edges of sections. The empty corner then has a map (`StaircaseCornerMap`); tapping a section there goes to it. It moves by itself
   only when less than half of the open section is in view.
 - No section stands out on the grid or on the map, as nothing there depends on which one is open.
-- **Buttons** stand in the staircase's empty corner (`WholeGridCorner`), so they cost no height. Zoom is by far the largest and nine
-  other places share the rest. They are arranged for ten buttons (`Control`); `Control.held` says which button is in each now.
-  - What taps do and Clues have changed places, and so have Undo and Matches. Notes is at the bottom right, where names and icons were
-    arranged, Highlight is in the place of Notes, and the choice of names and icons in that of Highlight.
-  - Two places have no button, those arranged for Cross Out and Category. The choice of names and icons grows over the ones that make a
-    rectangle with its own (`WholeGridCorner.grown`). A tap on what is left empty does nothing.
+- **Buttons** stand in the staircase's empty corner (`WholeGridCorner`), so they cost no height. The corner is cut into one large place and nine
+  smaller ones, arranged for ten buttons (`Control`). `WholeGridPlaces.swift` says which button is where now:
+  - Zoom has the three places farthest from the thumb, with the empty place beside them, as one large button. With 5 and 6 categories they make no
+    rectangle, and Zoom has the two on the top step.
+  - What taps do ("Everything"), Undo and Highlight share the large place: side by side where each is 44 pt wide, or else Undo and
+    Highlight over "Everything", which has the longest word.
+  - Notes is at the bottom right. The switches for titles, icons and names grow over the empty places beside them, and over the one that Zoom
+    leaves with 5 and 6 categories (`WholeGridCorner.grown`). A tap on what is left empty does nothing.
   - What taps do and Highlight have words of their own size, down to 8 pt; where that doesn't fit there is only the symbol.
-  - The choice moves a little when names change the size of the grid, and more with long names. How the corner is cut is worked out for each puzzle, over all three
-  kinds of labels at once, so nothing changes places. When the grid slides or the corner is too small, the buttons are under the grid
-  (`WholeGridPanel`): two rows, with Zoom as high as both at the right. Where only names make a grid slide, Zoom is at the left there.
+  - The switches move a little when they change the size of the grid, and more with long names. How the corner is cut is worked out for each puzzle, over all
+  eight combinations at once, so nothing changes places. When the grid slides or the corner is too small, the buttons are under the grid
+  (`WholeGridPanel`): two rows, with Zoom at the left of the upper one and Undo, Highlight and "Everything" as high as both at the right. Where only some combinations make a grid slide, or leave too small a corner, only those have the buttons there, with those three at the left.
 
-On a phone 390 pt wide with titles only, Zoom is about 155 x 120 pt with 4 categories of 5, and 91 x 91 under a grid of 6 categories of 8.
+On a phone 390 pt wide with titles only, Zoom is about 114 x 172 pt with 4 categories of 5, 85 x 127 with 5 of 5, and 151 x 44 under a grid of 6 categories of 8.
+With 3 categories it is about 174 x 50, no larger than "Everything".
 - All the small buttons share one size of words (`SmallWords`).
 
 **Zoom: choosing a section** (`SectionChoice`, `SectionChooser`)
 - A tap on Zoom turns every section into a button with its two categories, all alike. Pressing one
   lights its two titles, and a tap opens it as one section.
-- Zoom is solid blue meanwhile, with "Tap a section" and Cancel. Every other control is gray, in its place and size, with Help and More
+- Zoom is solid blue meanwhile, with "Tap a section" and Cancel, in the largest letters its shape has room for (`ZoomWords`). Every other control is gray, in its place and size, with Help and More
   too. A tap on any of them, on Zoom, on a name or on the clue only ends the choosing. Back leaves the puzzle. It is never saved.
-- A grid that slides is drawn small enough to show every section. After Cancel it is where it was.
+- A grid that slides shrinks to show every section. After Cancel it grows back to where it was.
 - A tap up to 13 pt beside a section counts as that section, except on a control or a name. Farther off, the sections blink. A drag of more than
   8 pt opens nothing.
 - The second tap of a double tap does nothing after the choosing began or ended (`DoubleTapShield`): it is taken only where the first

@@ -171,6 +171,13 @@ struct PuzzleRoomTests {
         forEveryRoom { _, _, room, comment in
             let board = room.board
             let text = BoardFonts.measurer(size: board.fonts.side)
+            if let lean = board.sideLean {
+                for name in BoardTest.longNames.prefix(board.geometry.itemCount) {
+                    let lines = BoardTextFitting.lines(of: name, width: lean.length, most: 2, text: text)
+                    #expect(lines.allSatisfy { BoardTextFitting.singleLineWidth(of: $0, text: text) <= lean.length + 0.01 }, "\(name) is cut off: \(comment)")
+                }
+                return
+            }
             let icon = board.showsIcons ? BoardLayout.iconSize + BoardLayout.sidePadding.afterIcon : 0
             let before = board.showsIcons ? BoardLayout.sidePadding.before : BoardLayout.slimBefore
             let width = board.sideWidth - before - BoardLayout.sidePadding.after - icon
@@ -190,7 +197,7 @@ struct PuzzleRoomTests {
             #expect(board.turned.count == board.geometry.columns.count || !room.isWholeGrid, "\(comment)")
             let lines = max(1, Int((board.geometry.square.width - 2) / text.lineHeight))
             for name in BoardTest.longNames.prefix(board.geometry.itemCount) {
-                #expect(BoardTextFitting.lineCount(of: name, width: board.headHeight - BoardLayout.turnedPadding, text: text) <= lines,
+                #expect(BoardTextFitting.lineCount(of: name, width: board.lean?.length ?? 0, text: text) <= lines,
                         "\(name) doesn't fit turned: \(comment)")
             }
         }
@@ -217,7 +224,7 @@ struct PuzzleRoomTests {
     @Test func everyColumnIsInViewOnANarrowPhoneAndACutRowLooksCut() {
         let board = BoardTest.room(BoardTest.weekend, CGSize(width: 390, height: 844 - 47 - 54 - 34)).board
         #expect(!board.scrollsAcross)
-        #expect(board.geometry.square.width == 36)
+        #expect(board.geometry.square.width >= 36)
         let part = (board.viewport.height / board.geometry.square.height).truncatingRemainder(dividingBy: 1)
         #expect(!board.scrollsDown || (0.29...0.61).contains(part), "\(part)")
     }

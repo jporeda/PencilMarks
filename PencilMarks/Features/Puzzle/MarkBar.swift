@@ -126,7 +126,7 @@ struct ControlLabel: View {
     private func word(scale: CGFloat) -> some View {
         Text(title)
             .font(.system(size: isLarge ? 26 : small?.size ?? 15 * scale, weight: .semibold))
-            .fontWidth(small?.isNarrow == true ? .condensed : .standard)
+            .fontWidth(Font.Width(Font.Width.condensed.value * (small?.narrowness ?? 0)))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
     }
@@ -154,11 +154,12 @@ private struct ControlBackground: ViewModifier {
     let isLarge: Bool
     @Environment(\.smallWords) private var small
     @Environment(\.areControlsOff) private var isOff
+    @Environment(\.restingPlace) private var restingPlace
 
     func body(content: Content) -> some View {
         let round: CGFloat = isLarge ? 20 : small == nil ? 14 : 10
         let shown = !isOff ? color : color == PageColor.shown ? PageColor.offShown : PageColor.offBack
         return content.background(shown, in: .rect(cornerRadius: round))
-            .contentShape(Rectangle())
+            .contentShape(RestingShape(place: restingPlace))
     }
 }

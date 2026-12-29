@@ -97,6 +97,12 @@ struct SectionTargets {
     let hasNames: Bool
     /// The titles can be tapped when nothing is chosen.
     let hasTitleButtons: Bool
+    /// How far the names over the columns move to the left for each point they are higher.
+    var slope: CGFloat = 0
+    /// How far the names beside the rows move up for each point they are farther from the squares.
+    var sideSlope: CGFloat = 0
+    /// The room between the squares and the leaning names, for icons, which stand straight.
+    var straight: CGFloat = 0
 
     /// The space between a section's button and the section's edge.
     static let inset: CGFloat = 2
@@ -127,8 +133,10 @@ struct SectionTargets {
 
     private func isName(_ point: CGPoint) -> Bool {
         guard hasNames else { return false }
-        let isSide = (titleBand..<squares.x).contains(point.x) && (squares.y..<squares.y + geometry.size.height).contains(point.y)
-        let isTop = (titleBand..<squares.y).contains(point.y) && (squares.x..<squares.x + geometry.size.width).contains(point.x)
+        let atRows = point.y + max(0, squares.x - straight - point.x) * sideSlope
+        let isSide = (titleBand..<squares.x).contains(point.x) && (squares.y..<squares.y + geometry.size.height).contains(atRows)
+        let atSquares = point.x + max(0, squares.y - straight - point.y) * slope
+        let isTop = (titleBand..<squares.y).contains(point.y) && (squares.x..<squares.x + geometry.size.width).contains(atSquares)
         return isSide || isTop
     }
 

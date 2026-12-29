@@ -94,12 +94,59 @@ final class NamePageWalkthroughTests: XCTestCase {
         XCTAssertEqual(names.map { app.buttons[$0].frame }, places, "no button moves")
         driver.tap("Return")
         driver.tap("Whole Grid")
-        driver.showLabels("Names")
+        driver.showLabels("Titles", "Names")
         driver.tap("Lantern")
         driver.checkSays("3 of 4")
         XCTAssertEqual(driver.cards(["Map", "Key", "Lantern", "Teapot", "Bell"]), ["Lantern", "Map", "Key", "Teapot", "Bell"])
         driver.tap("Return")
         XCTAssertTrue(driver.square("Ada, Library").isHittable)
+    }
+
+    /// Names over the columns lean to the left, and take taps along all of their lean. So the end of one over its
+    /// own column and the end over the names at the side both open its category with it on top.
+    func testALeaningNameTakesTapsAlongItsLean() throws {
+        var seed = PuzzleSeed.manor()
+        seed.categories[1].items[4] = "Conservatory"
+        let driver = try AppDriver.open(seed), app = driver.app
+        func tapAlong(_ name: String) {
+            let square = driver.square("Ada, \(name)")
+            XCTAssertTrue(square.waitForExistence(timeout: 10), driver.onScreen)
+            let below = square.frame, height = app.buttons[name].firstMatch.frame.height
+            for up in [CGFloat(6), height - 8] {
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: below.midX - up * tan(.pi / 6), dy: below.minY - up)).tap()
+                XCTAssertTrue(app.buttons["Edit \(name)"].waitForExistence(timeout: 10), "\(name), \(up) points up")
+                let category = seed.categories.first { $0.items.contains(name) }?.items ?? []
+                XCTAssertEqual(driver.cards(category).first, name, "\(up) points up")
+                driver.tap("Return")
+            }
+        }
+        tapAlong("Library")
+        tapAlong("Conservatory")
+        driver.tap("Whole Grid")
+        driver.showLabels("Titles", "Names")
+        tapAlong("Library")
+        let last = ["Walnut", "Bell"].max { driver.square("Ada, \($0)").frame.minX < driver.square("Ada, \($1)").frame.minX }
+        tapAlong(try XCTUnwrap(last))
+    }
+
+    /// Names beside the rows lean too, and take taps along all of their lean.
+    func testALeaningNameAtTheSideTakesTapsAlongItsLean() throws {
+        let driver = try AppDriver.open(.manor()), app = driver.app
+        driver.tap("Whole Grid")
+        driver.showLabels("Titles", "Names")
+        for name in ["Ada", "Dot"] {
+            let square = driver.square("\(name), Library").frame, frame = app.buttons[name].firstMatch.frame
+            // Its far end is higher than its row.
+            XCTAssertLessThan(frame.minY, square.minY - 15, name)
+            let slope = (frame.height - square.height) / frame.width
+            for out in [CGFloat(6), frame.width - 8] {
+                app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: square.minX - out, dy: square.midY - out * slope)).tap()
+                XCTAssertTrue(app.buttons["Edit \(name)"].waitForExistence(timeout: 10), "\(name), \(out) points out")
+                XCTAssertEqual(driver.cards(["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery"]).first, name, "\(out) points out")
+                driver.tap("Return")
+            }
+        }
     }
 
     /// Only the pencil opens an item, and what is saved shows there and on the grid.
