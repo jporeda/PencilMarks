@@ -105,17 +105,6 @@ extension LibraryContents {
         return OrganizePlan(change: change, message: "Renamed \(tag.title) to \(name.trimmed).")
     }
 
-    // MARK: Puzzles
-
-    /// Gives a puzzle another name. Two puzzles may have the same one.
-    func renamingPuzzle(_ id: UUID, to name: String) throws(OrganizeProblem) -> OrganizePlan {
-        guard let puzzle = puzzles.first(where: { $0.id == id }) else { throw .puzzleGone }
-        guard !name.trimmed.isEmpty else { throw .missingPuzzleName }
-        var change = OrganizeChange()
-        change.rename(puzzle, to: name.trimmed)
-        return OrganizePlan(change: change, message: "Renamed \(puzzle.title) to \(name.trimmed).")
-    }
-
     /// Deletes a tag and takes it off every puzzle.
     func deletingTag(_ id: UUID) -> OrganizePlan {
         var change = OrganizeChange()
@@ -135,6 +124,19 @@ extension LibraryContents {
             }
         }
         return OrganizePlan(change: change, message: OrganizeWording.tagged(tag.title, isOn: isOn, count: change.puzzles.count))
+    }
+}
+
+// MARK: Puzzles
+
+extension LibraryContents {
+    /// Gives a puzzle another name. Two puzzles may have the same one.
+    func renamingPuzzle(_ id: UUID, to name: String) throws(OrganizeProblem) -> OrganizePlan {
+        guard let puzzle = puzzles.first(where: { $0.id == id }) else { throw .puzzleGone }
+        guard !name.trimmed.isEmpty else { throw .missingPuzzleName }
+        var change = OrganizeChange()
+        change.rename(puzzle, to: name.trimmed)
+        return OrganizePlan(change: change, message: "Renamed \(puzzle.title) to \(name.trimmed).")
     }
 }
 
