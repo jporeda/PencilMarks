@@ -111,6 +111,7 @@ added name has "0 of 3 filled in" and opens the fill box. Skipping it costs no t
 - In a category with properties it opens without the keyboard, unless it was opened at one value.
 - At the bottom, left to right: Return, left arrow, right arrow. Return goes back, the arrows to the item before and after; each is off when
   there is none. Every one of them saves first. The keyboard's own Return key accepts: it saves, closes the keyboard and stays on the item.
+- While typing the box keeps its size and place. The keyboard covers the buttons, and the list scrolls clear of the keyboard.
 - What can't be saved, such as a name another item has, says so and stays. Return then asks whether to discard it.
 - Without properties there is no list of values, and the cursor is in the name.
 - "Delete Item" is in it in the series, not in a puzzle.

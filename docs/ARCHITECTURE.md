@@ -119,8 +119,8 @@ until then there is a Cancel. After that every item added, changed or
 deleted is saved at once, and a deleted item can be put back with Undo.
 Items are added in `AddingBox`, which stays open between names and takes a
 pasted list (`AddingEntry` and `PastedNames` hold its rules), and changed in
-`ItemPopup`. Both are a `SeriesBox`, which keeps its buttons above the
-keyboard at every text size. An open puzzle's More menu opens
+`ItemPopup`. Both are a `SeriesBox`. It keeps its buttons above the keyboard
+at every text size, but in `ItemPopup` the keyboard covers them. An open puzzle's More menu opens
 `PuzzleSeriesSheet` to put it in a series, move it or take it out. These
 screens save through `SeriesEditor`, which answers with the wording of
 what went wrong; `SeriesNameEdit` is each edit that asks for one name and

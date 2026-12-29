@@ -30,7 +30,7 @@ final class CategoryWalkthroughTests: XCTestCase {
         driver.tap("Purple")
         driver.type("puppy", into: "Search icons")
         driver.tap("Dog")
-        driver.tapOverKeyboard("Return")
+        driver.tap("Return")
         XCTAssertTrue(driver.app.buttons["Icon for Cat: Dog, purple"].waitForExistence(timeout: 10))
         XCTAssertFalse(bar.buttons["Cancel"].exists, "a saved category has nothing to cancel")
 

@@ -20,11 +20,13 @@ final class NamePageWalkthroughTests: XCTestCase {
             driver.tap("Eye color")
             driver.checkSays("Changes stay in this puzzle.")
             driver.type("Violet", into: "Eye color for Dot")
-            driver.tapOverKeyboard("Return")
+            driver.acceptTyping()
+            driver.tap("Return")
             driver.value(of: "Eye color", is: "Violet")
             driver.tap("Age")
             driver.type("27", into: "Age for Dot")
-            driver.tapOverKeyboard("Return")
+            driver.acceptTyping()
+            driver.tap("Return")
             driver.value(of: "Age", is: "27")
             driver.tap("Return")
             driver.tap("Find a Name")
@@ -47,7 +49,8 @@ final class NamePageWalkthroughTests: XCTestCase {
         XCTAssertFalse(driver.app.buttons["Add Properties"].exists, "properties are added in the series")
         driver.tap("Edit Item")
         XCTAssertFalse(driver.app.buttons["Delete Item"].exists)
-        driver.tapOverKeyboard("Return")
+        driver.acceptTyping()
+        driver.tap("Return")
         driver.checkSays("No clues mention Ada")
     }
 
@@ -164,7 +167,8 @@ final class NamePageWalkthroughTests: XCTestCase {
         driver.checkSays("Changes stay in this puzzle.")
         XCTAssertFalse(driver.app.buttons["Delete Item"].exists)
         driver.type("h", into: "Item name")
-        driver.tapOverKeyboard("Return")
+        driver.acceptTyping()
+        driver.tap("Return")
         // The letter goes where the tap put the cursor, before the name or after it.
         let changed = driver.app.buttons.matching(NSPredicate(format: "label IN {'Edit hAda', 'Edit Adah'}")).firstMatch
         XCTAssertTrue(changed.waitForExistence(timeout: 10), driver.onScreen)

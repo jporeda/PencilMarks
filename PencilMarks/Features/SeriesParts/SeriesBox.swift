@@ -4,32 +4,38 @@
 import SwiftUI
 
 /// A box as tall as the room above the keyboard (or the whole screen), so
-/// nothing in it moves as it fills. `buttons` stay in view at its bottom.
+/// nothing in it moves as it fills. `buttons` are at its bottom.
 struct SeriesBox<Content: View, Buttons: View>: View {
     /// Whether to keep clear of the keyboard. Its room is kept from the
     /// start, before the keyboard has come up.
     let isTyping: Bool
+    /// Whether the keyboard covers the buttons. The box then keeps its size, and only what is in it stays above the keyboard.
+    var keyboardCoversButtons = false
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
 
     @AppStorage(SavedSetting.keyboardHeight) private var keyboardHeight = KeyboardRoom.usualHeight
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var buttonsHeight: CGFloat = 0
 
     var body: some View {
-        let isLarge = typeSize.isAccessibilitySize
+        let isLarge = typeSize.isAccessibilitySize, spacing: CGFloat = isLarge ? 8 : 16, edge: CGFloat = isLarge ? 10 : 20
         GeometryReader { room in
+            let keyboard = isTyping ? max(keyboardHeight - room.safeAreaInsets.bottom, 0) + 12 : 0
             ZStack {
                 PageColor.boxDimming.ignoresSafeArea().accessibilityHidden(true)
-                VStack(spacing: isLarge ? 8 : 16) {
+                VStack(spacing: spacing) {
                     content.frame(maxHeight: .infinity, alignment: .top)
+                        .padding(.bottom, keyboardCoversButtons ? max(keyboard - buttonsHeight - spacing - edge, 0) : 0)
                     HStack(spacing: 10) { buttons }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { buttonsHeight = $0 }
                 }
-                .padding(.vertical, isLarge ? 10 : 20)
+                .padding(.vertical, edge)
                 .padding(.horizontal, isLarge ? 8 : 20)
                 .frame(maxWidth: 480)
                 .background(PageColor.box, in: .rect(cornerRadius: Corner.box))
                 .padding(.horizontal, isLarge ? 4 : 14)
-                .padding(.bottom, isTyping ? max(keyboardHeight - room.safeAreaInsets.bottom, 0) + 12 : 0)
+                .padding(.bottom, keyboardCoversButtons ? 0 : keyboard)
             }
         }
         .ignoresSafeArea(.keyboard)

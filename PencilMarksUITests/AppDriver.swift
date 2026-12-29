@@ -285,6 +285,12 @@ struct AppDriver {
         tap(label, file: file, line: line)
     }
 
+    /// Presses the keyboard's Return key where that closes the keyboard, which covers the buttons until then.
+    func acceptTyping(file: StaticString = #filePath, line: UInt = #line) {
+        app.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard closes", file: file, line: line)
+    }
+
     func goBack() {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         checkRunning("going back")

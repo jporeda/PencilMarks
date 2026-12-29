@@ -24,8 +24,6 @@ struct ItemPopup: View {
     @State private var isChoosingIcon: Bool
     @State private var isSearching = false
     @State private var isAskingToDiscard = false
-    /// Without properties the box opens with the cursor in the name, and keeps the keyboard's room from the start.
-    @State private var keepsKeyboardRoom: Bool
     @FocusState private var isTyping: Bool
     @FocusState private var value: String?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -42,7 +40,6 @@ struct ItemPopup: View {
         self.onClose = onClose
         _entry = State(initialValue: ItemEntry(request))
         _isChoosingIcon = State(initialValue: request.startsOnIcon)
-        _keepsKeyboardRoom = State(initialValue: !request.startsOnIcon && request.list.properties.isEmpty)
     }
 
     var body: some View {
@@ -57,7 +54,7 @@ struct ItemPopup: View {
     }
 
     private var box: some View {
-        SeriesBox(isTyping: isTyping || value != nil || isSearching || keepsKeyboardRoom) {
+        SeriesBox(isTyping: isTyping || value != nil || isSearching, keyboardCoversButtons: true) {
             if typeSize.isAccessibilitySize {
                 // Everything scrolls: above the keyboard there is room for little else.
                 ScrollView { VStack(alignment: .leading, spacing: 12) { heading; details } }
@@ -146,7 +143,6 @@ struct ItemPopup: View {
         isChoosingIcon.toggle()
         value = nil
         isTyping = !isChoosingIcon && properties.isEmpty
-        keepsKeyboardRoom = isTyping
     }
 
     /// What an arrow goes to; nil at the first and the last item.
@@ -162,7 +158,6 @@ struct ItemPopup: View {
     private func accept() {
         isTyping = false
         value = nil
-        keepsKeyboardRoom = false
         if save() { show(request.index) }
     }
 
