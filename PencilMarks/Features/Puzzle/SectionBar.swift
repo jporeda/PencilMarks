@@ -17,16 +17,14 @@ struct SectionBar: View {
     private var name: String { session.definition.sectionName(session.place.section) }
 
     private var usual: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: SectionBarMetrics.beforeButton) {
             heading
+                .background(PageColor.card, in: .rect(cornerRadius: 12))
             wholeGrid
-                .frame(width: SectionBarMetrics.button.width)
-                .frame(maxHeight: SectionBarMetrics.button.height)
-                .environment(\.smallWords, SmallWords(words: ["Whole Grid"], width: SectionBarMetrics.button.width))
-                .padding(.trailing, SectionBarMetrics.besideButton)
+                .frame(width: SectionBarMetrics.button)
+                .environment(\.smallWords, SmallWords(words: ["Whole Grid"], width: SectionBarMetrics.button))
         }
         .frame(maxHeight: .infinity)
-        .background(PageColor.card, in: .rect(cornerRadius: 12))
         .padding(.horizontal, SectionBarMetrics.gap)
     }
 
@@ -53,6 +51,8 @@ struct SectionBar: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, SectionBarMetrics.padding)
+        .padding(.trailing, SectionBarMetrics.padding - SectionBarMetrics.beforeButton)
+        .frame(maxHeight: .infinity)
         .accessibilityElement()
         .accessibilityLabel(name)
         .accessibilityAddTraits(.isHeader)

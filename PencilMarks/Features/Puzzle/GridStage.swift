@@ -59,7 +59,7 @@ struct GridStage: View {
                     .id(reducesMotion ? movement.hashValue : 0)
                     .transition(.opacity)
             }
-            .animation(followsFinger ? nil : reducesMotion ? GridMoment.fading : GridMoment.moving, value: Change(movement: movement, angles: reducesMotion ? .best : angles))
+            .animation(followsFinger ? nil : reducesMotion ? GridMoment.fading : isChoosing ? .easeOut(duration: GridMoment.shrinking) : GridMoment.moving, value: Change(movement: movement, angles: reducesMotion ? .best : angles))
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

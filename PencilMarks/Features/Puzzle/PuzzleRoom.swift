@@ -230,7 +230,7 @@ private struct RoomFitting {
         let square = board.geometry.square
         let forSquares = max(0, square.width - square.height) * CGFloat(request.definition.itemCount)
         let height = least.height + min(least.height, max(0, free - forSquares))
-        let width = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.buttonRoom
+        let width = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.button
         let names = request.definition.blocks.map(request.definition.sectionName)
         // As large as fits without breaking a word.
         let size = [24, 22, 20, 17, 15].map { $0 * buttonScale }.first { size in
@@ -291,7 +291,7 @@ private struct RoomFitting {
         let words = CGFloat(lines(size, width)) * measurer(size).lineHeight
         let height = max(isTight ? 32 : 44, (words + (isTight ? 8 : 14)).rounded(.up))
         // The button takes its room from the name and never from the grid: the bar is as high as without it.
-        let beside = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.buttonRoom
+        let beside = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.button
         let fitting = stride(from: size, through: SectionBarMetrics.leastFont, by: -1).first { size in
             let text = measurer(size)
             return names.flatMap(BoardTextFitting.words).allSatisfy { text.wordWidth($0) <= beside }
@@ -305,11 +305,10 @@ private struct RoomFitting {
 enum SectionBarMetrics {
     static let gap: CGFloat = 8
     static let padding: CGFloat = 12
-    /// Whole Grid at the right of the bar, and the space beside it.
-    static let button = CGSize(width: 58, height: 44)
-    static let besideButton: CGFloat = 2
-    /// What it takes from the name. The bar's own space at the right becomes the space before it.
-    static let buttonRoom = button.width + besideButton
+    /// The width of Whole Grid at the right of the name, as high as the bar. It is what the name gives up for it.
+    static let button: CGFloat = 58
+    /// The space between the two, a part of the padding after the name.
+    static let beforeButton: CGFloat = 4
     /// The smallest a section's name gets.
     static let leastFont: CGFloat = 11
     /// The "Whole Grid" button at the largest text sizes.

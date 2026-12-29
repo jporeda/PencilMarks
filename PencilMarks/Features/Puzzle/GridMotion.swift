@@ -40,9 +40,11 @@ struct FadesWithGrid: Transition {
 }
 
 extension View {
-    /// For what lies over the grid at its final place: it comes when the grid is nearly there, and goes before the grid leaves.
-    func fadesOverGrid() -> some View {
-        transition(AnyTransition.asymmetric(insertion: AnyTransition(FadesWithGrid()).animation(.easeOut(duration: 0.15).delay(GridMoment.duration * 0.6)),
+    /// For what lies over the grid at its final place, right after a tap that asks for it. Over a grid that stays as it is it
+    /// shows at once; one that shrinks first is nearly there when it comes. It goes before the grid leaves.
+    func fadesOverGrid(shrinks: Bool) -> some View {
+        let coming = shrinks ? Animation.easeOut(duration: 0.08).delay(GridMoment.shrinking * 0.5) : .easeOut(duration: 0.04)
+        return transition(AnyTransition.asymmetric(insertion: AnyTransition(FadesWithGrid()).animation(coming),
                                             removal: AnyTransition(FadesWithGrid()).animation(.easeOut(duration: 0.08))))
     }
 

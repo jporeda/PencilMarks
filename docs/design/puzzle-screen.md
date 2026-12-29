@@ -65,7 +65,7 @@ height, and while notes are typed they take all the room.
 
 **Section bar.** A small picture of the staircase (`StaircasePicture`) and the section's name. In the picture the open
 section is blue, sections with a name of the clue have an orange outline, and sections where two of its names cross
-are pink with a tint, so they can be told apart without color. Whole Grid is at the bar's right. It takes room from the
+are pink with a tint, so they can be told apart without color. Whole Grid is at the bar's right, a button of its own as high as the bar. It takes room from the
 name, which gets smaller letters or two lines, and never makes the bar higher.
 
 **Squares.** At least 38 pt wide (36 only when that brings every column into view), less the 24 pt that icons share out among the columns
@@ -200,7 +200,7 @@ With 3 categories it is about 174 x 50, no larger than "Everything".
   lights its two titles, and a tap opens it as one section.
 - Zoom is solid blue meanwhile, with "Tap a section" and Cancel, in the largest letters its shape has room for (`ZoomWords`). Every other control is gray, in its place and size, with Help and More
   too. A tap on any of them, on Zoom, on a name or on the clue only ends the choosing. Back leaves the puzzle. It is never saved.
-- A grid that slides shrinks to show every section. After Cancel it grows back to where it was.
+- The sections light up at once, within 0.05 seconds of the tap. A grid that slides shrinks to show every section, and they light up within 0.2. After Cancel it grows back to where it was.
 - A tap up to 13 pt beside a section counts as that section, except on a control or a name. Farther off, the sections blink. A drag of more than
   8 pt opens nothing.
 - The second tap of a double tap does nothing after the choosing began or ended (`DoubleTapShield`): it is taken only where the first

@@ -79,7 +79,7 @@ struct PuzzleRoomTests {
                     let comment = "\(categories)x\(items) at \(text.scale) on \(size)"
                     #expect(!room.board.scrollsAcross, "\(comment)")
                     // Whole Grid is beside it.
-                    let width = size.width - SectionBarMetrics.around(bar: room.sectionBar) - SectionBarMetrics.buttonRoom
+                    let width = size.width - SectionBarMetrics.around(bar: room.sectionBar) - SectionBarMetrics.button
                     let bold = BoardFonts.measurer(size: room.sectionFont)
                     for name in definition.blocks.map(definition.sectionName) {
                         #expect(BoardTextFitting.words(of: name).allSatisfy { bold.wordWidth($0) <= width }, "\(name): \(comment)")

@@ -65,6 +65,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         let whole = frame("Whole Grid"), name = driver.app.staticTexts["People and Rooms"].firstMatch.frame
         XCTAssertLessThan(whole.maxY, squares.minY)
         XCTAssertEqual(whole.midY, name.midY, accuracy: 1, "in the bar with the section's name")
+        XCTAssertEqual(whole.height, name.height, accuracy: 1, "as high as the row")
         XCTAssertGreaterThan(whole.maxX, driver.app.frame.width - 20)
         let rows = [["Clues", "Matches", "Notes"], ["Highlight", "Undo", "Category Titles"]].map { $0.map(frame) }
         for row in rows {

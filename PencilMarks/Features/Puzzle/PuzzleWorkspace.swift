@@ -226,7 +226,7 @@ struct PuzzleWorkspace: View {
                     if choice.isOn {
                         SectionChooser(session: session, layout: whole.grid(isChoosing: true, of: session.definition), choice: choice, onOpen: zoom,
                                        hasTitleButtons: whole.grid.labels == .titles)
-                            .fadesOverGrid()
+                            .fadesOverGrid(shrinks: whole.grid.slides(in: whole.grid.view(in: whole.most)))
                     }
                 }
                 .frame(maxWidth: .infinity)

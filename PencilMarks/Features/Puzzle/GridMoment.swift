@@ -8,6 +8,8 @@ struct GridMoment: Equatable {
     /// One movement for everything: the grid, what is beside it, and the buttons around it.
     static let moving = Animation.easeInOut(duration: duration)
     static let duration = 0.32
+    /// How long a grid that slides takes to show all its sections, which the person waits for to choose one.
+    static let shrinking = 0.18
     /// The fade that takes its place with Reduce Motion.
     static let fading = Animation.easeInOut(duration: 0.15)
 
