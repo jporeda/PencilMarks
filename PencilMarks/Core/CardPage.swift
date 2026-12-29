@@ -79,7 +79,8 @@ struct PageCards: Hashable, Sendable {
     let hasNamesOnly: Bool
 
     /// The cards on a page, or nil when it isn't laid out in cards.
-    init?(_ boxes: [ImportTextBox]) {
+    init?(_ all: [ImportTextBox]) {
+        let boxes = Self.withoutNextPage(all)
         var blocks: [Block] = []
         var question: [ImportTextBox] = []
         for box in boxes.sorted(by: { $0.midY < $1.midY }) where box.text.contains(where: { $0.isLetter || $0.isNumber }) {
@@ -135,14 +136,34 @@ struct PageCards: Hashable, Sendable {
             }
             return
         }
+        // The lowest, as a line that is askew takes more height.
+        let nameLine = blocks.flatMap(\.title).map(\.height).min() ?? 0
         cards = Self.inRows(blocks.filter { !$0.values.isEmpty || !$0.title.isEmpty && !$0.notes.isEmpty }).map { block in
             var card = block.card
-            if hasNamesOnLeft { card.drawingArea = Self.overName(block) }
+            if hasNamesOnLeft { card.drawingArea = Self.overName(block, line: nameLine, others: all) }
             if block.hasValuesOverNotes { card.drawingArea = Self.overStack(block, others: all) }
             return card
         }
         if !hasNamesOnLeft, !isStacked { placeDrawingsOfUnread(blocks) }
         if cards.isEmpty { return nil }
+    }
+
+    /// The lines without the scraps of the facing page of a book, which show at a side of the photo: a narrow column
+    /// that the photo cuts off, beside all the rest. Only when lines of values say that the rest is cards.
+    private static func withoutNextPage(_ boxes: [ImportTextBox]) -> [ImportTextBox] {
+        let narrow = 0.15, edge = 0.015
+        var rest = boxes
+        for isRight in [true, false] {
+            // How far each line is from the side, whichever side it is.
+            func near(_ box: ImportTextBox) -> Double { isRight ? 1 - box.maxX : box.x }
+            func far(_ box: ImportTextBox) -> Double { isRight ? 1 - box.x : box.maxX }
+            let scraps = rest.filter { far($0) < narrow }
+            let others = rest.filter { far($0) >= narrow }
+            guard let end = scraps.map(far).max(), scraps.contains(where: { near($0) < edge }),
+                  others.allSatisfy({ near($0) > end }), others.contains(where: { isCapitals($0.text) && $0.text.contains(dots) }) else { continue }
+            rest = others
+        }
+        return rest
     }
 
     /// A card whose name couldn't be read has its drawing where the others have theirs.
@@ -235,13 +256,15 @@ struct PageCards: Hashable, Sendable {
     }
 
     /// Where the drawing over a name is: from the top of the sentences to the
-    /// name. It takes in the top of the letters, which are then cut off at the
+    /// name, or from higher when those are few and start beside the drawing's middle, up to the card above. It takes in the top of the letters, which are then cut off at the
     /// edge, so they can be told from the drawing.
-    private static func overName(_ block: Block) -> PageArea? {
+    private static func overName(_ block: Block, line height: Double, others: [PageArea]) -> PageArea? {
         guard let line = block.title.first else { return nil }
         let name = block.titleArea
         let middle = (name.minX + name.maxX) / 2, room = max(block.area.minX - middle, 0)
-        let area = PageArea(minX: max(middle - room, 0), minY: max(block.area.minY - line.height * 0.5, 0),
+        let above = others.map(\.maxY).filter { $0 <= block.area.minY }.max() ?? 0
+        let top = min(block.area.minY - line.height * 0.5, max(name.minY - height * 9, above))
+        let area = PageArea(minX: max(middle - room, 0), minY: max(top, 0),
                             maxX: middle + room, maxY: line.y + line.height * 0.25)
         return area.maxY - area.minY > line.height ? area : nil
     }
@@ -279,8 +302,9 @@ struct PageCards: Hashable, Sendable {
         }
         let all = cards.flatMap { [$0.name.text] + $0.values.map(\.text) }.joined(separator: " ")
         guard unknown(all).count * 3 <= all.split(separator: " ").count else { return }
-        // People's names are often not in a dictionary.
+        // People's names are often not in a dictionary. What they look like tells them too, as under "SUSPECTS".
         let arePeople = heading.flatMap { CardWords.category(for: $0.text) } == "People"
+            || cards.contains { $0.values.contains { ["Height", "Eye color"].contains(CardWords.meaning(of: $0.text)?.property) } }
         func mark(_ text: inout ReadText) { if !unknown(text.text).isEmpty { text.isUnclear = true } }
         for index in cards.indices {
             if !arePeople { mark(&cards[index].name) }
@@ -388,10 +412,19 @@ struct PageCards: Hashable, Sendable {
             return PageCard(
                 name: title.isEmpty ? ReadText(text: "", isUnclear: true, area: name) : PageCards.read(title),
                 notes: Self.sentences(notes),
-                values: parts.compactMap { part in line.map { ReadText(text: part.trimmed, isUnclear: $0.isUnclear, area: $0.area) } },
+                values: parts.compactMap { part in line.map { ReadText(text: part.trimmed, isUnclear: isUnclear(part), area: $0.area) } },
                 missingValues: line == nil ? ReadText(text: "", isUnclear: true, area: areaOfValues) : nil,
                 // Without room for a drawing the name starts where the other lines do.
                 drawingArea: side > 0.04 ? PageArea(minX: area.minX, minY: middle, maxX: name.minX, maxY: middle) : nil)
+        }
+
+        /// Whether a value on an unclear line is itself unclear: the second reading of the line lacks it.
+        private func isUnclear(_ part: String) -> Bool {
+            guard values.contains(where: \.isUnclear) else { return false }
+            guard !values.contains(where: { $0.isUnclear && $0.otherReading == nil }) else { return true }
+            let meaning = CardWords.meaning(of: part)
+            let words = meaning?.property == "Height" ? meaning?.value ?? part : part
+            return !values.map { $0.otherReading ?? ImportTextBox.key($0.text) }.joined().contains(ImportTextBox.key(words))
         }
 
         /// Where the values are when they couldn't be read.

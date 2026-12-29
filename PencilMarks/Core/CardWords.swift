@@ -69,12 +69,13 @@ enum CardWords {
     }
 
     /// A height in feet and inches, such as 6'2", or nil when the text isn't
-    /// one. Small print makes the inches mark a star and a 0 the letter O.
+    /// one. Small print makes the inches mark a star or a digit, and a 0 the letter O.
     private static func height(_ text: String) -> String? {
         guard let match = text.trimmed.wholeMatch(of: #/(\d)\s*['’‘′]\s*(?:([\dOoIl]{1,2})\s*["”“″*'’.]*)?/#) else { return nil }
         guard let inches = match.2 else { return "\(match.1)'" }
         let digits = inches.map { "Oo".contains($0) ? "0" : "Il".contains($0) ? "1" : String($0) }.joined()
-        return "\(match.1)'\(digits)\""
+        // A foot has twelve inches, so in 5'21 the last digit is the mark.
+        return "\(match.1)'\(Int(digits).map { $0 > 11 } == true ? String(digits.prefix(1)) : digits)\""
     }
 
     /// The last word of a value of several words, which may say what it is

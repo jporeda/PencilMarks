@@ -667,10 +667,11 @@ cards, a `PageCards` (`Core/CardPage.swift`): the heading, and for each card its
 name, sentences and line of values. A page can also have cards
 with just a drawing and a name, with the drawing and name to the left of the
 text, or with everything one under another: drawing, name, values, sentences.
+`PageCards.withoutNextPage` leaves out what shows of the facing page of a book.
 The last often has no dots, so `findValuesUnderNames` tells the values from the
 name's last line by their words, or by their smaller letters. `PagePictures` cuts out the drawings, which
 become an `ItemIcon.picture`, and the words that are unclear. A line is unclear when a second reading
-differs, or when `KnownWords` lacks one of its words. `CategoryImport`
+differs, and then only the values that reading lacks (`ImportTextBox.otherReading`), or when `KnownWords` lacks one of its words. `CategoryImport`
 makes names and values of them with the rules in `CardWords`, and lists what to
 ask. `CardImportView` asks (`ImportQuestionView`), shows everything to correct,
 and goes to `ItemConflictsView` when the category has something else already.

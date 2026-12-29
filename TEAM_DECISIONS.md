@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: A page of people, each with a drawing and the name under it on the left, a description and a line of values on the right, wasn't read well. Lead: its cards were read, but the edge of the facing page became an item of its own; a narrow column that the photo cuts off beside the cards is now left out. The drawing is looked for up to the card above, and only the values of a line that two readings give differently are asked about, not the whole line.
 - 2026-12-29, owner: "Give a way to start over on a guided photo import." It was only on the puzzle page. Lead: it is now also at the end of the other pages, in the "..." of a question, and on New Puzzle under Continue with Photos. It always asks first.
 - 2026-12-29, owner: In the item box the keyboard covers the buttons; the box no longer shrinks and brings them up. Lead: the list in it ends at the keyboard, so its last rows can still be reached.
 - 2026-12-29, owner: The item box has Return, left arrow and right arrow at the bottom, and saves by itself when any is pressed. The keyboard's bottom right key accepts: it saves and closes the keyboard. Lead: the arrows stop at the first and last item; what can't be saved is said, and Return then offers to discard it, so the box can always be left.

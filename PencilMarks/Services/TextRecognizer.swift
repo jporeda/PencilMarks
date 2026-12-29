@@ -58,7 +58,7 @@ struct TextRecognizer: Sendable {
         // Vision is sure of nearly everything. Words it reads differently
         // without help from a dictionary are the ones that are hard to read.
         let plain = try read(image, correctsWords: false)
-        for index in boxes.indices where !boxes[index].isReadTheSame(in: plain) { boxes[index].isUnclear = true }
+        for index in boxes.indices { boxes[index].compare(with: plain) }
         return RecognizedPage(lines: ImportReadingOrder.lines(from: boxes),
                               cards: PageCards(boxes).map(PagePictures(page: image).adding).flatMap(checked))
     }
