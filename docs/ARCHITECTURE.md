@@ -339,16 +339,16 @@ and `+Check`. The rules and all wording are in `Core/`.
   its names at the grid's edges and the sections they are in, in the small
   picture (`highlightedSections`), where sections in which two of them cross have another
   color (`crossingSections`). Reading a clue switches it on again.
-- **Moving between sections.** Four `SectionArrow` buttons at the bottom right,
-  placed like the arrows of a keyboard, for one section only. The largest text sizes have `SectionPad`, a cross.
+- **Moving between sections.** Four `SectionArrow` buttons fill the right half of
+  the bottom rows (`ArrowPlaces`), for one section only. The largest text sizes have `SectionPad`, a cross.
   `GridDefinition.section(_:of:)` says what is beside a section in the
   staircase.
 - **Buttons.** The grid's size comes first; buttons are as large as what is left
-  allows. For one section, `ControlPanel` has two rows of six places, and
-  `BoardCorner` puts what is used least, `LabelsSwitch` and Highlight, in the empty corner over the
-  side names. The switch chooses names or icons for the squares' edges
-  (`BoardLayout.withOnlyIcons` gives the names' room to the squares), and Highlight goes
-  to `ControlPanel` where the corner is too small for both.
+  allows. For one section, `ControlPanel` has two rows of three buttons beside the arrows, and
+  `NamesButton` is in the empty corner over the side names. Icons always show beside the squares
+  (`BoardLayout.icons`), and it adds the names or takes them away
+  (`BoardLayout.withOnlyIcons` gives their room to the squares). All looks of a section are equally
+  high, so `BoardLayout.freeCorner`, and with it the button, is the same in all of them.
   `TitlesButton` shows or hides the two categories' names at the section's edges;
   `BoardLayout.section` leaves them out where they would make the squares slide.
 - **Whole grid.** `PuzzleWorkspace` shows `LabeledGrid` in place of
@@ -358,8 +358,8 @@ and `+Check`. The rules and all wording are in `Core/`.
   one large block and nine cells, in the way whose smallest cell is largest, and `WholeGridCorner.buttons` gives them to the buttons.
   A grid that slides has the buttons of `WholeGridPanel` below, two rows of the least height, and
   `StaircaseCornerMap` is a map to tap in the empty corner.
-  The largest text sizes keep the usual controls below. Both grids use `BoardSquares` for touches, so marking
-  is the same. The open section follows the last marked square.
+  The largest text sizes keep the usual controls below. Both grids use `BoardSquares` for touches. It has a
+  `tool` for one section, where taps always do everything in turn, and otherwise uses the one the person chose. The open section follows the last marked square.
 - **Drawing and moving the grid.** One `GridPicture` draws the grid of both views: squares, titles, names and icons. `GridStage` puts it
   behind the column of the puzzle's screen. `GridBoard`, `LabeledGrid` and `SectionChooser` lie over it, draw nothing of the grid, and are at once
   where it ends up, so a tap during a movement counts. `GridPose` turns a layout into a `GridMoment`, which is every number the picture is drawn

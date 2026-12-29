@@ -67,12 +67,9 @@ struct BoardName: View, Equatable {
         var shape: Shape
         var size: CGSize
         var fontSize: CGFloat
-        /// Whether an icon stands beside the words.
-        var hasIcon = false
     }
 
     let text: String
-    let icon: ItemIcon?
     let style: Style
     let isMentioned: Bool
     let isPressed: Bool
@@ -80,14 +77,11 @@ struct BoardName: View, Equatable {
     var body: some View {
         words
             .frame(width: style.size.width, height: style.size.height, alignment: alignment)
-            .background { background.fill(isMentioned ? BoardColor.mentioned : .clear) }
     }
 
     /// The name broken where its lines are most alike in length.
     private var sideWords: String {
-        let padding = BoardLayout.sidePadding
-        let around = padding.after + (icon == nil ? BoardLayout.slimBefore : padding.before + BoardLayout.iconSize + padding.afterIcon)
-        return BoardTextFitting.lines(of: text, width: style.size.width - around, most: .max, text: BoardFonts.measurer(size: style.fontSize))
+        BoardTextFitting.lines(of: text, width: style.size.width - BoardLayout.sidePadding * 2, most: .max, text: BoardFonts.measurer(size: style.fontSize))
             .joined(separator: "\n")
     }
 
@@ -103,43 +97,19 @@ struct BoardName: View, Equatable {
     private var words: some View {
         switch style.shape {
         case .side:
-            HStack(spacing: BoardLayout.sidePadding.afterIcon) {
-                if let icon { BoardIcon(icon: icon, name: text) }
-                name(sideWords).multilineTextAlignment(.leading)
-            }
-            .padding(.leading, icon == nil ? BoardLayout.slimBefore : BoardLayout.sidePadding.before)
-            .padding(.trailing, BoardLayout.sidePadding.after - 1)
+            name(sideWords).multilineTextAlignment(.trailing)
+                .padding(.leading, BoardLayout.sidePadding)
+                .padding(.trailing, BoardLayout.sidePadding - 1)
         case .level:
-            VStack(spacing: 2) {
-                if let icon { BoardIcon(icon: icon, name: text) }
-                name(text).lineLimit(1)
-            }
-            .padding(.bottom, 3)
+            name(text).lineLimit(1).padding(.bottom, 3)
         }
     }
 
     private var alignment: Alignment {
         switch style.shape {
-        case .side: .leading
+        case .side: .trailing
         case .level: .bottom
         }
-    }
-
-    private var background: UnevenRoundedRectangle {
-        style.shape == .side
-            ? UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8)
-            : UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
-    }
-}
-
-/// A name's icon, small enough to stand beside it. Decoration only.
-struct BoardIcon: View {
-    let icon: ItemIcon
-    let name: String
-
-    var body: some View {
-        ItemIconTile(icon: icon, name: name, fontSize: 12, side: BoardLayout.iconSize, corner: 5)
-            .accessibilityHidden(true)
     }
 }
 
@@ -148,6 +118,6 @@ extension BoardLayout {
     func style(_ edge: NameLean.Edge) -> BoardName.Style {
         let isSide = edge == .side, square = geometry.square
         let size = isSide ? CGSize(width: sideWidth, height: square.height) : CGSize(width: square.width, height: headHeight)
-        return .init(shape: isSide ? .side : .level, size: size, fontSize: isSide ? fonts.side : fonts.head, hasIcon: showsIcons)
+        return .init(shape: isSide ? .side : .level, size: size, fontSize: isSide ? fonts.side : fonts.head)
     }
 }

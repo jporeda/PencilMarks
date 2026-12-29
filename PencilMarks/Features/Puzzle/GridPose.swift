@@ -38,8 +38,8 @@ struct GridPose {
         moment = GridMoment()
         moment.square = layout.geometry.square
         moment.titles = Bands(side: layout.sideTitleWidth, top: layout.headTitleHeight)
-        moment.names = Bands(side: layout.sideWidth - layout.sideStraight, top: layout.headHeight)
-        moment.icons = Bands(side: layout.sideStraight, top: 0)
+        moment.names = Bands(side: layout.sideWidth, top: layout.headHeight)
+        moment.icons = layout.icons
         moment.view = layout.viewport
         // The section is where it is among all of them.
         let count = CGFloat(definition.itemCount)
@@ -48,15 +48,10 @@ struct GridPose {
         moment.first = CGPoint(x: CGFloat(column) * count + offset.x / layout.geometry.square.width, y: CGFloat(row) * count + offset.y / layout.geometry.square.height)
         moment.origin = CGPoint(x: (width - layout.size.width) / 2, y: bottom - layout.size.height)
         moment.bleed = layout.scrolling.isEmpty ? BoardSquares.bleed : 0
-        moment.iconShares = Bands(side: layout.sideStraight > 0 ? 1 : 0, top: 0)
+        let icons: CGFloat = layout.showsIcons ? 1 : 0
+        moment.iconShares = Bands(side: icons, top: icons)
         moment.titleShare = layout.sideTitleWidth > 0 ? 1 : 0
-        moment.nameShare = 1
-        if layout.showsOnlyIcons {
-            moment.names = Bands(side: 0, top: 0)
-            moment.icons = Bands(side: layout.sideWidth, top: layout.headHeight)
-            moment.iconShares = Bands(side: 1, top: 1)
-            moment.nameShare = 0
-        }
+        moment.nameShare = layout.showsOnlyIcons ? 0 : 1
     }
 
     /// The numbers for these looks. What doesn't show keeps the letters and angle it fades out with.

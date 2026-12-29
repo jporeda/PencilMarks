@@ -1,4 +1,4 @@
-// The size of the words on the whole grid's small buttons.
+// The size of the words on the puzzle screen's small buttons.
 
 import SwiftUI
 import UIKit
@@ -38,14 +38,24 @@ struct SmallWords: Equatable {
         SmallWords(buttons: [(control, width)], most: most, leastRead: least)
     }
 
-    /// The largest size, up to `most`, at which every word fits its button. Below `leastRead` there are only symbols.
+    /// For the buttons of the whole grid, in all of which every word fits.
     init(buttons: [(control: WholeGridCorner.Control, width: CGFloat)], most: CGFloat = usual, leastRead: CGFloat = Self.leastRead) {
+        self.init(places: buttons.map { ($0.control.words, $0.width) }, most: most, leastRead: leastRead)
+    }
+
+    /// For buttons of one width with these words.
+    init(words: [String], width: CGFloat, most: CGFloat = usual) {
+        self.init(places: [(words, width)], most: most, leastRead: Self.leastRead)
+    }
+
+    /// The largest size, up to `most`, at which every word fits its button. Below `leastRead` there are only symbols.
+    private init(places: [(words: [String], width: CGFloat)], most: CGFloat, leastRead: CGFloat) {
         // Each size is measured, since small letters stand further apart.
         func largest(_ width: UIFont.Width) -> CGFloat? {
             stride(from: most, through: Self.least, by: -0.5).first { size in
                 let font = UIFont.systemFont(ofSize: size, weight: .semibold, width: width)
-                return buttons.allSatisfy { button in
-                    button.control.words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= button.width - 4 }
+                return places.allSatisfy { place in
+                    place.words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= place.width - 4 }
                 }
             }
         }

@@ -25,13 +25,13 @@ extension GridPuzzleSession {
         say(PuzzleStatus(PuzzleWording.chosen(tool)))
     }
 
-    /// Does what the chosen tool says to one square, or what `single` says
+    /// Does what the chosen tool says to one square, or what another says
     /// for this tap alone.
-    func tap(_ square: CellAddress, with single: MarkTool? = nil) {
+    func tap(_ square: CellAddress, with other: MarkTool? = nil) {
         asOneSave {
             guard canChange(), definition.section(of: square) != nil else { return }
             changePlace { $0.square = square }
-            switch (single ?? tool).step(from: mark(at: square).mark) {
+            switch (other ?? tool).step(from: mark(at: square).mark) {
             // `step` never answers with `everything`.
             case .everything: break
             case .cross: cross(square)
@@ -42,12 +42,12 @@ extension GridPuzzleSession {
     }
 
     /// Crosses out the blank squares of a slide as one change. Match and
-    /// Clear are for one square: with those chosen, it is the last one.
-    func slide(over squares: [CellAddress]) {
+    /// Clear are for one square: with those, it is the last one. `other` is as for a tap.
+    func slide(over squares: [CellAddress], with other: MarkTool? = nil) {
         asOneSave {
             guard canChange(), let end = squares.last else { return }
-            guard squares.count > 1, tool.canSlide else {
-                tap(end)
+            guard squares.count > 1, (other ?? tool).canSlide else {
+                tap(end, with: other)
                 return
             }
             let blank = squares.filter { definition.section(of: $0) != nil && mark(at: $0).mark == .blank }

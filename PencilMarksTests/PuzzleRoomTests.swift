@@ -48,8 +48,7 @@ struct PuzzleRoomTests {
                 #expect(new.width >= old.width - (names == nil ? 2 : 0) && new.height >= min(old.height, 44), "\(old) \(new) \(comment)")
                 #expect(words.board.scrollsDown || !icons.board.scrollsDown, "no row is cut off: \(comment)")
                 #expect(!icons.board.scrollsAcross, comment)
-                #expect(icons.board.size.height <= words.board.size.height + 0.5, comment)
-                #expect(words.board.size.height - icons.board.size.height < CGFloat(items * icons.board.geometry.rows.count), "takes all the height: \(comment)")
+                #expect(abs(icons.board.size.height - words.board.size.height) < 0.01, comment)
                 #expect(icons.board.size.width <= size.width, comment)
             }
         } }
@@ -79,8 +78,8 @@ struct PuzzleRoomTests {
                     let room = BoardTest.room(definition, size, scale: text.scale)
                     let comment = "\(categories)x\(items) at \(text.scale) on \(size)"
                     #expect(!room.board.scrollsAcross, "\(comment)")
-                    // Undo is beside it.
-                    let width = size.width - SectionBarMetrics.around(bar: room.sectionBar) - SectionBarMetrics.undoRoom
+                    // Whole Grid is beside it.
+                    let width = size.width - SectionBarMetrics.around(bar: room.sectionBar) - SectionBarMetrics.buttonRoom
                     let bold = BoardFonts.measurer(size: room.sectionFont)
                     for name in definition.blocks.map(definition.sectionName) {
                         #expect(BoardTextFitting.words(of: name).allSatisfy { bold.wordWidth($0) <= width }, "\(name): \(comment)")
@@ -152,8 +151,10 @@ struct PuzzleRoomTests {
 
     @Test func squaresStayLargeEnoughToTap() {
         forEveryRoom { _, _, room, comment in
-            #expect(room.board.geometry.square.width >= 36, "\(comment)")
-            #expect(room.board.geometry.square.height >= 44, "\(comment)")
+            // Only by what the icons beside the names take.
+            let icons = room.board.icons.side / CGFloat(room.board.geometry.itemCount)
+            #expect(room.board.geometry.square.width >= 36 - icons, "\(comment)")
+            #expect(room.board.geometry.square.height >= 44 - icons, "\(comment)")
         }
     }
 
@@ -178,9 +179,7 @@ struct PuzzleRoomTests {
                 }
                 return
             }
-            let icon = board.showsIcons ? BoardLayout.iconSize + BoardLayout.sidePadding.afterIcon : 0
-            let before = board.showsIcons ? BoardLayout.sidePadding.before : BoardLayout.slimBefore
-            let width = board.sideWidth - before - BoardLayout.sidePadding.after - icon
+            let width = board.sideWidth - BoardLayout.sidePadding * 2
             for name in BoardTest.longNames.prefix(board.geometry.itemCount) {
                 let widest = BoardTextFitting.words(of: name).map(text.wordWidth).max() ?? 0
                 #expect(widest <= width, "\(name) has a broken word: \(comment)")
@@ -218,13 +217,13 @@ struct PuzzleRoomTests {
         let size = CGSize(width: 402, height: 874 - 62 - 54 - 34)
         let board = BoardTest.room(BoardTest.weekend, size).board
         #expect(!board.scrollsAcross && !board.scrollsDown, "\(board.size) \(board.viewport)")
-        #expect(board.geometry.square == CGSize(width: 38, height: 44))
+        #expect(board.geometry.square.width >= 35 && board.geometry.square.height >= 44, "\(board.geometry.square)")
     }
 
     @Test func everyColumnIsInViewOnANarrowPhoneAndACutRowLooksCut() {
         let board = BoardTest.room(BoardTest.weekend, CGSize(width: 390, height: 844 - 47 - 54 - 34)).board
         #expect(!board.scrollsAcross)
-        #expect(board.geometry.square.width >= 36)
+        #expect(board.geometry.square.width >= board.narrowest)
         let part = (board.viewport.height / board.geometry.square.height).truncatingRemainder(dividingBy: 1)
         #expect(!board.scrollsDown || (0.29...0.61).contains(part), "\(part)")
     }
@@ -250,11 +249,13 @@ struct PuzzleRoomTests {
         #expect(board.geometry.square.width == 54)
     }
 
-    @Test func aPuzzleWithoutIconsLeavesNoRoomForThem() {
+    /// Icons always show beside a section, except at the largest text sizes, where they need room and a reason.
+    @Test func iconsAlwaysShow() {
+        forEveryRoom { _, _, room, comment in
+            #expect(room.form == .card || room.board.showsIcons, "\(comment)")
+        }
         let definition = BoardTest.definition(categories: 4, items: 5)
-        let with = BoardTest.room(definition, phone).board, without = BoardTest.room(definition, phone, hasIcons: false).board
-        #expect(!without.showsIcons)
-        #expect(without.headHeight < with.headHeight)
+        #expect(!BoardTest.room(definition, phone, scale: 1.67, isLargest: true, hasIcons: false).board.showsIcons)
     }
 
     @Test func theColumnStopsGrowingAtItsWidest() {

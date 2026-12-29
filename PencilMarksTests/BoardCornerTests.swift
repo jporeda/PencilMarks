@@ -6,27 +6,45 @@ import Testing
 
 @MainActor
 struct BoardCornerTests {
-    @Test func bothButtonsAreThereOnlyWhereAFingerHitsThem() {
-        let wide = BoardCorner(size: CGSize(width: 100, height: 100))
-        #expect(wide.holdsHighlight && min(wide.button.width, wide.button.height) >= BoardCorner.least)
-        let low = BoardCorner(size: CGSize(width: 110, height: 50))
-        #expect(low.holdsHighlight && !low.isStacked)
-        let narrow = BoardCorner(size: CGSize(width: 50, height: 110))
-        #expect(narrow.holdsHighlight && narrow.isStacked)
-        let small = BoardCorner(size: CGSize(width: 38, height: 38))
-        #expect(!small.holdsHighlight && small.button == CGSize(width: 35, height: 35))
+    private static func room(_ request: PuzzleRoomRequest, onlyIcons: Bool, titles: Bool) -> PuzzleRoom {
+        var request = request
+        (request.showsOnlyIcons, request.showsTitles) = (onlyIcons, titles)
+        return PuzzleRoom.fit(request, measurer: BoardFonts.measurer(size:))
     }
 
-    /// The buttons never reach over a name or a square.
-    @Test func theButtonsStayInTheCorner() {
-        for categories in 3...6 { for items in 3...8 { for width in [CGFloat(375), 402, 440] {
-            let definition = BoardTest.definition(categories: categories, items: items)
-            let board = BoardTest.room(definition, CGSize(width: width, height: width * 1.82)).board, corner = board.corner
-            let count: CGFloat = corner.holdsHighlight ? 2 : 1, gap = BoardCorner.between * (count - 1)
-            let size = corner.isStacked ? CGSize(width: corner.button.width, height: corner.button.height * count + gap)
-                : CGSize(width: corner.button.width * count + gap, height: corner.button.height)
-            #expect(size.width <= board.left && size.height <= board.top, "\(categories)x\(items), \(width) wide")
-        } } }
+    /// The Names button stays under the finger: names and titles going on or off neither move it nor change its size.
+    @Test func theNamesButtonIsAtOnePlaceAndClearOfEverything() {
+        let numbers = (0..<8).map { "\($0)" }
+        let short = [3, 5, 8].map { PuzzleRoomRequest(definition: BoardTest.definition(categories: 4, items: $0, names: numbers), size: BoardTest.phones[2],
+                                                      hasIcons: false, textScale: 1, isLargestText: false) }
+        for (request, comment) in BoardTest.nameCases.map({ ($0.request, $0.comment) }) + short.map({ ($0, "numbers") }) {
+            let rooms = [false, true].flatMap { icons in [false, true].map { Self.room(request, onlyIcons: icons, titles: $0) } }
+            let comment = Comment(rawValue: comment)
+            #expect(Set(rooms.map { "\($0.board.freeCorner) \($0.sectionBar) \($0.sectionFont) \($0.controls)" }).count == 1, comment)
+            for board in rooms.map(\.board) {
+                #expect(abs(board.size.height - rooms[0].board.size.height) < 0.01, "the grid's top stays, \(comment)")
+                let place = NamesButtonPlace(corner: board.freeCorner), start = (request.size.width - board.size.width) / 2
+                #expect(place.touch.contains(place.shown))
+                #expect(place.touch.maxX <= start + board.left - (board.lean?.overhang ?? 0) + 0.01, "beside the names on top, \(comment)")
+                #expect(place.touch.maxY <= board.top - (board.sideLean?.overhang ?? 0) + 0.01, "over the names at the side, \(comment)")
+                #expect(place.touch.width >= 44 && (place.touch.height >= 44 || board.scrollsDown), "\(place.touch), \(comment)")
+            }
+        }
+    }
+
+    /// The arrows fill their box, with room for a finger on the narrowest phone.
+    @Test func theArrowsFillTheirBox() {
+        for width in [CGFloat(375), 402, 440] {
+            let place = ControlPanelMetrics.place(width: width - ControlPanelMetrics.margin * 2, columns: 6)
+            let box = CGRect(x: 0, y: 0, width: place * 3 + ControlPanelMetrics.gap * 2, height: 100), pad = ArrowPlaces(box.size)
+            let frames = SectionDirection.allCases.map(pad.frame)
+            #expect(frames.allSatisfy { min($0.width, $0.height) >= 44 && box.insetBy(dx: -0.01, dy: -0.01).contains($0) })
+            for (index, frame) in frames.enumerated() {
+                #expect(!frames[(index + 1)...].contains { $0.insetBy(dx: -3.9, dy: -3.9).intersects(frame) }, "a gap between them")
+            }
+            #expect(pad.frame(of: .left).height == 100 && pad.frame(of: .right).height == 100)
+            #expect(pad.frame(of: .up).width > place && pad.frame(of: .up).width == pad.frame(of: .down).width)
+        }
     }
 }
 

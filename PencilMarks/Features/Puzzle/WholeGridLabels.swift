@@ -34,7 +34,7 @@ struct WholeGridLabels: OptionSet, Hashable {
     static let key = "wholeGridShows"
     /// Where versions before this one keep one of three words, and still find it.
     static let earlierKey = "wholeGridLabels"
-    /// The same for one section: whether it shows icons in place of names.
+    /// Whether one section shows its icons without names.
     static let sectionKey = "sectionShowsIcons"
     /// Where it is remembered whether one section shows its categories' names.
     static let titlesKey = "sectionShowsTitles"

@@ -8,6 +8,8 @@ struct BoardSquares: View {
     let session: GridPuzzleSession
     let geometry: BoardGeometry
     let touch: BoardTouch
+    /// What every tap does here. Nil for what the person chose.
+    let tool: MarkTool?
     /// The ways the squares scroll.
     let scrolling: Axis.Set
     @Environment(\.areControlsOff) private var isOff
@@ -25,21 +27,21 @@ struct BoardSquares: View {
         // No tint in a puzzle that can't be changed: lifting the finger would mark nothing.
         .overlay(alignment: .topLeading) { if session.lock == nil { PressedSquares(geometry: geometry, touch: touch) } }
         .contentShape(Rectangle())
-        .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool.canSlide,
+        .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: (tool ?? session.tool).canSlide,
                                     touch: touch, isOff: isOff, onLift: lift))
         // iOS gives a tap to a small button near it unless the place tapped takes taps
         // itself, and it doesn't count the gesture above. Without this, taps on the
         // squares beside small names open their categories.
         .simultaneousGesture(TapGesture())
         .accessibilityHidden(true)
-        .overlay { if !isOff { BoardElements(session: session, geometry: geometry, picture: picture) } }
+        .overlay { if !isOff { BoardElements(session: session, geometry: geometry, picture: picture, tool: tool) } }
     }
 
     private func lift(_ outcome: BoardTouchTracker.Outcome) {
         switch outcome {
         case .none: break
-        case let .tap(square): session.tap(square)
-        case let .slide(squares): session.slide(over: squares)
+        case let .tap(square): session.tap(square, with: tool)
+        case let .slide(squares): session.slide(over: squares, with: tool)
         }
     }
 }
@@ -63,6 +65,7 @@ private struct BoardElements: View {
     let session: GridPuzzleSession
     let geometry: BoardGeometry
     let picture: BoardPicture
+    let tool: MarkTool?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -79,9 +82,9 @@ private struct BoardElements: View {
         .allowsHitTesting(false)
     }
 
-    /// Marks a square with the chosen tool, or this once with the one an action names.
-    private func mark(_ square: CellAddress, with tool: MarkTool?) {
-        session.tap(square, with: tool)
+    /// Marks a square as a tap does, or this once with the tool an action names.
+    private func mark(_ square: CellAddress, with named: MarkTool?) {
+        session.tap(square, with: named ?? tool)
     }
 
     private func values(of block: GridBlock) -> [[String]] {

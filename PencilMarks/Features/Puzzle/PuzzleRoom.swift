@@ -10,6 +10,7 @@ struct PuzzleRoomRequest: Equatable {
     var definition: GridDefinition
     /// The room under the title bar and above the screen's bottom edge.
     var size: CGSize
+    /// At the largest text sizes, whether icons show where there is room. Otherwise they always do.
     var hasIcons: Bool
     /// How much larger than usual the person's text is; 1 is usual.
     var textScale: CGFloat
@@ -85,12 +86,17 @@ struct PuzzleRoom: Equatable {
 
     private static func upright(_ fitting: RoomFitting) -> PuzzleRoom {
         let request = fitting.request
-        var room = fitting.room()
-        guard !request.isLargestText else { return room }
+        guard !request.isLargestText else { return fitting.room() }
+        // Titles going on or off move nothing around the grid.
+        var titled = fitting
+        titled.request.showsTitles = true
+        var room = titled.room()
         // The grid takes the height that the largest clue doesn't need.
         let clue = fitting.wholeClue
         let taken = gap * (room.isWholeGrid ? 3 : 4) + room.sectionBar + room.board.size.height + room.controls + clue
-        room.board = room.board.taller(by: request.size.height - taken, definition: request.definition)
+        let height = room.board.size.height + (request.size.height - taken).rounded(.down)
+        if !request.showsTitles, !room.isWholeGrid, room.board.headTitleHeight > 0 { room.board = titled.untitled(height: room.board.size.height) }
+        room.board = room.board.filling(height, definition: request.definition)
         if request.showsOnlyIcons { room.board = room.board.withOnlyIcons(definition: request.definition, width: request.size.width) }
         return room
     }
@@ -113,6 +119,8 @@ private struct RoomFitting {
     let measurer: (CGFloat) -> BoardTextMeasurer
     /// Lower bars and a lower clue box, for when that saves the squares from scrolling.
     var isTight = false
+    /// Rows a little lower and names a little smaller too, where the icons would otherwise make the squares scroll.
+    var isLow = false
     /// Less room for the clue than its largest needs, for when that would make the squares scroll.
     var lessClue: CGFloat?
 
@@ -129,45 +137,58 @@ private struct RoomFitting {
             less.lessClue = leastClue
             return less.room()
         }
-        guard usual.board.scrollsDown, !isTight, !request.isLargestText else { return usual }
-        var tight = self
-        tight.isTight = true
-        return tight.room()
+        guard usual.board.scrollsDown, !request.isLargestText, !isLow else { return usual }
+        var next = self
+        if isTight { next.isLow = true } else { next.isTight = true }
+        let room = next.room()
+        return isTight && room.board.scrollsDown ? usual : room
     }
 
-    /// The grid with its names leaning as far as there is room. The names or icons switch keeps
-    /// enough of the corner for a finger. Highlight is there too where that leaves room for it.
+    /// The section without its titles in a grid of a certain height.
+    func untitled(height: CGFloat) -> BoardLayout {
+        var plain = self
+        plain.request.showsTitles = false
+        var board = plain.board(.usual, sectionBar: 0, isWhole: false)
+        board.height = height
+        let layout = BoardLayout.section(board)
+        guard layout.scrollsDown, !isLow else { return layout }
+        // The titled one may have fit only with low rows.
+        plain.isLow = true
+        return plain.untitled(height: height)
+    }
+
+    /// The grid with its names leaning as far as there is room, clear of the corner that the Names button is in.
     func leaning(_ board: BoardLayout, hasCorner: Bool) -> BoardLayout {
-        let level = leaningTop(board, hasCorner: hasCorner, upright: board.corner), asked = request.angles.side
+        let level = leaningTop(board, hasCorner: hasCorner), asked = request.angles.side
         var best: BoardLayout?
         for choice in BoardLayout.sideChoices(asked ?? NameLean.bestAtSide) {
             // The largest angle there is room for; two lines only where they give wider squares.
             if let best, best.sideLean?.degrees != choice.degrees { break }
             guard let side = board.leaningSide(choice, isAsked: asked != nil, definition: request.definition, width: request.size.width, measurer: measurer),
                   side.geometry.square.width > best?.geometry.square.width ?? 0 else { continue }
-            let both = leaningTop(side, hasCorner: hasCorner, upright: board.corner)
+            let both = leaningTop(side, hasCorner: hasCorner)
             // The names on top lean as far as beside level ones, and those at the side stay under them.
             let top = both.lean?.degrees ?? 0
             guard top >= level.lean?.degrees ?? 0, top + choice.degrees <= 90,
                   asked != nil || both.geometry.square.height >= level.geometry.square.height else { continue }
-            guard hasCorner ? holds(both.corner, as: board.corner) : both.sideLean?.overhang ?? 0 <= both.top else { continue }
+            guard hasCorner ? leavesCorner(both, overhang: both.lean?.overhang ?? 0, top: both.top) : both.sideLean?.overhang ?? 0 <= both.top else { continue }
             best = both
         }
         return best ?? level
     }
 
-    private func leaningTop(_ board: BoardLayout, hasCorner: Bool, upright: BoardCorner) -> BoardLayout {
+    private func leaningTop(_ board: BoardLayout, hasCorner: Bool) -> BoardLayout {
         board.leaning(request.angles.top ?? NameLean.bestAtTop, definition: request.definition,
                       measurer: measurer) { overhang, height in
             guard hasCorner else { return overhang <= board.left }
-            let height = board.headTitleHeight + height - (board.sideLean?.overhang ?? 0)
-            return holds(BoardCorner(size: CGSize(width: board.left - overhang, height: height)), as: upright)
+            return leavesCorner(board, overhang: overhang, top: board.headTitleHeight + height + board.icons.top)
         }
     }
 
-    /// Whether a corner beside leaning names has room for a finger, if the one beside upright names had.
-    private func holds(_ corner: BoardCorner, as upright: BoardCorner) -> Bool {
-        min(corner.room.width, corner.room.height) >= min(BoardCorner.finger, upright.room.width, upright.room.height)
+    /// Whether names that reach so far to the left over a grid's corner leave the free part of it alone.
+    private func leavesCorner(_ board: BoardLayout, overhang: CGFloat, top: CGFloat) -> Bool {
+        let corner = board.freeCorner, start = (request.size.width - board.size.width) / 2
+        return start + board.left - overhang >= corner.width && top - (board.sideLean?.overhang ?? 0) >= corner.height
     }
 
     private func sections() -> PuzzleRoom {
@@ -195,7 +216,11 @@ private struct RoomFitting {
             rows: isWhole ? definition.rowCategories : [first.rowCategory],
             columns: isWhole ? definition.columnCategories : [first.columnCategory],
             width: request.size.width, height: request.size.height - above - others(form),
-            hasIcons: request.hasIcons, showsTitles: request.showsTitles && !isWhole && form == .usual, textScale: request.textScale, measurer: measurer)
+            hasIcons: request.hasIcons, needsIcons: !request.isLargestText, lowestRow: lowestRow, smallestName: isLow ? 12 : 13, showsTitles: request.showsTitles && !isWhole && form == .usual, textScale: request.textScale, measurer: measurer)
+    }
+
+    private var lowestRow: CGFloat {
+        BoardLayout.smallestSquare.height - (isLow ? BoardLayout.iconBand / CGFloat(request.definition.itemCount) : 0)
     }
 
     /// The section bar at twice its least height, or as much of that as is
@@ -205,7 +230,7 @@ private struct RoomFitting {
         let square = board.geometry.square
         let forSquares = max(0, square.width - square.height) * CGFloat(request.definition.itemCount)
         let height = least.height + min(least.height, max(0, free - forSquares))
-        let width = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.undoRoom
+        let width = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.buttonRoom
         let names = request.definition.blocks.map(request.definition.sectionName)
         // As large as fits without breaking a word.
         let size = [24, 22, 20, 17, 15].map { $0 * buttonScale }.first { size in
@@ -265,8 +290,8 @@ private struct RoomFitting {
         let size = [usual, 20, 17, 15].first { $0 <= usual && lines($0, width) == 1 } ?? min(usual, 17)
         let words = CGFloat(lines(size, width)) * measurer(size).lineHeight
         let height = max(isTight ? 32 : 44, (words + (isTight ? 8 : 14)).rounded(.up))
-        // Undo takes its room from the name and never from the grid: the bar is as high as without it.
-        let beside = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.undoRoom
+        // The button takes its room from the name and never from the grid: the bar is as high as without it.
+        let beside = request.size.width - SectionBarMetrics.around(bar: height) - SectionBarMetrics.buttonRoom
         let fitting = stride(from: size, through: SectionBarMetrics.leastFont, by: -1).first { size in
             let text = measurer(size)
             return names.flatMap(BoardTextFitting.words).allSatisfy { text.wordWidth($0) <= beside }
@@ -280,12 +305,11 @@ private struct RoomFitting {
 enum SectionBarMetrics {
     static let gap: CGFloat = 8
     static let padding: CGFloat = 12
-    /// Undo at the right of the bar, and the space beside it.
-    static let undo: CGFloat = 58
-    static let undoHeight: CGFloat = 44
-    static let besideUndo: CGFloat = 2
-    /// What Undo takes from the name. The bar's own space at the right becomes the space before it.
-    static let undoRoom = undo + besideUndo
+    /// Whole Grid at the right of the bar, and the space beside it.
+    static let button = CGSize(width: 58, height: 44)
+    static let besideButton: CGFloat = 2
+    /// What it takes from the name. The bar's own space at the right becomes the space before it.
+    static let buttonRoom = button.width + besideButton
     /// The smallest a section's name gets.
     static let leastFont: CGFloat = 11
     /// The "Whole Grid" button at the largest text sizes.

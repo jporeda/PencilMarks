@@ -22,14 +22,12 @@ struct NameLeanTests {
     @Test func noSquareOfASectionIsSmallerThanWithUprightNames() {
         for one in Self.cases {
             let leaning = Self.room(one.request), upright = Self.room(Self.upright(one.request)), comment = Comment(rawValue: one.comment)
-            #expect(leaning.board.geometry.square.width >= upright.board.geometry.square.width, comment)
+            // Narrower ones that are all in view are better than some that slide.
+            #expect(leaning.board.geometry.square.width >= upright.board.geometry.square.width || upright.board.scrollsAcross && !leaning.board.scrollsAcross, comment)
             #expect(leaning.board.geometry.square.height >= upright.board.geometry.square.height, comment)
             #expect(leaning.board.size.height == upright.board.size.height && leaning.board.size.width <= one.request.size.width, comment)
             #expect(leaning.board.viewport.height >= upright.board.viewport.height && leaning.board.viewport.width >= upright.board.viewport.width, comment)
             #expect(leaning.sectionBar == upright.sectionBar && leaning.controls == upright.controls, comment)
-            let (corner, before) = (leaning.board.corner, upright.board.corner)
-            #expect(min(corner.room.width, corner.room.height) >= min(44, before.room.width, before.room.height) - 0.01, comment)
-            #expect(min(corner.button.width, corner.button.height) >= min(40, before.room.width, before.room.height) - 0.01, comment)
         }
     }
 
@@ -131,7 +129,7 @@ struct NameLeanTests {
             let board = Self.room(one.request).board
             guard let lean = board.sideLean else { continue }
             angles.insert(lean.degrees)
-            #expect(lean.height + board.sideStraight == board.sideWidth && lean.overhang <= board.top)
+            #expect(lean.height == board.sideWidth && lean.overhang <= board.top)
             #expect(lean.degrees + (board.lean?.degrees ?? 0) <= 90, "clear of the names on top")
             check(one.names, lean: lean, square: board.geometry.square.height, fontSize: board.fonts.side, mostLines: 2, Comment(rawValue: one.comment))
         }

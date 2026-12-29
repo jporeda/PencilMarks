@@ -65,14 +65,18 @@ height, and while notes are typed they take all the room.
 
 **Section bar.** A small picture of the staircase (`StaircasePicture`) and the section's name. In the picture the open
 section is blue, sections with a name of the clue have an orange outline, and sections where two of its names cross
-are pink with a tint, so they can be told apart without color. Undo is at the bar's right. It takes room from the name, which gets
-smaller letters or two lines, and never makes the bar higher.
+are pink with a tint, so they can be told apart without color. Whole Grid is at the bar's right. It takes room from the
+name, which gets smaller letters or two lines, and never makes the bar higher.
 
-**Squares.** At least 38 pt wide (36 only when that brings every column into view) and 44 high. At most 54 wide, or 78
+**Squares.** At least 38 pt wide (36 only when that brings every column into view), less the 24 pt that icons share out among the columns
+(so 33 with 8 items), and 44 high (41 only where rows would otherwise scroll). At most 54 wide, or 78
 with fewer than 5 items. Free height makes the rows taller: up to as high as wide before the section bar gets any, up to twice its height, and then the rest.
 
 **Names.** Measured over the whole puzzle, so nothing shifts from one section to the next. At the side 15 pt, on up to two
 lines and at most half the width, or on one where the squares have no use for the room. At the top 13 pt, all turned when one doesn't fit level.
+
+**Icons** always stand beside the squares of a section, at the side and on top. Beside names they are 20 pt in a band of 24 pt, with the names
+beyond them. Without names they are 30 pt. The names' room then goes to the squares.
 
 **Leaning names** (`NameLean`), in both grids. Names over the columns that can't be level lean 30 degrees to the left from upright.
 Names beside the rows lean up to 45 degrees from level, their beginning higher than their end, and give the width they save to the squares.
@@ -86,7 +90,7 @@ All of them read towards the squares, and each ends in the middle of its own col
 - On the whole grid the angle is decided once for a puzzle: as far as names lean by themselves, or a little less where that makes it the same with
   titles and icons too. Names lean less with those on only where rows under about 32 pt are too low for two lines.
 - With one section names stay level where leaning gains no width, as with few items, where the squares are as wide as they get.
-- An icon beside a leaning name stands upright at the squares. Category titles stay straight.
+- Icons stand upright at the squares. Category titles stay straight.
 
 **Name Angles** (`NameAnglesPanel`), in the More menu, but not at the largest text sizes. A panel in the clue box's place, and over nothing
 else, with a slider for the top names (0 degrees is upright) and one for the side names (0 is level), "Best" and "Done".
@@ -98,12 +102,12 @@ else, with a slider for the top names (0 degrees is upright) and one for the sid
 - Meanwhile the names show, whatever is switched on. The grid can be slid and not marked, every other control is gray, and Back closes the
   panel. VoiceOver changes an angle by 5 degrees.
 
-**When room is short,** in this order: the clue box and bars get smaller, icons beside the names go, the names shrink to
-13 pt, and last the squares scroll under names that stay, with a row cut near its middle to show there is more.
+**When room is short,** in this order: the clue box gets smaller, the names shrink to 13 pt, the bars get
+lower, the names shrink to 12 pt and rows to 41, and last the squares scroll under names that stay, with a row cut near its middle to show there is more.
 
-**The corner over the side names** (`BoardCorner`) has a switch for Names and Icons (`LabelsSwitch`): always one of them, the
-same for every puzzle on this device. With icons only, the squares get the room of the names. Highlight is there too when both have 40 pt; otherwise it is
-in the row with Titles.
+**The corner over the side names** has one button, Names (`NamesButton`), filled while names show, the same for every puzzle on this device. It fits
+the corner that icons leave without names, 40 x 38 pt, and has that size and place whatever is on: all looks of a grid are equally high, and leaning
+names stay clear of it (`BoardLayout.freeCorner`). It takes touches in 44 x 44 pt, up to the screen's edge and the bar.
 
 **Category titles** stand at the edges and are switched with Titles. On at first, and remembered. They are left out where they
 would make the squares slide.
@@ -116,10 +120,12 @@ Tapping a name opens its category (section 8).
 
 ## 5. Marking
 
-- `ToolMenu`, the solid blue button, says what a tap does: Cross, Match, Clear or Everything. Everything is the
-  start, and goes from cross to match to blank. The choice stays until it is changed.
+- In one section a tap goes from cross to match to blank, always.
+- On the whole grid `ToolMenu`, the solid blue button, says what a tap does: Cross, Match, Clear or Everything. Everything is the
+  start, and does the same as in a section. The choice stays until it is changed, also while a section shows. A puzzle played whole and the
+  largest text sizes have the menu too.
 - The mark is made on lifting. The finger may roll 10 pt past its square; going 44 pt off the squares cancels.
-- Sliding along a row or column crosses out its blank squares, only with Cross or Everything. Cross never changes a match.
+- Sliding along a row or column crosses out its blank squares, in a section, or with Cross or Everything. Cross never changes a match.
 - Highlight switches the marking of the clue's names. Reading another clue turns it on again.
 - Undo (`UndoButton`) takes back one step: a mark, a slide, Clear Them or a restart. It is gray with nothing to take back.
   - It opens the section of the change. On a whole grid that slides, it goes there only when the change is out of view.
@@ -129,19 +135,18 @@ Tapping a name opens its category (section 8).
 
 ## 6. The bottom buttons
 
-Two rows of six, at least 44 pt high, 4 pt apart (`ControlPanel`):
+Two rows of three, at least 44 pt high, 4 pt apart, and the arrows in the right half (`ControlPanel`):
 
 | | | | | | |
 |---|---|---|---|---|---|
-| Clues | Matches | Notes | (empty) | up | Whole Grid |
-| what taps do | (empty) | Titles, or Highlight with it | left | down | right |
+| Clues | Matches | Notes | left | up | right |
+| Highlight | Undo | Titles | left | down | right |
 
-The arrows stand as on a keyboard and move to the next section of the staircase. At its edges they are gray.
+Left and right are as high as both rows. Up and down share the middle, which is 1.5 times as wide (`ArrowPlaces`).
+They move to the next section of the staircase. At its edges they are gray.
 
 **A puzzle of 3 categories of 3** plays on the whole grid, which has squares of 44 pt there. It has no section bar and no
-arrows: Clues, Matches and Notes, with the marking buttons and Undo under them.
-
-The two empty places keep their size until the owner decides what goes there. A tap there does nothing.
+arrows: Clues, Matches and Notes, with an empty place beside them, and what taps do, Undo and Highlight under them. Names is in its corner as in a section.
 
 ## 7. The whole grid
 

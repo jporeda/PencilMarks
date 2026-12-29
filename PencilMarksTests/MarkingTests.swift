@@ -87,6 +87,18 @@ struct MarkingTests {
         #expect(session.tool == .everything)
     }
 
+    /// One section always goes from blank to cross to match, and slides cross out, whatever the whole grid's taps do.
+    @Test func oneSectionTakesTapsAndSlidesItsOwnWay() {
+        session.choose(.match)
+        for mark in [CellMark.no, .yes, .blank] {
+            session.tap(benHall, with: .everything)
+            #expect(session.work.mark(at: benHall) == mark)
+        }
+        session.slide(over: [benCellar, benHall], with: .everything)
+        #expect(session.work.marks == [benCellar: .no, benHall: .no])
+        #expect(session.tool == .match, "the whole grid keeps its own")
+    }
+
     @Test func aMatchAndItsCrossesAreOneUndo() throws {
         tap(.match, cyLantern)
         #expect(session.status?.text == "Cy and Lantern: match")

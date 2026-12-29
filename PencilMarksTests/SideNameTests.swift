@@ -36,8 +36,7 @@ struct SideNameTests {
     @Test func namesOfASectionAreOnOneLineWhereTheSquaresDontNeedTheRoom() {
         for one in BoardTest.nameCases {
             let board = Self.room(one).board, comment = Comment(rawValue: one.comment)
-            let text = BoardFonts.measurer(size: board.fonts.side), padding = BoardLayout.sidePadding
-            let around = padding.after + (board.showsIcons ? padding.before + BoardLayout.iconSize + padding.afterIcon : BoardLayout.slimBefore)
+            let text = BoardFonts.measurer(size: board.fonts.side), around = BoardLayout.sidePadding * 2
             guard board.sideLean == nil else { continue }
             let lines = one.names.map { BoardTextFitting.lines(of: $0, width: board.sideWidth - around, most: .max, text: text).count }
             #expect(board.size.width <= one.request.size.width, comment)

@@ -3,6 +3,11 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-28, owner, for one section only: Whole Grid goes to the bar with the section's name; the arrows fill the 3 by 2 places at the right, left and right as high as both rows; Undo is beside Highlight, which is where the menu for taps was; taps there always do everything in turn; and one button, Names, which never changes its size, shows or hides the names beside icons that always show. This replaces the places of those buttons, and the Names or Icons switch, in earlier entries.
+- 2026-12-28, Morgan: The Names button is as large as the corner that icons alone leave, and takes touches up to the screen's edge and the bar above, which gives 44 x 44. Rejected: a larger one that makes the squares smaller. Why: the grid's size comes first.
+- 2026-12-28, Morgan: All four looks of a section (names and titles on or off) are equally high, worked out with everything on. Why: nothing around the grid moves when a button is tapped, also not the button itself.
+- 2026-12-28, Morgan: With icons beside names, squares may be narrower than 36 pt by as much as the icons take, 33 with 8 items, rather than slide. Why: a grid that is all in view is worth more than 3 points.
+- 2026-12-28, Morgan: The puzzle played whole (3 categories of 3) keeps the menu for taps, as it has no other view to choose in. It has the Names button too, and Highlight is always in the row below.
 - 2026-12-28, owner: "Set best defaults, but have an option in the ... menu to adjust each individually. If possible, have the adjustment be live." Lead: Name Angles, a panel in the clue box's place with two sliders, 0 to 60 degrees, one pair of angles for every puzzle and both views, and Best, which stores nothing.
 - 2026-12-28, Morgan: A slider ends where the names in this grid stop following. An angle the person chose for the other edge is kept, and one they didn't choose gives way. Why: nothing a person set moves by itself, and both sliders still have most of their range.
 - 2026-12-28, Morgan: Names that lie level over their columns stay level, and the top slider is off there. Rejected: turning them for an angle that was chosen. Why: they are easiest to read level, and the angle is one for all puzzles.

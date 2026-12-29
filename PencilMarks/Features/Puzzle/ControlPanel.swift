@@ -3,110 +3,107 @@
 
 import SwiftUI
 
-/// The buttons and the arrows in two rows, which is the largest they can be.
-/// The arrows are placed like those of a keyboard; a puzzle played whole has
-/// none, and nothing to zoom out to. What is used least is in the grid's corner. One
-/// place in each row is empty, and keeps its size, until the owner gives it a use.
+/// Two rows of buttons, with the arrows in all of the right half beside one section. A puzzle
+/// played whole has no arrows. On the whole grid at larger text sizes Zoom is among them. One place in
+/// the first row is empty, and keeps its size, where there is no large pad of arrows.
 struct ControlPanel: View {
+    enum Kind { case section, wholePuzzle, wholeGrid }
+
     let session: GridPuzzleSession
     let height: CGFloat
-    let isWholeGrid: Bool
-    /// The whole grid shows in place of one section, so Zoom goes back to the open one.
-    let isZoomShown: Bool
-    /// Highlight is here where the grid's corner has no room for it.
-    let hasHighlight: Bool
+    let kind: Kind
     let undone: UndoNotice
     @Binding var tab: PuzzleTab
     /// The section's category names; nil for a whole grid, which always has them.
     let titles: TitlesButton.Titles?
-    /// Goes to the whole grid, or from it to the open section.
-    let onWholeGrid: () -> Void
+    /// Goes from the whole grid to the open section.
+    let onZoom: () -> Void
 
     var body: some View {
         GeometryReader { proxy in
-            let columns = isWholeGrid ? 4 : 6
-            let place = ControlPanelMetrics.place(width: proxy.size.width, columns: columns)
-            VStack(spacing: ControlPanelMetrics.gap) {
-                HStack(spacing: ControlPanelMetrics.gap) {
-                    Group {
+            let place = ControlPanelMetrics.place(width: proxy.size.width, columns: kind == .wholePuzzle ? 4 : 6)
+            HStack(spacing: ControlPanelMetrics.gap) {
+                VStack(spacing: ControlPanelMetrics.gap) {
+                    HStack(spacing: ControlPanelMetrics.gap) {
                         PartButton(part: .clues, symbol: "text.bubble", tab: $tab)
                         PartButton(part: .matches, symbol: "tablecells", tab: $tab)
                         PartButton(part: .notes, symbol: "note.text", tab: $tab)
-                        empty
-                        if !isWholeGrid {
-                            arrow(.up)
-                            if isZoomShown { ZoomButton(session: session, action: onWholeGrid) } else { wholeGrid }
-                        }
+                        if kind == .wholePuzzle { Color.clear.accessibilityHidden(true) }
                     }
-                    .frame(width: place)
+                    HStack(spacing: ControlPanelMetrics.gap) { marking }
                 }
-                HStack(spacing: ControlPanelMetrics.gap) {
-                    marking.frame(width: isWholeGrid ? proxy.size.width : place * 3 + ControlPanelMetrics.gap * 2)
-                    if !isWholeGrid { ForEach([SectionDirection.left, .down, .right], id: \.self) { arrow($0).frame(width: place) } }
-                }
+                if kind != .wholePuzzle { arrows.frame(width: place * 3 + ControlPanelMetrics.gap * 2) }
             }
-            .environment(\.smallWords, SmallWords(buttons: WholeGridCorner.Control.allCases.map { ($0, place) }))
+            .environment(\.smallWords, SmallWords(words: words, width: place))
         }
         .frame(height: height)
         .padding(.horizontal, ControlPanelMetrics.margin)
     }
 
-    /// What marks the grid and what shows in it, sharing the row beside the arrows.
+    private var words: [String] {
+        PuzzleTab.allCases.map(\.rawValue) + ["Highlight", "Undo"] + (kind == .section ? ["Titles"] : ["Everything"])
+    }
+
+    /// What marks the grid and what shows in it. Every tap on one section goes from blank to cross to match, so
+    /// only the others choose what taps do.
+    @ViewBuilder
     private var marking: some View {
-        GeometryReader { proxy in
-            let count = 2 + (titles == nil ? 0 : 1) + (hasHighlight ? 1 : 0) + (isWholeGrid ? 1 : 0)
-            let place = ControlPanelMetrics.place(width: proxy.size.width, columns: count)
-            let words = SmallWords(buttons: [.labels, .undo, .highlight].map { ($0, place) }, leastRead: 0)
-            let size = CGSize(width: place, height: proxy.size.height)
-            ZStack(alignment: .topLeading) {
-                RowSlot(index: 0, count: count, size: size, words: .own(.tool, width: place)) {
-                    ToolMenu(session: session, isLarge: false)
+        if kind == .section {
+            HighlightButton(session: session, isLarge: false)
+            UndoButton(session: session, undone: undone)
+            if let titles { TitlesButton(titles: titles) }
+        } else {
+            ToolMenu(session: session, isLarge: false)
+            UndoButton(session: session, undone: undone)
+            HighlightButton(session: session, isLarge: false)
+        }
+    }
+
+    @ViewBuilder
+    private var arrows: some View {
+        if kind == .section {
+            GeometryReader { proxy in
+                let pad = ArrowPlaces(proxy.size)
+                ZStack(alignment: .topLeading) {
+                    ForEach(SectionDirection.allCases, id: \.self) { direction in
+                        let frame = pad.frame(of: direction)
+                        arrow(direction).frame(width: frame.width, height: frame.height).offset(x: frame.minX, y: frame.minY)
+                    }
                 }
-                // With sections it is in their bar.
-                if isWholeGrid {
-                    RowSlot(index: 1, count: count, size: size, words: words) { UndoButton(session: session, undone: undone) }
+            }
+        } else {
+            Grid(horizontalSpacing: ControlPanelMetrics.gap, verticalSpacing: ControlPanelMetrics.gap) {
+                GridRow {
+                    Color.clear.accessibilityHidden(true)
+                    arrow(.up)
+                    ZoomButton(session: session, action: onZoom)
                 }
-                if let titles {
-                    RowSlot(index: count - (hasHighlight ? 2 : 1), count: count, size: size, words: words) { TitlesButton(titles: titles) }
-                }
-                if hasHighlight {
-                    RowSlot(index: count - 1, count: count, size: size, words: words) { HighlightButton(session: session, isLarge: false) }
-                }
+                GridRow { ForEach([SectionDirection.left, .down, .right], id: \.self, content: arrow) }
             }
         }
     }
 
-    /// A place without a button.
-    private var empty: some View { Color.clear.accessibilityHidden(true) }
-
     private func arrow(_ direction: SectionDirection) -> some View {
         SectionArrow(direction: direction, definition: session.definition, from: session.place.section, onMove: session.open)
     }
-
-    private var wholeGrid: some View {
-        Button(action: onWholeGrid) {
-            ControlLabel(title: "Whole Grid", symbol: "square.grid.3x3", isLarge: false)
-                .foregroundStyle(PageColor.link)
-                .controlBackground(PageColor.card, isLarge: false)
-        }
-        .buttonStyle(ControlButtonStyle())
-        .accessibilityHint("Shows every section")
-    }
 }
 
-/// One of the places beside the arrows. The buttons there move when Highlight comes from the grid's corner or goes there.
-private struct RowSlot<Content: View>: View {
-    let index: Int
-    /// How many places there are.
-    let count: Int
-    let size: CGSize
-    let words: SmallWords
-    @ViewBuilder let content: () -> Content
+/// The arrows fill a box: left and right are as high as it is, and up and down share the wider middle. Pure maths.
+struct ArrowPlaces {
+    /// How much wider up and down are than left and right.
+    private static let middle: CGFloat = 1.5
+    private let size: CGSize
 
-    var body: some View {
-        MovingSlot(CGRect(origin: CGPoint(x: (size.width + ControlPanelMetrics.gap) * CGFloat(index), y: 0), size: size), words: words) { _ in content() }
-            .modifier(MovesWithGrid(value: count))
-            .fadesWithGrid()
+    init(_ size: CGSize) { self.size = size }
+
+    func frame(of direction: SectionDirection) -> CGRect {
+        let gap = ControlPanelMetrics.gap, side = max(0, (size.width - gap * 2) / (2 + Self.middle)), half = max(0, (size.height - gap) / 2)
+        return switch direction {
+        case .left: CGRect(x: 0, y: 0, width: side, height: size.height)
+        case .right: CGRect(x: size.width - side, y: 0, width: side, height: size.height)
+        case .up: CGRect(x: side + gap, y: 0, width: side * Self.middle, height: half)
+        case .down: CGRect(x: side + gap, y: half + gap, width: side * Self.middle, height: half)
+        }
     }
 }
 

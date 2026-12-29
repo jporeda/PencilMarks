@@ -36,10 +36,11 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
         driver.checkSays("Undone. Ada and Library is blank again.")
     }
 
-    /// At the usual and the largest text size.
+    /// On the whole grid, and in a section at the largest text size.
     func testTheMenuChoosesOneThingOrEverything() throws {
         for isLargest in AppDriver.textSizes {
             let driver = try AppDriver.open(.garden(), largestText: isLargest)
+            if !isLargest { driver.tap("Whole Grid") }
             let menu = driver.app.buttons["What Taps Do"]
             XCTAssertEqual(menu.value as? String, "Everything")
             XCTAssertLessThanOrEqual(menu.frame.maxX, driver.app.frame.maxX)
@@ -61,6 +62,24 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
         }
     }
 
+    /// What the whole grid's menu says doesn't count in one section, and is still there afterwards.
+    func testOneSectionAlwaysDoesEverythingInTurn() throws {
+        let driver = try AppDriver.open(.garden()), menu = driver.app.buttons["What Taps Do"]
+        driver.tap("Whole Grid")
+        driver.choose("Match", from: "What Taps Do")
+        driver.zoom(to: "People and Rooms")
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 10))
+        for mark in ["cross", "match", "blank"] {
+            driver.tap("Ada, Library")
+            driver.check("Ada, Library", is: mark)
+        }
+        driver.square("Ada, Library").press(forDuration: 0.05, thenDragTo: driver.square("Ada, Attic"))
+        for room in ["Library", "Kitchen", "Attic"] { driver.check("Ada, \(room)", is: "cross") }
+        driver.tap("Whole Grid")
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        XCTAssertEqual(menu.value as? String, "Match")
+    }
+
     /// Slides to the right from the first column too, where a swipe goes back elsewhere.
     func testSlideCrossesOutARowAndStaysOnThePuzzle() throws {
         let driver = try AppDriver.open(.garden())
@@ -77,22 +96,21 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
             let square = driver.square("Ada, Library")
             XCTAssertTrue(square.waitForExistence(timeout: 10))
             let place = square.frame
-            driver.choose("Match", from: "What Taps Do")
+            square.tap()
+            driver.check("Ada, Library", is: "cross")
             square.tap()
             driver.check("Ada, Library", is: "match")
             XCTAssertFalse(app.buttons["Hide Message"].exists)
             XCTAssertFalse(driver.button(startingWith: "Do This").exists)
             XCTAssertTrue(app.buttons["Next Clue"].isHittable)
             XCTAssertEqual(square.frame, place, "a mark moves nothing")
-            driver.choose("Clear", from: "What Taps Do")
             square.tap()
         }
     }
 
     func testAFullGridThatIsRightIsSolved() throws {
         let driver = try AppDriver.open(.almostFull(wrong: false))
-        driver.choose("Match", from: "What Taps Do")
-        driver.tap("Cherry, Attic")
+        for _ in 0..<2 { driver.tap("Cherry, Attic") }
         driver.tap("Check My Marks")
         driver.checkSays("Solved!")
         driver.tap("Look at My Grid")
@@ -101,8 +119,7 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
 
     func testSolvingFromTheHelpPageShowsTheAnswerToo() throws {
         let driver = try AppDriver.open(.almostFull(wrong: false))
-        driver.choose("Match", from: "What Taps Do")
-        driver.tap("Cherry, Attic")
+        for _ in 0..<2 { driver.tap("Cherry, Attic") }
         driver.tap("Help")
         driver.tap("Check My Marks")
         driver.checkSays("Solved!")
@@ -112,8 +129,7 @@ final class PuzzleMarkingWalkthroughTests: XCTestCase {
 
     func testAFullGridThatIsWrongShowsAClueAndTheWrongMatches() throws {
         let driver = try AppDriver.open(.almostFull(wrong: true))
-        driver.choose("Match", from: "What Taps Do")
-        driver.tap("Cherry, Attic")
+        for _ in 0..<2 { driver.tap("Cherry, Attic") }
         driver.tap("Check My Marks")
         driver.checkSays("Not quite yet")
         let show = driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show the '"))

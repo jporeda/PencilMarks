@@ -29,7 +29,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         driver.check("Ben, Kitchen", is: "blank")
         driver.tap("Next Clue")
         driver.checkSays("Clue 2 of 4: Ben goes with Kitchen.")
-        XCTAssertFalse(driver.app.buttons["What Taps Do"].isEnabled)
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
         XCTAssertFalse(driver.app.buttons["Clue 2 done"].isEnabled)
 
         driver.tap("Notes")
@@ -64,7 +64,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
         driver.check("Ben, Library", is: "cross")
         driver.square("Ben, Kitchen").tap()
         driver.check("Ben, Kitchen", is: "blank")
-        XCTAssertFalse(driver.app.buttons["What Taps Do"].isEnabled)
+        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
         XCTAssertFalse(driver.app.alerts.firstMatch.exists, "it is a line, not an alert")
     }
 
@@ -107,7 +107,7 @@ final class OtherVersionWalkthroughTests: XCTestCase {
                                      file: StaticString = #filePath, line: UInt = #line) {
         let screen = driver.app.windows.firstMatch.frame
         XCTAssertTrue(screen.contains(lock.frame), "the line is cut off: \(lock.frame)", file: file, line: line)
-        for name in ["Ben, Library", "Alexandra Montgomery, Cellar", "What Taps Do", "Highlight", "Notes", "Clues",
+        for name in ["Ben, Library", "Alexandra Montgomery, Cellar", "Undo", "Highlight", "Notes", "Clues",
                      "Matches", "Whole Grid", "Next Clue", "More", "Help"] {
             let element = driver.app.buttons[name].firstMatch
             XCTAssertTrue(element.exists, "\(name) is gone", file: file, line: line)

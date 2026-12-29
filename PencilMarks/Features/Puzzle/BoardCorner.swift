@@ -1,69 +1,49 @@
-// The buttons in the empty corner of one section's grid, over the names at
-// its side and beside the names at its top: the two that are used least.
+// The button in the empty corner of one section's grid, over the names at
+// its side and beside the names at its top.
 
 import SwiftUI
 
-/// Which buttons the corner holds and where, for the room it has. Pure maths.
-struct BoardCorner: Equatable {
-    /// The size of each button.
-    let button: CGSize
-    /// Whether Highlight is here too, and not with the buttons at the bottom.
-    let holdsHighlight: Bool
-    let isStacked: Bool
-    /// All of the room for buttons.
-    let room: CGSize
+/// Where the Names button is, for a corner that is free whatever shows. It takes touches up to the screen's edge
+/// and the bar above, and in the space between it and the icons. Pure maths.
+struct NamesButtonPlace: Equatable {
+    /// What takes touches, from the screen's left edge and the grid's top.
+    let touch: CGRect
+    /// The button that is drawn in it.
+    let shown: CGRect
 
-    static let between: CGFloat = 3
-    /// The space between the buttons and the names.
-    static let clear: CGFloat = 3
-    /// Both buttons are here only when neither side of one is smaller.
-    static let least: CGFloat = 40
-    /// Leaning names leave each button this much.
-    static let finger: CGFloat = 44
+    private static let edge: CGFloat = 2
+    private static let clear: CGFloat = 2
 
-    init(size: CGSize) {
-        let room = CGSize(width: max(0, size.width - Self.clear), height: max(0, size.height - Self.clear))
-        let beside = CGSize(width: (room.width - Self.between) / 2, height: room.height)
-        let stacked = CGSize(width: room.width, height: (room.height - Self.between) / 2)
-        self.room = room
-        isStacked = min(stacked.width, stacked.height) >= min(beside.width, beside.height)
-        let half = isStacked ? stacked : beside
-        holdsHighlight = min(half.width, half.height) >= Self.least
-        button = holdsHighlight ? half : room
-    }
-
-    /// The place of one of the buttons.
-    func frame(of index: Int) -> CGRect {
-        let next = CGFloat(index)
-        return CGRect(origin: CGPoint(x: isStacked ? 0 : (button.width + Self.between) * next, y: isStacked ? (button.height + Self.between) * next : 0), size: button)
+    init(corner: CGSize) {
+        touch = CGRect(x: 0, y: -PuzzleRoom.gap, width: corner.width, height: corner.height + PuzzleRoom.gap)
+        shown = CGRect(x: Self.edge, y: 0, width: max(0, corner.width - Self.edge - Self.clear), height: max(0, corner.height - Self.clear))
     }
 }
 
-extension BoardLayout {
-    /// The buttons in this grid's corner, clear of the names that lean over it from both edges.
-    var corner: BoardCorner {
-        BoardCorner(size: CGSize(width: left - (lean?.overhang ?? 0), height: top - (sideLean?.overhang ?? 0)))
-    }
-}
-
-/// The names or icons switch, and Highlight where there is room for both.
-struct BoardCornerButtons: View {
-    let session: GridPuzzleSession
-    let corner: BoardCorner
-    @Binding var labels: WholeGridLabels
+/// Shows or hides the names beside one section's squares, where icons always show. Filled while they show.
+struct NamesButton: View {
+    let place: NamesButtonPlace
+    @Binding var areShown: Bool
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
-        let controls: [WholeGridCorner.Control] = corner.holdsHighlight ? [.labels, .highlight] : [.labels]
-        let words = SmallWords(buttons: controls.map { ($0, corner.button.width) })
-        ZStack(alignment: .topLeading) {
-            ForEach(Array(controls.enumerated()), id: \.element) { index, control in
-                MovingSlot(corner.frame(of: index), words: words) { _ in
-                    if control == .labels { LabelsSwitch(labels: $labels) } else { HighlightButton(session: session, isLarge: false) }
-                }
-                .modifier(MovesWithGrid(value: corner))
-                .fadesWithGrid()
-            }
+        let shown = place.shown, touch = place.touch
+        Button { areShown.toggle() } label: {
+            ControlLabel(title: "Names", symbol: nil, isLarge: false)
+                .foregroundStyle(areShown ? PageColor.shownText : PageColor.link)
+                .controlBackground(areShown ? PageColor.shown : PageColor.card, isLarge: false)
+                // An outline, so that being on doesn't depend on a shade of color.
+                .overlay { if areShown { RoundedRectangle(cornerRadius: 10).strokeBorder(isOff ? PageColor.off : PageColor.shownText, lineWidth: 2) } }
+                .padding(EdgeInsets(top: shown.minY - touch.minY, leading: shown.minX, bottom: touch.maxY - shown.maxY, trailing: touch.maxX - shown.maxX))
+                .contentShape(Rectangle())
         }
-        .frame(width: corner.room.width, height: corner.room.height, alignment: .topLeading)
+        .buttonStyle(ControlButtonStyle())
+        .environment(\.smallWords, SmallWords(words: ["Names"], width: shown.width))
+        .accessibilityLabel("Names")
+        .accessibilityValue(areShown ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityHint("Shows or hides the names beside the icons")
+        .frame(width: touch.width, height: touch.height)
+        .offset(x: touch.minX, y: touch.minY)
     }
 }

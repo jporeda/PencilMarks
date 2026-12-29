@@ -55,13 +55,7 @@ struct GridPictureNames: View {
             }
         }
         .frame(width: isTop ? square : band, height: isTop ? band : square, alignment: isTop ? .bottom : .trailing)
-        .background { if isMentioned, !isBoardAlone(item.category) { strip.fill(BoardColor.mentioned) } }
-    }
-
-    /// The names of one section that don't lean have a tint of their own.
-    private func isBoardAlone(_ category: Int) -> Bool {
-        guard moment.nameShare > 0, case .board = looks.now.names(edge)[category] else { return false }
-        return true
+        .background { if isMentioned { strip.fill(BoardColor.mentioned) } }
     }
 
     /// The name in one look, or going from one to the other. Where they break it alike it is one name that turns
@@ -108,10 +102,10 @@ struct GridPictureNames: View {
                 .frame(width: 0, alignment: .trailing)
                 .offset(x: -moment.icons.side)
         case let .board(style):
-            BoardName(text: name, icon: style.hasIcon ? icons.own[item] : nil, style: style,
-                      isMentioned: isMentioned, isPressed: isPressed)
+            BoardName(text: name, style: style, isMentioned: isMentioned, isPressed: isPressed)
                 .equatable()
                 .frame(width: isTop ? square : 0, height: isTop ? 0 : square, alignment: isTop ? .bottom : .trailing)
+                .offset(x: isTop ? 0 : -moment.icons.side, y: isTop ? -moment.icons.top : 0)
         }
     }
 

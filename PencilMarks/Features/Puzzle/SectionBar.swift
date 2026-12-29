@@ -1,13 +1,12 @@
-// The bar above the grid: which section is open, and Undo. The arrows to the other
-// sections and the way to the whole grid are in `ControlPanel`.
+// The bar above the grid: which section is open, and the way to the whole grid. The
+// arrows to the other sections are in `ControlPanel`.
 
 import SwiftUI
 
-/// Names the open section. At the largest text sizes it also opens the whole grid.
+/// Names the open section, and opens the whole grid.
 struct SectionBar: View {
     let session: GridPuzzleSession
     let room: PuzzleRoom
-    let undone: UndoNotice
     let onWholeGrid: () -> Void
 
     var body: some View {
@@ -19,15 +18,25 @@ struct SectionBar: View {
     private var usual: some View {
         HStack(spacing: 0) {
             heading
-            UndoButton(session: session, undone: undone)
-                .frame(width: SectionBarMetrics.undo)
-                .frame(maxHeight: SectionBarMetrics.undoHeight)
-                .environment(\.smallWords, SmallWords(buttons: [(.undo, SectionBarMetrics.undo)], most: 13))
-                .padding(.trailing, SectionBarMetrics.besideUndo)
+            wholeGrid
+                .frame(width: SectionBarMetrics.button.width)
+                .frame(maxHeight: SectionBarMetrics.button.height)
+                .environment(\.smallWords, SmallWords(words: ["Whole Grid"], width: SectionBarMetrics.button.width))
+                .padding(.trailing, SectionBarMetrics.besideButton)
         }
         .frame(maxHeight: .infinity)
         .background(PageColor.card, in: .rect(cornerRadius: 12))
         .padding(.horizontal, SectionBarMetrics.gap)
+    }
+
+    private var wholeGrid: some View {
+        Button(action: onWholeGrid) {
+            ControlLabel(title: "Whole Grid", symbol: "square.grid.3x3", isLarge: false)
+                .foregroundStyle(PageColor.link)
+                .controlBackground(PageColor.card, isLarge: false)
+        }
+        .buttonStyle(ControlButtonStyle())
+        .accessibilityHint("Shows every section")
     }
 
     private var heading: some View {

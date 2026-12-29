@@ -7,33 +7,29 @@ import XCTest
 final class PuzzleLayoutWalkthroughTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    /// One section shows names or icons, with a switch that is remembered.
-    func testOneSectionSwitchesBetweenNamesAndIcons() throws {
-        let driver = try AppDriver.open(.manor())
-        let labels = driver.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Names or Icons'")).firstMatch
-        XCTAssertEqual(labels.value as? String, "Names")
-        let square = driver.square("Ada, Library"), before = square.frame, place = labels.frame
-        XCTAssertGreaterThanOrEqual(min(place.width, place.height), 39.9)
-        // The two used least are in the corner over the side names, which the grid leaves empty.
-        for corner in [place, driver.app.buttons["Highlight"].firstMatch.frame] {
-            XCTAssertLessThanOrEqual(corner.maxX, before.minX + 0.5)
-            XCTAssertLessThanOrEqual(corner.maxY, before.minY + 0.5)
-        }
-        // The same place switches there and back.
-        labels.tap()
-        XCTAssertEqual(labels.value as? String, "Icons")
+    /// Icons always show beside one section. One button adds the names, and stays where it is.
+    func testOneSectionShowsOrHidesNames() throws {
+        let driver = try AppDriver.open(.manor()), names = driver.labelSwitch("Names"), titles = driver.app.buttons["Category Titles"]
+        XCTAssertEqual(names.value as? String, "On")
+        XCTAssertFalse(driver.app.descendants(matching: .any)["Names or Icons"].exists)
+        let square = driver.square("Ada, Library"), before = square.frame, place = names.frame
+        XCTAssertGreaterThanOrEqual(min(place.width, place.height), 43.9)
+        XCTAssertLessThanOrEqual(place.maxX, before.minX + 0.5)
+        XCTAssertLessThanOrEqual(place.maxY, before.minY + 0.5)
+        names.tap()
+        XCTAssertEqual(names.value as? String, "Off")
         XCTAssertGreaterThan(square.frame.width, before.width, "the names' room goes to the squares")
-        XCTAssertTrue(labels.frame.intersects(place), "the switch stays in the corner")
-        XCTAssertGreaterThanOrEqual(min(labels.frame.width, labels.frame.height), 30)
-        XCTAssertTrue(driver.app.buttons["Highlight"].firstMatch.isHittable)
-        XCTAssertGreaterThan(driver.app.buttons["Highlight"].firstMatch.frame.minY, square.frame.maxY, "at the bottom now")
+        XCTAssertEqual(names.frame, place, "the button stays under the finger")
+        titles.tap()
+        XCTAssertEqual(names.frame, place)
+        titles.tap()
         driver.tap("Whole Grid")
         XCTAssertTrue(driver.labelSwitch("Titles").waitForExistence(timeout: 10), "the whole grid has its own choice")
         driver.zoom(to: "People and Rooms")
-        XCTAssertTrue(labels.waitForExistence(timeout: 10))
-        XCTAssertEqual(labels.value as? String, "Icons")
-        labels.tap()
-        XCTAssertEqual(labels.value as? String, "Names")
+        XCTAssertTrue(names.waitForExistence(timeout: 10))
+        XCTAssertEqual(names.value as? String, "Off")
+        names.tap()
+        XCTAssertEqual(names.value as? String, "On")
         XCTAssertEqual(square.frame.width, before.width, accuracy: 0.5)
     }
 
@@ -53,7 +49,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertEqual(square.frame, with)
     }
 
-    /// From the top: clue, grid, controls. The arrows are at the right, with buttons around the upper one.
+    /// From the top: clue, the section's name with Whole Grid, grid, controls with the arrows at the right.
     func testTheControlsAreAtTheBottomInTheirOrder() throws {
         let driver = try AppDriver.open(.manor())
         func frame(_ label: String) -> CGRect { driver.button(startingWith: label).firstMatch.frame }
@@ -65,26 +61,39 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertGreaterThan(frame("Next Clue").maxX, driver.app.frame.width - 20, "at the right, for the thumb")
         XCTAssertEqual(frame("Next Clue").midY, frame("Clue 3 done").midY, accuracy: 1, "one row under the clue")
         XCTAssertLessThan(frame("Clue 3 done").minX, 20, "at the left of it")
-        let up = "Section Above", others = ["Section to the Left", "Section Below", "Section to the Right"]
-        let rows = [["Clues", "Matches", "Notes", up, "Whole Grid"], ["What Taps Do", "Category Titles"] + others].map { $0.map(frame) }
+        XCTAssertFalse(driver.app.buttons["What Taps Do"].exists, "taps do everything in turn here")
+        let whole = frame("Whole Grid"), name = driver.app.staticTexts["People and Rooms"].firstMatch.frame
+        XCTAssertLessThan(whole.maxY, squares.minY)
+        XCTAssertEqual(whole.midY, name.midY, accuracy: 1, "in the bar with the section's name")
+        XCTAssertGreaterThan(whole.maxX, driver.app.frame.width - 20)
+        let rows = [["Clues", "Matches", "Notes"], ["Highlight", "Undo", "Category Titles"]].map { $0.map(frame) }
         for row in rows {
             for (left, right) in zip(row, row.dropFirst()) {
-                XCTAssertLessThanOrEqual(left.maxX, right.minX + 0.5)
-                // One place in each row is empty.
-                XCTAssertLessThanOrEqual(right.minX - left.maxX, left.width + 12, "no more space is empty")
+                XCTAssertEqual(right.minX - left.maxX, 4, accuracy: 0.6, "no place is empty")
                 XCTAssertEqual(left.minY, right.minY, accuracy: 1)
             }
-            for button in row { XCTAssertGreaterThanOrEqual(min(button.width, button.height), 43.9) }
-            XCTAssertEqual(row.last?.maxX ?? 0, rows[0][4].maxX, accuracy: 1)
-            XCTAssertEqual(row[0].minX, rows[0][0].minX, accuracy: 1)
+            for (button, first) in zip(row, rows[0]) {
+                XCTAssertGreaterThanOrEqual(min(button.width, button.height), 43.9)
+                XCTAssertEqual(button.minX, first.minX, accuracy: 0.6)
+                XCTAssertEqual(button.width, first.width, accuracy: 0.6)
+            }
         }
-        XCTAssertEqual(frame(up).midX, frame("Section Below").midX, accuracy: 1, "like the arrows of a keyboard")
-        for arrow in others + [up] {
-            XCTAssertEqual(frame(arrow).width, frame(up).width, accuracy: 0.5, "all of one size")
+        // The arrows take all that is left.
+        let (left, up, down, right) = (frame("Section to the Left"), frame("Section Above"), frame("Section Below"), frame("Section to the Right"))
+        for arrow in [left, right] {
+            XCTAssertEqual(arrow.minY, rows[0][0].minY, accuracy: 0.6)
+            XCTAssertEqual(arrow.maxY, rows[1][0].maxY, accuracy: 0.6)
+            XCTAssertGreaterThanOrEqual(arrow.width, 44)
         }
+        XCTAssertEqual(left.minX - rows[0][2].maxX, 4, accuracy: 0.6)
+        XCTAssertEqual(up.minX - left.maxX, 4, accuracy: 0.6)
+        XCTAssertEqual(right.minX - up.maxX, 4, accuracy: 0.6)
+        XCTAssertGreaterThan(up.width, rows[0][0].width)
+        XCTAssertEqual(up.minX, down.minX, accuracy: 0.6)
+        XCTAssertEqual(up.width, down.width, accuracy: 0.6)
+        XCTAssertEqual(down.maxY, left.maxY, accuracy: 0.6)
         XCTAssertGreaterThan(rows[0][0].minY, squares.maxY)
-        XCTAssertLessThanOrEqual(rows[0][0].maxY, rows[1][0].minY + 0.5)
-        XCTAssertLessThanOrEqual(rows[1][3].maxX, driver.app.frame.maxX)
+        XCTAssertLessThanOrEqual(right.maxX, driver.app.frame.maxX)
     }
 
     /// A column narrower than its word breaks the word inside.
@@ -109,7 +118,7 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertLessThanOrEqual(last.maxX, driver.app.frame.maxX)
         guard driver.app.frame.width >= 402 else { return }
         XCTAssertLessThanOrEqual(last.maxY, driver.app.buttons["Matches"].frame.minY)
-        XCTAssertGreaterThanOrEqual(driver.app.buttons["What Taps Do"].frame.height, 43.9)
+        XCTAssertGreaterThanOrEqual(driver.app.buttons["Undo"].frame.height, 43.9)
     }
 
     func testTheTitleBarHasEverything() throws {

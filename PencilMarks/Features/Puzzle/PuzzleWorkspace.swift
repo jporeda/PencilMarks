@@ -31,7 +31,7 @@ struct PuzzleWorkspace: View {
     /// The whole grid shows in place of the open section.
     @State private var showsWholeGrid = false
     @AppStorage(WholeGridLabels.key) private var labels = WholeGridLabels.atFirst()
-    /// What one section shows beside its squares: names, or icons in their place.
+    /// Whether one section has only icons beside its squares, or names too.
     @AppStorage(WholeGridLabels.sectionKey) private var sectionShowsIcons = false
     /// Whether one section has its two categories' names at its edges.
     @AppStorage(WholeGridLabels.titlesKey) private var sectionShowsTitles = true
@@ -105,7 +105,7 @@ struct PuzzleWorkspace: View {
     }
 
     private func request(size: CGSize) -> PuzzleRoomRequest {
-        PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: !icons.own.isEmpty,
+        PuzzleRoomRequest(definition: session.definition, size: size, hasIcons: typeSize.isAccessibilitySize && !icons.own.isEmpty,
                           textScale: PuzzleText.scale(typeSize), isLargestText: typeSize.isAccessibilitySize,
                           clue: clueHeight(width: size.width), showsOnlyIcons: hasOnlyIcons, showsTitles: sectionShowsTitles, angles: angles)
     }
@@ -187,22 +187,24 @@ struct PuzzleWorkspace: View {
     @ViewBuilder
     private func section(_ room: PuzzleRoom) -> some View {
         if !room.isWholeGrid {
-            SectionBar(session: session, room: room, undone: undone, onWholeGrid: showWholeGrid)
+            SectionBar(session: session, room: room, onWholeGrid: showWholeGrid)
                 .disabled(nameAngles.isOn)
                 .frame(height: room.sectionBar)
                 .padding(.bottom, PuzzleRoom.gap)
                 .fadesWithGrid()
         }
-        GridBoard(session: session, layout: board(room), touch: touch, scroll: sectionScroll, undone: undone, onName: open)
+        // What the person chose for the whole grid stays as it is, but where that shows no button for it, it doesn't count.
+        GridBoard(session: session, layout: board(room), touch: touch, tool: room.form == .usual && !room.isWholeGrid ? .everything : nil,
+                  scroll: sectionScroll, undone: undone, onName: open)
+            .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
                 if room.form == .usual {
-                    BoardCornerButtons(session: session, corner: room.board.corner, labels: sectionLabels)
+                    NamesButton(place: NamesButtonPlace(corner: room.board.freeCorner), areShown: Binding { !hasOnlyIcons } set: { sectionShowsIcons = !$0 })
                         .disabled(nameAngles.isOn)
                         .accessibilitySortPriority(1)
                 }
             }
             .fadesWithGrid()
-            .frame(maxWidth: .infinity)
             .padding(.bottom, PuzzleRoom.gap)
     }
 
@@ -287,22 +289,14 @@ struct PuzzleWorkspace: View {
         switch room.form {
         case .usual:
             if whole == nil || whole?.hasArrows == true {
-                ControlPanel(session: session, height: room.controls, isWholeGrid: room.isWholeGrid,
-                             isZoomShown: whole != nil,
-                             hasHighlight: whole != nil || !room.board.corner.holdsHighlight, undone: undone, tab: $tab,
-                             titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil,
-                             onWholeGrid: { if showsWholeGrid { showSection() } else { showWholeGrid() } })
+                ControlPanel(session: session, height: room.controls, kind: whole != nil ? .wholeGrid : room.isWholeGrid ? .wholePuzzle : .section,
+                             undone: undone, tab: $tab, titles: whole == nil && !room.isWholeGrid ? sectionTitles(room) : nil, onZoom: showSection)
                     .disabled(nameAngles.isOn)
                     .fadesWithGrid()
             }
         case .card:
             MarkBar(session: session).frame(height: room.controls)
         }
-    }
-
-    /// Names or icons for one section. One of them is always on, as the squares mean nothing without.
-    private var sectionLabels: Binding<WholeGridLabels> {
-        Binding { hasOnlyIcons ? .icons : .names } set: { sectionShowsIcons = $0 == .icons }
     }
 
     /// Whether the section's categories show, and a way to change it where there is room for them.

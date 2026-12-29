@@ -88,7 +88,7 @@ struct LabeledGrid: View {
     private var squares: some View {
         let axes = axes
         let geometry = layout.geometry(of: session.definition)
-        let content = BoardSquares(session: session, geometry: geometry, touch: touch, scrolling: axes)
+        let content = BoardSquares(session: session, geometry: geometry, touch: touch, tool: nil, scrolling: axes)
         if axes.isEmpty {
             content
         } else {

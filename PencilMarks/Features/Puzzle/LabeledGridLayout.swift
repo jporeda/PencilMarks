@@ -3,12 +3,6 @@
 
 import CoreGraphics
 
-/// The room for something down the side and across the top.
-struct Bands: Equatable {
-    var side: CGFloat
-    var top: CGFloat
-}
-
 /// Squares, and the titles, names and icons that are on, each at one size at both edges.
 /// Icons are next to the squares, names beside those and titles outermost.
 struct LabeledGridLayout: Equatable {

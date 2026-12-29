@@ -26,6 +26,7 @@ struct HelpPage: View {
                     checkButton
                     heading("While You Play").padding(.top, 8)
                     HelpSwitches(session: session)
+                    Text("Tip: tap a square for a cross, again for a match, and again to clear it.").quietText()
                     Text("Tip: slide along a row to cross out several.").quietText()
                     Text("Tip: Name Angles in the More menu changes how far the names beside the grid lean.").quietText()
                 }

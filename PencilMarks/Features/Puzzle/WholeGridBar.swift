@@ -43,47 +43,6 @@ struct WholeGridLabelButton: View {
     }
 }
 
-/// A switch between names and icons for one section, where one of them always
-/// shows. A tap anywhere on it slides it to the other side. Its sides are one
-/// over the other, so it takes no more room than a button.
-struct LabelsSwitch: View {
-    @Binding var labels: WholeGridLabels
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let showsIcons = labels == .icons
-        Button { labels = showsIcons ? .names : .icons } label: {
-            VStack(spacing: 0) {
-                side("Names", isOn: !showsIcons)
-                side("Icons", isOn: showsIcons)
-            }
-            .background {
-                GeometryReader { proxy in
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(PageColor.shown)
-                        // An outline, so that being on doesn't depend on a shade of color.
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(PageColor.shownText, lineWidth: 2) }
-                        .frame(height: proxy.size.height / 2)
-                        .offset(y: showsIcons ? proxy.size.height / 2 : 0)
-                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsIcons)
-                }
-            }
-            .controlBackground(PageColor.card, isLarge: false)
-        }
-        .buttonStyle(ControlButtonStyle())
-        .accessibilityLabel("Names or Icons")
-        .accessibilityValue(showsIcons ? "Icons" : "Names")
-        .accessibilityInputLabels(["Names", "Icons", "Names or Icons"])
-        .accessibilityAddTraits(.isToggle)
-        .accessibilityHint("Switches what is beside the squares")
-    }
-
-    private func side(_ title: String, isOn: Bool) -> some View {
-        ControlLabel(title: title, symbol: nil, isLarge: false)
-            .foregroundStyle(isOn ? PageColor.shownText : PageColor.link)
-    }
-}
-
 /// The row under a grid with no room for the buttons in its corner. The
 /// small picture says which section is open, which may be out of view.
 struct WholeGridStrip: View {

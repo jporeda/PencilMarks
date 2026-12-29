@@ -16,7 +16,7 @@ struct GridLook: Equatable {
         case leaning(NameLean, letters: CGFloat, lines: Int, leastScale: CGFloat)
         /// Level beside the rows of the whole grid.
         case level(CGSize, letters: CGFloat, lines: Int)
-        /// As one section shows a name that doesn't lean, with its icon or as one.
+        /// As one section shows a name that doesn't lean.
         case board(BoardName.Style)
     }
 
@@ -42,11 +42,8 @@ struct GridLook: Equatable {
 
     init(_ layout: BoardLayout) {
         if layout.sideTitleWidth > 0 { title = Title(letters: layout.fonts.head, lines: 1, height: layout.sideTitleWidth) }
-        if layout.showsOnlyIcons {
-            tile = layout.largeIcon
-            return
-        }
-        if layout.sideLean != nil, layout.showsIcons { tile = BoardLayout.iconSize }
+        if layout.showsIcons { tile = layout.showsOnlyIcons ? layout.largeIcon : BoardLayout.iconSize }
+        guard !layout.showsOnlyIcons else { return }
         for category in layout.geometry.rows {
             side[category] = layout.sideLean.map { .leaning($0, letters: layout.fonts.side, lines: 2, leastScale: 0.6) }
                 ?? .board(layout.style(.side))

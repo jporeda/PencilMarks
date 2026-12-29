@@ -20,18 +20,16 @@ extension BoardLayout {
         let text = measurer(fonts.side), names = Self.names(in: definition, definition.rowCategories)
         let longest = BoardTextFitting.minimalWidth(for: names, lines: choice.lines, text: text)
         guard longest <= width * Self.largestSideShare, choice.lines == 1 || names.contains(where: { $0.contains(" ") }) else { return nil }
-        let straight = showsIcons ? Self.iconSize + Self.sidePadding.after : 0
         let measures = NameLean.Names(longest: longest, lines: choice.lines, font: BoardFonts.lean(size: fonts.side), square: geometry.square.height,
                                       height: longest + Self.turnedPadding, padding: Self.turnedPadding, between: NameLean.between)
         // Whether it stays clear of the names on top and the buttons is seen with those.
         let lean = NameLean(choice.degrees, edge: .side, names: measures, mayGrow: isAsked) { overhang, _ in overhang <= top }
         guard lean.degrees == choice.degrees else { return nil }
         var layout = self
-        (layout.sideLean, layout.sideStraight, layout.sideWidth) = (lean, straight, lean.height + straight)
-        let room = max(0, width - layout.left - (showsIcons ? Self.rightMargin : Self.slimMargin)), across = CGFloat(geometry.itemCount * geometry.columns.count)
-        // Rounded down to a pixel of the sharpest screens.
-        let share = (room / across * 3).rounded(.down) / 3
-        let square = min(Self.widest(of: geometry.itemCount), share >= Self.narrowSquare ? share : Self.smallestSquare.width)
+        (layout.sideLean, layout.sideWidth) = (lean, lean.height)
+        let room = max(0, width - layout.left - Self.rightMargin), across = CGFloat(geometry.itemCount * geometry.columns.count)
+        let share = Self.pixels(room / across)
+        let square = min(Self.widest(of: geometry.itemCount), share >= narrowest ? share : Self.smallestSquare.width)
         layout.geometry = BoardGeometry(definition: definition, rows: geometry.rows, columns: geometry.columns,
                                         square: CGSize(width: square, height: geometry.square.height))
         layout.viewport.width = min(layout.geometry.size.width, room)
@@ -52,7 +50,7 @@ extension BoardLayout {
         let names = turnedNames(of: layout.turned, in: definition, text: text)
         // Another section can have level names, which need their height too.
         let hasLevel = !Set(definition.columnCategories).isSubset(of: layout.turned)
-        let level = hasLevel ? min(headHeight, text.lineHeight + (showsIcons ? Self.iconSize : 0) + 10) : 0
+        let level = hasLevel ? min(headHeight, text.lineHeight + 10) : 0
         let lean = NameLean(wish, names: names, leastHeight: level, fits: fits)
         // Whole points for every row. What is left over stays with the names.
         let rows = CGFloat(geometry.itemCount * geometry.rows.count)

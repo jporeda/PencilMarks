@@ -41,6 +41,8 @@ struct GridBoard: View {
     let session: GridPuzzleSession
     let layout: BoardLayout
     let touch: BoardTouch
+    /// What every tap does here. Nil for what the person chose.
+    let tool: MarkTool?
     /// How far the squares have scrolled.
     let scroll: BoardScrollState
     /// What Undo changed, to show it.
@@ -69,14 +71,14 @@ struct GridBoard: View {
         let lean = isTop ? (columns.allSatisfy(layout.turned.contains) ? layout.lean : nil) : layout.sideLean
         return GridNameButtons(session: session, edge: edge, categories: isTop ? columns : layout.geometry.rows,
                                square: isTop ? layout.geometry.square.width : layout.geometry.square.height,
-                               length: isTop ? layout.viewport.width : layout.viewport.height, band: isTop ? layout.headHeight : layout.sideWidth,
-                               strip: NameStrip(edge: edge, lean: lean, straight: isTop ? 0 : layout.sideStraight), scroll: scroll, onName: onName)
+                               length: isTop ? layout.viewport.width : layout.viewport.height, band: isTop ? layout.headHeight + layout.icons.top : layout.sideWidth + layout.icons.side,
+                               strip: NameStrip(edge: edge, lean: lean, straight: isTop ? layout.icons.top : layout.icons.side), scroll: scroll, onName: onName)
     }
 
     @ViewBuilder
     private var squares: some View {
         let axes = layout.scrolling
-        let content = BoardSquares(session: session, geometry: layout.geometry, touch: touch, scrolling: axes)
+        let content = BoardSquares(session: session, geometry: layout.geometry, touch: touch, tool: tool, scrolling: axes)
         if axes.isEmpty {
             content
         } else {
