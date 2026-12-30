@@ -115,8 +115,9 @@ struct PuzzlePagesHostedTests {
             return try #require(window.rootViewController?.view.flatMap(scrollView)).contentOffset.y
         }
         let top = try await scrolled(to: nil), first = try await scrolled(to: 0), last = try await scrolled(to: 2)
-        #expect(abs(first - top) < 1)
-        #expect(last > top + 50)
+        #expect(abs(top) < 1, "without one it opens at its start")
+        // A name on many lines has its middle down the page, which scrolls a little even for the first.
+        #expect(last > first + 50)
     }
 
     @Test func aPageNamesItsLongTitleInFull() {

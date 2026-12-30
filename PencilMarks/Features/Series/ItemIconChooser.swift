@@ -97,7 +97,11 @@ struct ItemIconChooser<Footer: View>: View {
                 ForEach(choices, id: \.self) { symbol in
                     let choice = ItemIcon(symbol: symbol, color: icon.color)
                     let isChosen = icon.picture == nil && (symbol == icon.symbol || (choice.isLetter && icon.isLetter))
-                    Button { onChoose(choice) } label: {
+                    Button {
+                        onChoose(choice)
+                        // The keyboard of the search covers the box's buttons.
+                        hasCursor = false
+                    } label: {
                         ItemIconImage(icon: choice, name: name).overlay { ring(isOn: isChosen) }
                     }
                     .accessibilityLabel(choice.shape(for: name))

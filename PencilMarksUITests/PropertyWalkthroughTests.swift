@@ -170,7 +170,6 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.acceptTyping()
         driver.tap("Previous Item")
         XCTAssertEqual(driver.fields("Age for Cy").firstMatch.value as? String, "41")
-        driver.acceptTyping()
         driver.tap("Return")
         driver.value(of: "Cy", is: "2 of 3 filled in")
         driver.value(of: "Dot", is: "1 of 3 filled in")
