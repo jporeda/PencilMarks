@@ -213,11 +213,12 @@ final class SteadyLayoutWalkthroughTests: XCTestCase {
     }
 
     /// New Puzzle and Continue are side by side, so the folders start higher on the page.
+    /// The rows for Categories and Photos are over them.
     func testNewPuzzleAndContinueAreSideBySide() throws {
         let driver = try openManor(), app = driver.app
         let folder = settledFrame(driver.button(startingWith: "Chapter One, folder"))
         let share = folder.minY / app.frame.height
-        XCTAssertLessThan(share, 0.62, "the first folder starts \(Int(share * 100))% down")
+        XCTAssertLessThan(share, 0.68, "the first folder starts \(Int(share * 100))% down")
         let new = settledFrame(app.buttons["New Puzzle"]), goOn = settledFrame(driver.button(startingWith: "Continue: "))
         XCTAssertEqual(new.minY, goOn.minY, accuracy: 1)
         XCTAssertEqual(new.height, goOn.height, accuracy: 1)
