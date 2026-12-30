@@ -48,6 +48,8 @@ struct LabeledGridLayout: Equatable {
     private static let smallFont: CGFloat = 9
     /// The smallest names at the side, and the smallest titles, of a large puzzle.
     private static let smallestFont: CGFloat = 7
+    /// Titles with a word that is wider than a narrow section even at that size.
+    private static let smallestTitle: CGFloat = 4
     /// The clear space at the two ends of a name together.
     static let aroundNames: CGFloat = 8
     /// How much wider names on two lines have to make the squares.
@@ -296,13 +298,13 @@ struct LabeledGridLayout: Equatable {
         private func shrunk(_ start: LabeledGridLayout, to width: CGFloat, _ angles: NameAngles) -> LabeledGridLayout {
             var layout = start
             // Titles are on two lines only where they can't be read on one, and small only where they need more than two.
-            for (lines, least) in [(1, LabeledGridLayout.leastFont), (2, LabeledGridLayout.leastFont), (1, smallestFont), (2, smallestFont)] {
+            for (lines, least) in [(1, LabeledGridLayout.leastFont), (2, LabeledGridLayout.leastFont), (1, smallestFont), (2, smallestFont), (2, smallestTitle)] {
                 (layout.titleSize, layout.titleLines, layout.titleBand) = title(lines: lines, size: titleSize)
                 // The most room icons can take. Smaller squares then have smaller ones, and get the rest.
                 layout.iconBand = iconBand(largestSquare)
                 layout.square = max(1, square(width, layout, usualTile))
                 let size = fittingTitle(side: layout.part.width, lines: lines, least: least)
-                layout.titleSize = size ?? smallestFont
+                layout.titleSize = size ?? smallestTitle
                 if size != nil { break }
             }
             layout.iconBand = max(0, iconBand(layout.square))

@@ -91,8 +91,10 @@ struct NameAnglesTests {
                 request.angles = angles
                 for (_, room) in WholeGridRoom.each(request: request, room: BoardTest.room(request.definition, request.size)) {
                     guard case let .all(corner) = room.place else { continue }
+                    // The buttons end at the page's edge, and the grid is in the page's middle.
+                    let beside = (room.most.width - room.grid.left - room.grid.squares.width) / 2
                     for step in 0..<room.grid.columns - 1 {
-                        let left = corner.size.width - room.grid.part.width * CGFloat(step + 1), top = room.grid.part.height * CGFloat(step)
+                        let left = corner.size.width - beside - room.grid.part.width * CGFloat(step + 1) + WholeGridCorner.clear, top = room.grid.part.height * CGFloat(step)
                         for frame in corner.slots.map(\.frame) where frame.minY < top + room.grid.part.height - 5 && frame.maxY > top {
                             #expect(frame.minX >= left - 0.5, "\(angles), \(one.comment)")
                         }

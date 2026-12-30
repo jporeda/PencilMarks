@@ -127,7 +127,7 @@ struct SectionWords {
     private static let around: CGFloat = 2
     private static let largest: CGFloat = 13
     private static let least: CGFloat = 11
-    private static let leastNarrow: CGFloat = 6
+    private static let leastNarrow: CGFloat = 4
 
     init(_ names: [String], tile: CGFloat) {
         let room = tile - (Self.padding + Self.around) * 2

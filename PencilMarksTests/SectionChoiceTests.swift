@@ -128,7 +128,7 @@ struct SectionChoiceTests {
         #expect(min(box.width, box.height) >= 60, "\(box.size)")
         let ordinary = [["People", "Rooms"], ["Hobbies", "Trains"]], long = [["Birdwatching", "Conservatory"]]
             + BoardTest.longNames.map { [$0, "Bartholomew Winthrop"] }
-        for (pairs, least) in [(ordinary, CGFloat(11)), (long, 8)] {
+        for (pairs, least) in [(ordinary, CGFloat(11)), (long, 7)] {
             for pair in pairs {
                 let words = SectionWords(pair, tile: box.width), comment: Comment = "\(pair) at \(words.font.pointSize) in \(words.width)"
                 #expect(words.font.pointSize >= least, comment)
@@ -140,5 +140,24 @@ struct SectionChoiceTests {
                 #expect(lines * words.font.lineHeight + 12 <= box.height, comment)
             }
         }
+    }
+
+    /// No word of a category is broken, on a section or beside the grid, however narrow names and icons make the sections.
+    @Test func noWordOfACategoryIsBrokenInTheLargestPuzzle() throws {
+        for itemNames in [nil, BoardTest.longNames] { for categories in [BoardTest.longNames, ["Birdwatching", "Conservatory", "People", "Rooms", "Trains", "Hobbies"]] {
+            let items = BoardTest.definition(categories: 6, items: 8, names: itemNames)
+            let definition = GridDefinition(categories: zip(categories, items.categories).map { PuzzleCategory(name: $0, items: $1.items) })
+            for labels in WholeGridLabels.combinations { for width in [CGFloat(359), 374, 386, 424] {
+                let layout = LabeledGridLayout(definition: definition, labels: labels, page: CGSize(width: width, height: 480), textScale: 1)
+                let box = try #require(targets(layout, hasNames: labels.contains(.names)).button(of: definition.blocks[0]))
+                let words = SectionWords(categories, tile: box.width), comment: Comment = "\(labels.rawValue), \(width): \(words.font.pointSize) in \(words.width), titles \(layout.titleSize) in \(layout.part.width)"
+                for word in definition.categories.map(\.name).flatMap(BoardTextFitting.words) {
+                    #expect((word as NSString).size(withAttributes: [.font: words.font]).width <= words.width, comment)
+                }
+                guard labels.contains(.titles) else { continue }
+                #expect(BoardTextFitting.minimalWidth(for: definition.categories.map(\.name), lines: layout.titleLines, text: BoardFonts.measurer(size: layout.titleSize))
+                    <= layout.part.width - 4, comment)
+            } }
+        } }
     }
 }

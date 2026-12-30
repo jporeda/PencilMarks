@@ -55,7 +55,9 @@ struct LabeledGridTests {
                         let layout = layout(categories, items, labels, width: width, names: names), comment: Comment = "\(categories)x\(items), \(labels.rawValue), \(width)"
                         #expect(fits(layout, width) && layout.head + layout.squares.height <= 450.01, comment)
                         // Smaller squares are for puzzles too large for others, and never so small that they can't be seen.
-                        #expect(layout.square >= (items * (categories - 1) <= 15 && names == Self.long && width > 350 ? LabeledGridLayout.leastSquare : 5) && layout.row >= 5, comment)
+                        // No phone leaves the grid less than 359 pt.
+                        let least: CGFloat = width < 350 ? 4 : items * (categories - 1) <= 15 && names == Self.long ? LabeledGridLayout.leastSquare : 5
+                        #expect(layout.square >= least && layout.row >= 5, "\(comment): \(layout.square) x \(layout.row)")
                     }
                 }
             }
