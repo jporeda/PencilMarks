@@ -14,8 +14,8 @@ struct GridMovementTests {
 
     private func room(_ test: BoardTest.NameCase) -> PuzzleRoom { PuzzleRoom.fit(test.request, measurer: BoardFonts.measurer(size:)) }
 
-    private func pose(_ layout: LabeledGridLayout, in most: CGSize, first: CGPoint = .zero, _ test: BoardTest.NameCase) -> GridPose {
-        GridPose(whole: layout, view: layout.view(in: most), first: first, bottom: Self.column, width: test.request.size.width, of: test.request.definition)
+    private func pose(_ layout: LabeledGridLayout, _ test: BoardTest.NameCase) -> GridPose {
+        GridPose(whole: layout, bottom: Self.column, width: test.request.size.width, of: test.request.definition)
     }
 
     @Test("SwiftUI goes between all of a moment's numbers, none forgotten")
@@ -31,7 +31,7 @@ struct GridMovementTests {
     func theWholeGridIsDrawnInItsPlace() {
         for test in Self.cases {
             for (labels, whole) in WholeGridRoom.each(request: test.request, room: room(test)) {
-                let layout = whole.grid, view = layout.view(in: whole.most), moment = pose(layout, in: whole.most, test).moment
+                let layout = whole.grid, view = layout.squares, moment = pose(layout, test).moment
                 let comment = Comment(rawValue: "\(test.comment), labels \(labels.rawValue)")
                 #expect(abs(moment.left - layout.left) < 0.01 && abs(moment.head - layout.head) < 0.01, comment)
                 #expect(moment.square == CGSize(width: layout.square, height: layout.row) && moment.view == view, comment)
@@ -65,7 +65,7 @@ struct GridMovementTests {
         let test = try #require(Self.cases.first { $0.comment.hasPrefix("4x5") })
         let rooms = WholeGridRoom.each(request: test.request, room: room(test))
         let bare = try #require(rooms[.titles]), full = try #require(rooms[[.titles, .icons, .names]])
-        let start = pose(bare.grid, in: bare.most, test).moment, end = pose(full.grid, in: full.most, test).moment
+        let start = pose(bare.grid, test).moment, end = pose(full.grid, test).moment
         var middle = start
         var numbers = start.numbers + end.numbers
         numbers.scale(by: 0.5)
@@ -74,19 +74,6 @@ struct GridMovementTests {
         #expect(abs(middle.square.width - (start.square.width + end.square.width) / 2) < 0.01)
         #expect(middle.nameShare == 0.5 && middle.titleShare == 1)
         #expect(end.square.width < start.square.width && end.left > start.left)
-    }
-
-    @Test("A grid that slides keeps its top left square through the whole movement")
-    func theFirstSquareStays() throws {
-        let test = try #require(Self.cases.first { $0.comment.hasPrefix("6x8") })
-        let rooms = WholeGridRoom.each(request: test.request, room: room(test)), scroll = WholeGridScroll()
-        let bare = try #require(rooms[.titles]), full = try #require(rooms[[.titles, .icons, .names]])
-        _ = scroll.change(to: bare.grid, view: bare.grid.view(in: bare.most))
-        scroll.state.place(at: CGPoint(x: bare.grid.square * 3, y: bare.grid.row * 2))
-        // Known before the slide itself has happened, so that both are one movement.
-        let view = full.grid.view(in: full.most), next = scroll.offset(in: full.grid, view: view)
-        #expect(abs(next.x / full.grid.square - 3) < 0.01 && abs(next.y / full.grid.row - 2) < 0.01)
-        #expect(scroll.change(to: full.grid, view: view) == next)
     }
 
     @Test("Squares that come on screen are where they were told to go, whatever they report before that")
@@ -106,20 +93,6 @@ struct GridMovementTests {
         scroll.leave()
         scroll.report(.zero)
         #expect(scroll.offset.x == 20, "squares that leave keep their place")
-    }
-
-    @Test("The whole grid comes back with the open section in view")
-    func comesBackToTheOpenSection() throws {
-        let test = try #require(Self.cases.first { $0.comment.hasPrefix("6x8") }), definition = test.request.definition
-        let whole = try #require(WholeGridRoom.each(request: test.request, room: room(test))[.titles]), view = whole.grid.view(in: whole.most)
-        let scroll = WholeGridScroll(), geometry = whole.grid.geometry(of: definition)
-        for section in [geometry.blocks[4], geometry.blocks[geometry.blocks.count - 1], geometry.blocks[0]] {
-            scroll.state.leave()
-            scroll.comeBack(to: section, in: whole.grid, view: view, of: definition)
-            scroll.state.report(.zero)
-            let frame = try #require(geometry.frame(of: section))
-            #expect(LabeledGridLayout.share(of: frame, shownAt: scroll.state.offset, in: view) >= 0.5, "\(section)")
-        }
     }
 
     @Test("Turning back halfway fades back to the look before")

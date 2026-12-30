@@ -46,25 +46,21 @@ struct LabeledGridTests {
         #expect(WholeGridLabels(rawValue: 12) == .names, "what a later version adds is left out")
     }
 
-    @Test func usualGridsFitAndTheLargestSlides() {
+    /// Every puzzle is all in view, whatever is beside it.
+    @Test func everyGridFitsItsRoom() {
         for labels in WholeGridLabels.combinations {
-            for width in [CGFloat(358), 370] {
-                #expect(fits(layout(3, 3, labels, width: width), width))
-                #expect(fits(layout(4, 5, labels, width: width), width))
-                #expect(!fits(layout(6, 8, labels, width: width), width))
-            }
-        }
-        #expect(layout(4, 5, [.titles, .names]).fontSize == 13)
-    }
-
-    @Test func everySquareCanBeTapped() {
-        for labels in WholeGridLabels.combinations {
-            for categories in BoardTest.categoryCounts {
-                for items in BoardTest.itemCounts {
-                    #expect(layout(categories, items, labels, width: 343).square >= LabeledGridLayout.leastSquare)
+            for (categories, items) in [(3, 3), (3, 8), (4, 5), (5, 5), (5, 8), (6, 3), (6, 6), (6, 8)] {
+                for width in [CGFloat(343), 358, 370, 424] {
+                    for names in [Self.long, Self.longest] {
+                        let layout = layout(categories, items, labels, width: width, names: names), comment: Comment = "\(categories)x\(items), \(labels.rawValue), \(width)"
+                        #expect(fits(layout, width) && layout.head + layout.squares.height <= 450.01, comment)
+                        // Smaller squares are for puzzles too large for others, and never so small that they can't be seen.
+                        #expect(layout.square >= (items * (categories - 1) <= 15 && names == Self.long && width > 350 ? LabeledGridLayout.leastSquare : 5) && layout.row >= 5, comment)
+                    }
                 }
             }
         }
+        #expect(layout(4, 5, [.titles, .names]).fontSize == 13)
     }
 
     /// The controls are the same as with one section, and the grid keeps a useful height.
@@ -79,19 +75,13 @@ struct LabeledGridTests {
                         let request = PuzzleRoomRequest(definition: definition, size: size, hasIcons: true,
                                                         textScale: scale, isLargestText: isLargest)
                         let whole = BoardTest.whole(request, room, labels)
-                        let view = whole.grid.view(in: whole.most)
                         let comment: Comment = "\(definition.categories.count) at \(size), \(scale), \(labels)"
-                        #expect(view.width >= whole.grid.square * 5, comment)
-                        #expect(view.height >= whole.grid.row * 3, comment)
+                        #expect(whole.grid.left + whole.grid.squares.width <= whole.most.width + 0.01, comment)
+                        #expect(whole.grid.head + whole.grid.squares.height <= whole.most.height + 0.01, comment)
                     }
                 }
             }
         }
-        let request = PuzzleRoomRequest(definition: definitions[0], size: CGSize(width: 390, height: 719), hasIcons: true,
-                                        textScale: 1, isLargestText: false)
-        let room = BoardTest.room(definitions[0], request.size)
-        let whole = BoardTest.whole(request, room, [.titles, .names])
-        #expect(whole.grid.view(in: whole.most) == whole.grid.squares, "4 x 5 is wholly in view")
     }
 
     @Test func everyNameAndTitleHasRoom() {
@@ -100,25 +90,26 @@ struct LabeledGridTests {
                 for width in [CGFloat(343), 358, 370] {
                     for scale in [CGFloat(1), 1.5, 3.2] {
                         let layout = layout(categories, items, [.titles, .names], width: width, scale: scale, names: names)
-                        let text = BoardFonts.measurer(size: layout.fontSize)
+                        let text = BoardFonts.measurer(size: layout.fontSize), top = BoardFonts.measurer(size: layout.headSize)
                         let comment: Comment = "\(categories)x\(items) at \(width), text \(scale)"
-                        #expect(layout.fontSize >= 11, comment)
-                        #expect(layout.square >= text.lineHeight, comment)
-                        #expect(layout.band.side < width / 2 || fits(layout, width), comment)
+                        // Smaller letters are only for squares too small for others.
+                        #expect(layout.fontSize >= (names == Self.long && scale == 1 && layout.square >= 14 ? 11 : 7) && fits(layout, width), comment)
                         for name in names.prefix(items) {
-                            #expect(BoardTextFitting.singleLineWidth(of: name, text: text) <= layout.lean?.length ?? 0, comment)
+                            #expect(BoardTextFitting.singleLineWidth(of: name, text: top) <= layout.lean?.length ?? 0, comment)
                             #expect(BoardTextFitting.lineCount(of: name, width: layout.sideLean?.length ?? layout.band.side - 8, text: text) <= layout.sideLines, comment)
-                            #expect(layout.row >= text.lineHeight * CGFloat(layout.sideLines) - 0.5, comment)
+                            // The letters of names that lean are clear of each other also where a row is a little lower than a line.
+                            let letters = BoardFonts.lean(size: layout.fontSize)
+                            #expect(layout.row >= (layout.sideLean == nil || layout.sideLines > 1 ? text.lineHeight * CGFloat(layout.sideLines) - 0.5 : letters.above + letters.below + 1), comment)
                         }
                         let title = BoardFonts.measurer(size: layout.titleSize)
-                        #expect(BoardTextFitting.singleLineWidth(of: "Group 5", text: title) <= layout.part.width, comment)
+                        #expect(BoardTextFitting.minimalWidth(for: ["Group 5"], lines: layout.titleLines, text: title) <= layout.part.width, comment)
                     }
                 }
             }
         }
     }
 
-    /// Names and Icons are in the empty corner where they fit, and under a grid that slides.
+    /// The buttons are in the empty corner, also of the largest puzzle.
     @Test func theButtonsNeverCoverSquares() {
         func whole(_ categories: Int, _ items: Int, _ labels: WholeGridLabels, scale: CGFloat = 1,
                    isLargest: Bool = false) -> WholeGridRoom {
@@ -129,10 +120,9 @@ struct LabeledGridTests {
             return BoardTest.whole(request, BoardTest.room(definition, size, scale: scale, isLargest: isLargest), labels)
         }
         for labels in WholeGridLabels.combinations {
-            #expect(whole(6, 8, labels).place == .panel(WholeGridPanel(width: 386, hasLabelsAtRight: false)))
-            let large = whole(6, 8, labels), view = large.grid.view(in: large.most)
-            #expect(large.most.width - large.grid.left - view.width < 6 && large.most.height - large.grid.head - view.height < 6,
-                    "a grid that slides fills its room too")
+            let large = whole(6, 8, labels)
+            if case .all = large.place {} else { Issue.record("not in the corner: \(labels)") }
+            #expect(large.most.width - large.grid.left - large.grid.squares.width < 14, "a large grid fills its room too")
             #expect(whole(4, 5, labels, scale: 3.2, isLargest: true).place == .row)
             for (categories, items) in [(3, 4), (4, 3), (4, 5), (5, 5), (5, 6)] {
                 let room = whole(categories, items, labels), larger = whole(categories, items, labels, scale: 1.35)
@@ -155,76 +145,6 @@ struct LabeledGridTests {
         #expect(middle(0) == 88, "wholly in view: in the middle")
         #expect(middle(88) == 44, "half slid off: in the middle of what is left")
         #expect(middle(166) == -10, "nearly gone: it leaves with its section")
-    }
-
-    @Test func aTitleGoesBeforeItWouldBeCutOff() {
-        func shows(_ index: Int, _ offset: CGFloat, _ room: CGFloat) -> Bool {
-            LabeledGridLayout.showsTitle(at: index, part: 176, length: 40, offset: offset, room: room)
-        }
-        #expect(shows(0, 136, 352) && !shows(0, 146, 352))
-        #expect(!shows(1, 0, 206), "at the far side too")
-    }
-
-    @Test func aSlideNeverEndsInTheEmptyCorner() {
-        let layout = layout(6, 8, [.titles, .names])
-        let part = layout.part, view = part
-        let kept = CGPoint(x: part.width, y: part.height * 2)
-        #expect(layout.offsetOnSections(kept, view: view) == kept)
-        for x in stride(from: CGFloat(0), through: 5, by: 0.3) {
-            for y in stride(from: CGFloat(0), through: 5, by: 0.3) {
-                let offset = layout.offsetOnSections(CGPoint(x: part.width * x, y: part.height * y), view: view)
-                #expect(offset.x >= 0 && offset.y >= 0 && offset.x / part.width + offset.y / part.height <= 4.01)
-            }
-        }
-    }
-
-    /// Where two sections are in view each way, at most one of the four places is empty.
-    @Test func aSlideStopsEarlierWhereMoreIsInView() {
-        let layout = layout(6, 8, .titles)
-        let part = layout.part, view = CGSize(width: part.width * 2, height: part.height * 2)
-        let end = layout.offsetOnSections(CGPoint(x: part.width * 2, y: part.height * 2), view: view)
-        #expect(abs(end.x / part.width + end.y / part.height - 3) < 0.01)
-    }
-
-    /// One map at a time, in the empty place that shows most.
-    @Test func theMapIsInTheEmptyPlaceMostInView() {
-        let layout = layout(6, 8, .titles)
-        let part = layout.part, view = CGSize(width: part.width * 1.9, height: part.height * 1.9)
-        #expect(layout.mapRow(at: .zero, view: view) == nil, "nothing is empty at the first sections")
-        #expect(layout.mapRow(at: CGPoint(x: part.width, y: part.height * 2), view: view) == 3)
-        #expect(layout.mapRow(at: CGPoint(x: part.width * 1.3, y: part.height * 1.7), view: view) == 3)
-        #expect(layout.mapRow(at: CGPoint(x: part.width * 1.7, y: part.height * 1.3), view: view) == 2)
-        let offset = CGPoint(x: part.width * 1.3, y: part.height * 1.7), map = layout.mapFrame(at: offset, view: view)
-        #expect(map.map { CGRect(origin: offset, size: view).insetBy(dx: -0.01, dy: -0.01).contains($0) } == true, "none of the map is cut off")
-    }
-
-    /// A tap on the map opens the section drawn there.
-    @Test func theMapOpensTheSectionThatIsTapped() throws {
-        let definition = BoardTest.definition(categories: 6, items: 8, names: nil)
-        let boxes = StaircaseBoxes(definition: definition, filling: CGSize(width: 150, height: 200))
-        for section in definition.blocks {
-            let frame = try #require(boxes.frame(of: section))
-            #expect(frame.size == CGSize(width: 30, height: 40))
-            #expect(boxes.section(at: CGPoint(x: frame.midX, y: frame.midY)) == section)
-        }
-        #expect(boxes.section(at: CGPoint(x: 145, y: 195)) == nil, "its own empty corner")
-    }
-
-    @Test func aSlideEndsBetweenSquares() {
-        let layout = layout(6, 8, [.titles, .icons])
-        let place = layout.wholeSquares(CGPoint(x: layout.square * 2.4, y: layout.row * 3.6))
-        #expect(abs(place.x - layout.square * 2) < 0.01 && abs(place.y - layout.row * 4) < 0.01)
-    }
-
-    /// Before sliding, no row or column is cut in half.
-    @Test func onlyWholeSquaresAreInView() {
-        for width in [CGFloat(343), 358, 370] {
-            let room = CGSize(width: width, height: 401)
-            let layout = layout(6, 8, [.titles, .names], width: width)
-            let view = layout.view(in: room)
-            #expect(view.width.isMultiple(of: layout.square))
-            #expect(view.height.isMultiple(of: layout.row))
-        }
     }
 
     /// Short names across the top don't get the room of a long one at the side.
@@ -295,17 +215,6 @@ struct LabeledGridTests {
         #expect((0..<4).map { pairs[ItemRef(category: 0, item: $0)] } == ["10", "9A", "9P", "11"])
         #expect((0..<3).map { pairs[ItemRef(category: 1, item: $0)] } == ["35", "30", "40"])
         #expect(pairs[ItemRef(category: 1, item: 3)] != "3", "half past three is not three")
-    }
-
-    @Test func slidingBringsASectionIntoView() {
-        let room = CGSize(width: 250, height: 300)
-        let frame = CGRect(x: 408, y: 136, width: 136, height: 136)
-        let offset = LabeledGridLayout.offset(revealing: frame, in: room, of: CGSize(width: 680, height: 680), from: .zero)
-        #expect(offset == CGPoint(x: 294, y: 0))
-        #expect(LabeledGridLayout.offset(revealing: frame, in: room, of: CGSize(width: 680, height: 680), from: offset) == offset)
-        let back = LabeledGridLayout.offset(revealing: CGRect(x: 0, y: 0, width: 136, height: 136), in: room, of: CGSize(width: 680, height: 680),
-                                            from: offset)
-        #expect(back == .zero)
     }
 
     @Test func everyNameGetsAnIconAndTheSeriesOnesStay() {

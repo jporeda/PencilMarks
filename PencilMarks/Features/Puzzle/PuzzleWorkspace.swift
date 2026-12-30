@@ -23,7 +23,6 @@ struct PuzzleWorkspace: View {
     @State private var cache = PuzzleRoomCache()
     @State private var touch = BoardTouch()
     /// How far the whole grid has slid, kept while one section shows, and how far one section has.
-    @State private var wholeScroll = WholeGridScroll()
     @State private var sectionScroll = BoardScrollState()
     @Environment(\.dismiss) private var dismiss
     @State private var tab: PuzzleTab
@@ -63,7 +62,7 @@ struct PuzzleWorkspace: View {
         GeometryReader { proxy in
             let request = request(size: proxy.size)
             let room = cache.room(for: request)
-            let whole = showsWholeGrid && !room.isWholeGrid ? cache.wholeGrid(for: request, labels: shownLabels, followsFinger: nameAngles.isSliding) : nil
+            let whole = showsWholeGrid && !room.isWholeGrid ? cache.wholeGrid(for: request, labels: shownLabels) : nil
             column(room, whole: whole,
                    clueHeight: room.form == .usual && tab == .clues && request.clue > 0 ? request.clue : .infinity,
                    bottomInset: proxy.safeAreaInsets.bottom, size: proxy.size)
@@ -71,7 +70,7 @@ struct PuzzleWorkspace: View {
                     if !isTyping(room) {
                         GridStage(session: session, icons: icons, board: board(room), controls: room.controls, whole: whole,
                                   shows: .init(labels: shownLabels, sectionIcons: hasOnlyIcons, sectionTitles: sectionShowsTitles), angles: angles,
-                                  choice: choice, wholeScroll: wholeScroll, sectionScroll: sectionScroll, touch: touch, nextUndo: nextUndo)
+                                  choice: choice, sectionScroll: sectionScroll, touch: touch, nextUndo: nextUndo)
                     }
                 }
                 .frame(maxWidth: PuzzleRoom.widest)
@@ -224,13 +223,13 @@ struct PuzzleWorkspace: View {
             if whole.place == .row {
                 WholeGridRow(session: session, labels: $labels, onZoom: { showSection(.withLargeText) }).disabled(areControlsOff)
             }
-            LabeledGrid(session: session, layout: whole.grid, room: whole.most, touch: touch, slide: wholeScroll, isChoosing: choice.isOn,
+            LabeledGrid(session: session, layout: whole.grid, touch: touch, isChoosing: choice.isOn,
                         nextUndo: nextUndo, onName: open, onTitle: { page = .category($0, item: nil) })
                 .overlay {
                     if choice.isOn {
-                        SectionChooser(session: session, layout: whole.grid(isChoosing: true, of: session.definition), choice: choice, onOpen: zoom,
+                        SectionChooser(session: session, layout: whole.grid, choice: choice, onOpen: zoom,
                                        hasTitleButtons: whole.grid.labels == .titles)
-                            .fadesWithGrid(comes: .sections(shrinks: whole.grid.slides(in: whole.grid.view(in: whole.most))), goes: Timing.ZoomCanceled.sectionsFade)
+                            .fadesWithGrid(comes: FadeIn(takes: Timing.ZoomStarts.sectionsLightUp), goes: Timing.ZoomCanceled.sectionsFade)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -276,15 +275,11 @@ struct PuzzleWorkspace: View {
     private func showSection(_ comes: FadeIn.SectionComes) {
         sectionComes = comes
         if let room = cache.lastRoom { sectionScroll.place(at: board(room).offset(showing: session.place.square, from: .zero)) }
-        wholeScroll.state.leave()
         showsWholeGrid = false
     }
 
-    /// Leaves one section for the whole grid, slid to where it is wanted before anything moves.
+    /// Leaves one section for the whole grid.
     private func showWholeGrid() {
-        if let whole = cache.wholeGrid(labels: labels) {
-            wholeScroll.comeBack(to: session.place.section, in: whole.grid, view: whole.grid.view(in: whole.most), of: session.definition)
-        }
         sectionScroll.leave()
         wholeGridComes = .zoomedOut
         showsWholeGrid = true

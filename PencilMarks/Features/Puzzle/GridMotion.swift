@@ -27,14 +27,13 @@ enum GridEvent: CaseIterable {
         }
     }
 
-    /// How the grid itself moves. Only the shrinking that a tap on Zoom waits for starts fast.
-    var moves: Animation {
+    /// How the grid itself moves. It stays as it is while a section is chosen.
+    var moves: Animation? {
         switch self {
         case .wholeGridSwitches: .easeInOut(duration: Timing.WholeGridSwitches.gridMoves)
         case .sectionSwitches: .easeInOut(duration: Timing.SectionSwitches.gridMoves)
         case .nameAngles: .easeInOut(duration: Timing.AnglesOfNames.gridMoves)
-        case .zoomStarts: .easeOut(duration: Timing.ZoomStarts.gridShrinks)
-        case .zoomCanceled: .easeInOut(duration: Timing.ZoomCanceled.gridGrowsBack)
+        case .zoomStarts, .zoomCanceled: nil
         case .intoSection: .easeInOut(duration: Timing.ZoomIntoSection.gridMoves)
         case .zoomWithLargeText: .easeInOut(duration: Timing.ZoomWithLargeText.gridMoves)
         case .zoomOut: .easeInOut(duration: Timing.ZoomOut.gridMoves)
@@ -46,9 +45,7 @@ enum GridEvent: CaseIterable {
         switch self {
         case .wholeGridSwitches: .easeInOut(duration: Timing.WholeGridSwitches.gridFadesInstead)
         case .sectionSwitches: .easeInOut(duration: Timing.SectionSwitches.gridFadesInstead)
-        case .nameAngles: nil
-        case .zoomStarts: .easeInOut(duration: Timing.ZoomStarts.gridFadesInstead)
-        case .zoomCanceled: .easeInOut(duration: Timing.ZoomCanceled.gridFadesInstead)
+        case .nameAngles, .zoomStarts, .zoomCanceled: nil
         case .intoSection: .easeInOut(duration: Timing.ZoomIntoSection.gridFadesInstead)
         case .zoomWithLargeText: .easeInOut(duration: Timing.ZoomWithLargeText.gridFadesInstead)
         case .zoomOut: .easeInOut(duration: Timing.ZoomOut.gridFadesInstead)
@@ -167,12 +164,6 @@ struct FadeIn: Equatable {
             case .afterNotes: FadeIn(waits: Timing.NotesTyped.wholeGridWaits, takes: Timing.NotesTyped.wholeGridFades)
             }
         }
-    }
-
-    /// The sections that light up after a tap on Zoom. A grid that slides shrinks first.
-    static func sections(shrinks: Bool) -> FadeIn {
-        shrinks ? FadeIn(waits: Timing.ZoomStarts.sectionsWaitForGrid, takes: Timing.ZoomStarts.sectionsLightUpAfterWait)
-            : FadeIn(takes: Timing.ZoomStarts.sectionsLightUp)
     }
 }
 

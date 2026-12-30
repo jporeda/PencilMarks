@@ -1,5 +1,4 @@
-// Tests for choosing a section of the whole grid to zoom in on, how the grid
-// slides around it, and what the screen shows after Undo.
+// Tests for choosing a section of the whole grid to zoom in on.
 
 import CoreGraphics
 import Foundation
@@ -65,7 +64,7 @@ struct SectionChoiceTests {
     // MARK: Taps
 
     @Test func everySectionTakesItsTaps() throws {
-        for (layout, hasNames) in [(LabeledGridLayout.everySection(of: definition, page: page), false), (layout([.titles, .names]), true)] {
+        for (layout, hasNames) in [(layout(.titles), false), (layout([.titles, .names]), true)] {
             let targets = targets(layout, hasNames: hasNames)
             for section in definition.blocks {
                 let box = try #require(targets.button(of: section))
@@ -101,15 +100,7 @@ struct SectionChoiceTests {
         #expect(self.targets(named, hasNames: true).target(at: CGPoint(x: 2, y: named.head + 40)) == .nothing, "no button with names on")
     }
 
-    /// Without names each title's button is as long as the part of its sections in view, and they meet without a gap.
-    @Test func titlesTakeTapsAlongTheirWholeSections() throws {
-        func target(_ index: Int, offset: CGFloat) -> [CGFloat]? {
-            LabeledGridLayout.titleTarget(at: index, part: 100, offset: offset, room: 250).map { [$0.start, $0.end] }
-        }
-        #expect((0...2).map { target($0, offset: 0) } == [[0, 100], [100, 200], [200, 250]])
-        #expect((0...3).map { target($0, offset: 100) } == [nil, [0, 100], [100, 200], [200, 250]])
-        #expect(target(0, offset: 60) == [0, 40])
-        // The buttons end where the squares begin.
+    @Test func titleButtonsEndWhereTheSquaresBegin() {
         let bare = layout(.titles)
         #expect(bare.left == bare.titleBand && bare.head == bare.titleBand)
     }
@@ -124,7 +115,7 @@ struct SectionChoiceTests {
         for categories in BoardTest.categoryCounts { for items in BoardTest.itemCounts { for width in [CGFloat(359), 374, 424] {
             let definition = BoardTest.definition(categories: categories, items: items, names: BoardTest.longNames)
             let page = CGSize(width: width, height: width * 1.3)
-            let layout = LabeledGridLayout.everySection(of: definition, page: page)
+            let layout = LabeledGridLayout(definition: definition, labels: .titles, page: page, textScale: 1)
             #expect(layout.left + layout.squares.width <= page.width + 0.5 && layout.head + layout.squares.height <= page.height + 0.5)
             #expect(min(layout.part.width, layout.part.height) >= 60, "\(categories)x\(items): \(layout.part)")
         } } }
@@ -132,7 +123,7 @@ struct SectionChoiceTests {
 
     /// The two categories on a section can be read where the sections are smallest: six of ten on the narrowest phone.
     @Test func theWordsOnTheSmallestSectionAreWhole() throws {
-        let layout = LabeledGridLayout.everySection(of: definition, page: CGSize(width: 359, height: 480))
+        let layout = LabeledGridLayout(definition: definition, labels: .titles, page: CGSize(width: 359, height: 480), textScale: 1)
         let box = try #require(targets(layout, hasNames: false).button(of: definition.blocks[0]))
         #expect(min(box.width, box.height) >= 60, "\(box.size)")
         let ordinary = [["People", "Rooms"], ["Hobbies", "Trains"]], long = [["Birdwatching", "Conservatory"]]
@@ -148,39 +139,6 @@ struct SectionChoiceTests {
                 let lines = CGFloat(pair.flatMap(BoardTextFitting.words).count)
                 #expect(lines * words.font.lineHeight + 12 <= box.height, comment)
             }
-        }
-    }
-
-    // MARK: Sliding
-
-    @Test func theGridStaysWhileHalfOfTheOpenSectionIsInView() {
-        let room = CGSize(width: 200, height: 200), whole = CGSize(width: 800, height: 800)
-        let frame = CGRect(x: 100, y: 0, width: 100, height: 100)
-        func offset(_ x: CGFloat) -> CGFloat {
-            LabeledGridLayout.offset(returningTo: frame, in: room, of: whole, from: CGPoint(x: x, y: 0)).x
-        }
-        #expect(offset(150) == 150, "half of it")
-        #expect(offset(160) == 100, "less: as far as needed")
-        #expect(offset(0) == 0)
-    }
-
-    @Test func undoSlidesOnlyToSquaresOutOfView() {
-        let room = CGSize(width: 200, height: 200), whole = CGSize(width: 800, height: 800)
-        let section = CGRect(x: 150, y: 0, width: 100, height: 100)
-        func offset(_ square: CGRect) -> CGPoint { LabeledGridLayout.offset(showing: [square], of: section, in: room, of: whole, from: .zero) }
-        #expect(offset(CGRect(x: 180, y: 0, width: 20, height: 20)) == .zero, "in view, though its section isn't")
-        #expect(offset(CGRect(x: 190, y: 0, width: 20, height: 20)) == CGPoint(x: 50, y: 0), "the whole section comes")
-        #expect(LabeledGridLayout.offset(showing: [], of: section, in: room, of: whole, from: .zero) == .zero)
-    }
-
-    /// The same square is at the top left whichever labels are on.
-    @Test func theFirstSquareStaysWhenTheLabelsChange() {
-        let first = CGPoint(x: 5, y: 9)
-        for labels in WholeGridLabels.combinations {
-            let layout = layout(labels), view = layout.view(in: page)
-            #expect(layout.firstSquare(at: layout.offset(ofFirst: first, view: view)) == first, "\(labels)")
-            let end = layout.offset(ofFirst: CGPoint(x: 49, y: 49), view: view)
-            #expect(end.x + view.width <= layout.squares.width + 0.01 && end.y + view.height <= layout.squares.height + 0.01)
         }
     }
 }

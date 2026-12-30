@@ -51,24 +51,6 @@ struct NameAnglesTests {
         }
     }
 
-    /// What shows under the finger is what stays, or nearly: names as they were asked for and squares of about the same size.
-    @Test func whatFollowsTheFingerIsNearlyWhatStays() throws {
-        for one in Self.cases where one.request.definition.itemCount == 8 {
-            let cache = PuzzleRoomCache()
-            _ = cache.wholeGrid(for: one.request, labels: [.titles, .names])
-            for angles in [NameAngles(top: 10), NameAngles(top: 45), NameAngles(side: 5), NameAngles(side: 40)] {
-                var request = one.request
-                request.angles = angles
-                let quick = cache.wholeGrid(for: request, labels: [.titles, .names], followsFinger: true)
-                let full = PuzzleRoomCache().wholeGrid(for: request, labels: [.titles, .names])
-                #expect(quick.place == full.place && abs(quick.most.height - full.most.height) < 8, "\(quick.most), \(full.most), \(one.comment)")
-                #expect(abs(quick.grid.square - full.grid.square) < 2 && abs(quick.grid.row - full.grid.row) < 2, "\(quick.grid.square) x \(quick.grid.row), \(full.grid.square) x \(full.grid.row), \(angles), \(one.comment)")
-                if let top = angles.top { #expect(quick.grid.lean?.degrees == top && full.grid.lean?.degrees == top) }
-                if let side = angles.side { #expect(quick.grid.sideLean?.degrees == side && full.grid.sideLean?.degrees == side) }
-            }
-        }
-    }
-
     /// An angle chosen in another puzzle is shown as far as it fits here, and nothing changes it.
     @Test func aChosenAngleIsShownAsFarAsItFits() {
         // Names that lean as asked, up to 40 on top and 25 at the side.

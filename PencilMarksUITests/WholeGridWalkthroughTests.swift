@@ -206,34 +206,6 @@ final class WholeGridWalkthroughTests: XCTestCase {
         XCTAssertEqual(driver.app.buttons["Undo"].frame, undo)
     }
 
-    /// A grid that slides goes to what Undo would change at the first tap, and stays there at the second.
-    /// Sliding it to look keeps what Undo shows.
-    func testUndoOutOfViewSlidesThere() throws {
-        let driver = try AppDriver.open(.large())
-        driver.tap("Zoom Out")
-        driver.tap("A2, B2")
-        let place = driver.square("A2, B2").frame
-        for _ in 0..<2 { slide(driver, by: CGVector(dx: -0.5, dy: 0)) }
-        XCTAssertLessThan(driver.square("A2, B2").frame.maxX, 20, "it is out of view")
-        driver.tap("Undo")
-        let isBack = expectation(for: NSPredicate { _, _ in abs(driver.square("A2, B2").frame.minX - place.minX) < 1 }, evaluatedWith: nil)
-        wait(for: [isBack], timeout: 10)
-        driver.check("A2, B2", is: "cross")
-        slide(driver, by: CGVector(dx: -0.3, dy: 0))
-        driver.checkUndo(isReady: true)
-        let slid = driver.square("A2, B2").frame
-        driver.tap("Undo")
-        driver.check("A2, B2", is: "blank")
-        XCTAssertEqual(driver.square("A2, B2").frame.minX, slid.minX, accuracy: 1, "the second tap moves nothing")
-        XCTAssertFalse(driver.app.buttons["Undo"].isEnabled)
-    }
-
-    private func slide(_ driver: AppDriver, by way: CGVector) {
-        let start = CGVector(dx: 0.8, dy: 0.5)
-        driver.app.coordinate(withNormalizedOffset: start)
-            .press(forDuration: 0.05, thenDragTo: driver.app.coordinate(withNormalizedOffset: CGVector(dx: start.dx + way.dx, dy: start.dy + way.dy)))
-    }
-
     /// The names beside the grid are small, and iOS gives small buttons a larger area to
     /// tap. It must not reach over the squares: each touch there marks one.
     func testSquaresBesideTheNamesTakeTheirOwnTaps() throws {
@@ -288,37 +260,23 @@ final class WholeGridWalkthroughTests: XCTestCase {
         XCTAssertLessThan(together.width * together.height, three.reduce(0) { $0 + $1.width * $1.height } * 1.15, "The three are beside each other")
     }
 
-    func testTheMapOfASlidingGridOpensASection() throws {
+    /// The largest puzzle is all in view with any labels: a drag moves nothing, and Zoom is for its small squares.
+    func testTheLargestWholeGridFitsTheScreen() throws {
         let driver = try AppDriver.open(.large()), app = driver.app
         driver.tap("Zoom Out")
-        XCTAssertTrue(app.buttons["Zoom"].waitForExistence(timeout: 10))
-        // To the middle of the staircase's edge, where the place to the right and below is empty.
-        for _ in 0..<3 { slide(driver, by: CGVector(dx: -0.35, dy: -0.18)) }
-        let map = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Map of the grid'"))
-            .allElementsBoundByIndex.first { app.frame.insetBy(dx: 20, dy: 60).contains(CGPoint(x: $0.frame.minX + 30, y: $0.frame.minY + 30)) }
-        let shown = try XCTUnwrap(map, "a map is in the empty corner")
-        // The first section is at the map's top left. It is the open one still, and out of view.
-        XCTAssertFalse(app.frame.contains(driver.square("A1, B1").frame))
-        shown.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.12)).tap()
-        let isBack = expectation(for: NSPredicate { _, _ in driver.square("A1, B1").exists && app.frame.insetBy(dx: 0, dy: 100).contains(driver.square("A1, B1").frame) },
-                                 evaluatedWith: nil)
-        wait(for: [isBack], timeout: 10)
-    }
-
-    /// The largest whole grid is larger than the screen: a drag slides it and marks nothing,
-    /// choosing a section shows them all, and canceling that leaves the grid where it was.
-    func testALargeWholeGridSlides() throws {
-        let driver = try AppDriver.open(.large()), app = driver.app
-        driver.tap("Zoom Out")
-        driver.showLabels("Titles", "Names")
-        let before = driver.square("A3, B8").frame.minX
-        driver.square("A3, B8").press(forDuration: 0.05, thenDragTo: driver.square("A3, B2"))
-        XCTAssertLessThan(driver.square("A3, B8").frame.minX, before - 40, "the squares moved")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "value == 'cross' OR value == 'match'")).firstMatch.exists, "nothing was marked")
+        for labels in [["Titles"], ["Titles", "Names"], AppDriver.labels] {
+            driver.showLabels(labels)
+            for square in ["A1, B1", "A8, F8", "A1, F1", "F8, B8"] {
+                let frame = driver.square(square).frame
+                XCTAssertTrue(app.frame.contains(frame) && frame.width >= 5, "\(square) with \(labels): \(frame)")
+            }
+        }
         let place = driver.square("A3, C1").frame
+        driver.square("A3, B8").press(forDuration: 0.05, thenDragTo: driver.square("A3, B2"))
+        XCTAssertEqual(driver.square("A3, C1").frame, place, "a drag moved the squares")
         driver.tap("Zoom")
-        for (row, column) in [("A", "B"), ("A", "F"), ("C", "B"), ("F", "E")] {
-            let section = driver.button(startingWith: "Group \(row) and Group \(column), 0 of 64")
+        for (row, column) in [("A", "B"), ("A", "F"), ("C", "B"), ("F", "B")] {
+            let section = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Group \(row) and Group \(column),")).firstMatch
             XCTAssertTrue(section.waitForExistence(timeout: 10) && app.frame.contains(section.frame), "\(row) and \(column) is in view")
         }
         driver.tap("Cancel Zoom")
@@ -327,8 +285,5 @@ final class WholeGridWalkthroughTests: XCTestCase {
         driver.zoom(to: "Group A and Group F")
         driver.tap("A2, F2")
         driver.check("A2, F2", is: "cross")
-        driver.tap("Zoom Out")
-        XCTAssertTrue(driver.square("A2, F2").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.frame.contains(driver.square("A2, F2").frame), "the open section came into view: \(driver.square("A2, F2").frame), \(driver.square("A1, B1").frame)")
     }
 }

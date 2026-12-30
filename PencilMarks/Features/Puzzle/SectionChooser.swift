@@ -2,10 +2,10 @@
 
 import SwiftUI
 
-/// Lies over the whole grid, with a button on every section. The picture under it shows them all, also of a grid that slides.
+/// Lies over the whole grid, with a button on every section.
 struct SectionChooser: View {
     let session: GridPuzzleSession
-    /// The grid's own sizes, or those with every section in view.
+    /// The grid's sizes.
     let layout: LabeledGridLayout
     let choice: SectionChoice
     let onOpen: (GridBlock) -> Void
@@ -127,7 +127,7 @@ struct SectionWords {
     private static let around: CGFloat = 2
     private static let largest: CGFloat = 13
     private static let least: CGFloat = 11
-    private static let leastNarrow: CGFloat = 8
+    private static let leastNarrow: CGFloat = 6
 
     init(_ names: [String], tile: CGFloat) {
         let room = tile - (Self.padding + Self.around) * 2

@@ -38,17 +38,15 @@ struct NameLeanTests {
             for labels in WholeGridLabels.combinations {
                 guard let leaning = all[labels], let upright = before[labels] else { Issue.record("no room"); continue }
                 #expect(leaning.most.height >= upright.most.height, comment)
-                #expect(leaning.grid.square >= upright.grid.square, comment)
-                // A grid that slides can show one more row, which takes a little of the others.
-                let (rows, before) = (leaning.grid.view(in: leaning.most).height / leaning.grid.row, upright.grid.view(in: upright.most).height / upright.grid.row)
-                #expect(leaning.grid.row >= upright.grid.row || rows > before + 0.5 && leaning.grid.row >= leaning.grid.square * 0.9, comment)
+                // In a large puzzle the names have larger letters when they lean, which can take a little of the squares.
+                let isSmall = leaning.grid.square <= LabeledGridLayout.leastSquare, least: CGFloat = isSmall ? 0.85 : 1
+                #expect(leaning.grid.square >= upright.grid.square * least, comment)
+                #expect(leaning.grid.row >= upright.grid.row * least, comment)
                 // Letters are only smaller to lean plainly, or as far as the names do by themselves.
                 let wished = min(LabeledGridLayout.plainAngle, all[.names]?.grid.sideLean?.degrees ?? 0)
-                #expect(leaning.grid.fontSize >= upright.grid.fontSize || leaning.grid.fontSize >= LabeledGridLayout.leastFont
+                #expect(isSmall || leaning.grid.fontSize >= upright.grid.fontSize || leaning.grid.fontSize >= LabeledGridLayout.leastFont
                     && (leaning.grid.sideLean?.degrees ?? 0) >= wished, comment)
-                let (view, uprightView) = (leaning.grid.view(in: leaning.most), upright.grid.view(in: upright.most))
-                #expect(view.width >= uprightView.width && view.height >= uprightView.height - 0.01, "\(view), \(uprightView), \(comment)")
-                #expect(leaning.grid.head + view.height <= leaning.most.height + 0.01, comment)
+                #expect(leaning.grid.head + leaning.grid.squares.height <= leaning.most.height + 0.01, comment)
             }
         }
     }
@@ -69,10 +67,11 @@ struct NameLeanTests {
                     let usual = alone.sideLean?.degrees ?? 0
                     for labels in [WholeGridLabels.names, [.titles, .names], [.icons, .names], [.titles, .icons, .names]] {
                         guard let grid = all[labels]?.grid else { continue }
-                        #expect(grid.lean?.degrees == NameLean.bestAtTop, "\(labels), \(comment)")
-                        if kind == "ordinary" || kind == "short" { #expect(usual == NameLean.bestAtSide, "\(comment)") }
+                        #expect(grid.lean?.degrees == NameLean.bestAtTop || kind.hasPrefix("long") && grid.square < 6, "\(labels), \(comment)")
+                        if (kind == "ordinary" || kind == "short") && alone.square > LabeledGridLayout.leastSquare { #expect(usual == NameLean.bestAtSide, "\(comment)") }
                         let degrees = grid.sideLean?.degrees ?? 0
-                        guard degrees != usual else { continue }
+                        // Squares smaller than is easy to hit leave each combination what it has room for.
+                        guard degrees != usual, grid.square >= LabeledGridLayout.leastSquare else { continue }
                         less.append("\(degrees) for \(usual), rows \(grid.row), \(labels.rawValue), \(comment)")
                         #expect(kind.hasPrefix("long") && grid.row < 32, "\(less.last ?? "")")
                     }
@@ -173,7 +172,7 @@ struct NameLeanTests {
             let grid = BoardTest.whole(one.request, Self.room(one.request), [.titles, .names]).grid
             let lean = try #require(grid.lean)
             #expect(lean.height == grid.names.top && lean.overhang <= grid.left, "inside the screen")
-            check(one.request.definition.categories[1].items, lean: lean, square: grid.square, fontSize: grid.fontSize, mostLines: 1, Comment(rawValue: one.comment))
+            check(one.request.definition.categories[1].items, lean: lean, square: grid.square, fontSize: grid.headSize, mostLines: 1, Comment(rawValue: one.comment))
         }
     }
 

@@ -26,14 +26,20 @@ extension WholeGridCorner {
         guard let shared = frames[.zoom], let choice = frames[.highlight] else { return [] }
         let freed = ofZoom.compactMap { frames[$0] }, empty = [Control.category, .crossOut].compactMap { frames[$0] }
         // What chooses the labels has the empty places beside it first. Zoom takes all three of its places with the empty
-        // ones beside them, or the most of the three where they make no rectangle. What it leaves goes to the labels too.
+        // ones beside them, or two of the three where they make no rectangle. What it leaves goes to the labels too.
         let labels = grown(choice, over: empty)
         let zoom = largest(of: freed + empty.filter { !holds(labels, $0) }) { rectangle in freed.allSatisfy { holds(rectangle, $0) } }
-            ?? largest(of: freed) { rectangle in freed.count { holds(rectangle, $0) } > 1 } ?? freed.first ?? shared
+            // Neighbors first, as the outer two only sometimes line up: Zoom stays put when the labels change.
+            ?? pair(freed, 0, 1) ?? pair(freed, 1, 2) ?? pair(freed, 0, 2) ?? freed.first ?? shared
         let rest = (freed + empty).filter { !holds(zoom, $0) && !holds(labels, $0) }
         return places.compactMap { place in
             place.control.held.map { Slot(control: $0, frame: $0 == .labels ? grown(labels, over: rest) : place.frame) }
         } + [Slot(control: .zoom, frame: zoom)] + sharing(shared)
+    }
+
+    /// Two of the places as one, where they make a rectangle.
+    private static func pair(_ places: [CGRect], _ one: Int, _ other: Int) -> CGRect? {
+        max(one, other) < places.count ? joined(places[one], places[other]) : nil
     }
 
     /// What taps do, Undo and Highlight in one frame: side by side where each is wide enough for a finger, or

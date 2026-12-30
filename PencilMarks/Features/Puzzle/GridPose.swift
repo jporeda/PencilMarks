@@ -9,22 +9,21 @@ struct GridPose {
     /// The squares go on past the edges of what shows, which one section draws as open sides.
     var openSides: Axis.Set = []
 
-    /// The whole grid, slid so that a square is at its top left.
+    /// The whole grid.
     /// - Parameters:
     ///   - bottom: Where the grid ends in the column of the puzzle's screen.
     ///   - width: The width of that column.
-    init(whole layout: LabeledGridLayout, view: CGSize, first: CGPoint, bottom: CGFloat, width: CGFloat, of definition: GridDefinition) {
+    init(whole layout: LabeledGridLayout, bottom: CGFloat, width: CGFloat, of definition: GridDefinition) {
         look = GridLook(layout, of: definition)
         moment = GridMoment()
         moment.square = CGSize(width: layout.square, height: layout.row)
         moment.titles = Bands(side: layout.titleBand, top: layout.titleBand)
         moment.names = layout.names
         moment.icons = Bands(side: layout.iconBand, top: layout.iconBand)
-        moment.view = view
-        moment.first = first
-        moment.origin = CGPoint(x: (width - layout.left - view.width) / 2, y: bottom - layout.head - view.height)
-        let slides = layout.squares.width > view.width + 1 || layout.squares.height > view.height + 1
-        moment.bleed = slides ? 0 : BoardSquares.bleed
+        moment.view = layout.squares
+        moment.first = .zero
+        moment.origin = CGPoint(x: (width - layout.left - layout.squares.width) / 2, y: bottom - layout.head - layout.squares.height)
+        moment.bleed = BoardSquares.bleed
         let icons: CGFloat = layout.labels.contains(.icons) ? 1 : 0
         moment.iconShares = Bands(side: icons, top: icons)
         moment.titleShare = layout.labels.contains(.titles) ? 1 : 0

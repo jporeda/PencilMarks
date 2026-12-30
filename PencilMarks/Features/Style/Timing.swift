@@ -20,14 +20,10 @@ enum Timing {
         static let gridMoves = 0.32
         /// The buttons glide to their new places.
         static let buttonsGlide = 0.32
-        /// The small map in the empty corner of a large grid goes to its new place.
-        static let mapMoves = 0.32
         /// With Reduce Motion: the old grid fades into the new one.
         static let gridFadesInstead = 0.15
         /// With Reduce Motion: the buttons fade in at their new places.
         static let buttonsFadeInstead = 0.2
-        /// With Reduce Motion: the small map fades in at its new place.
-        static let mapFadesInstead = 0.2
     }
 
     /// An angle of the names changes without a finger on the slider, as with Best. Under a finger all follows at once.
@@ -43,54 +39,20 @@ enum Timing {
         static let panelFades = 0.15
     }
 
-    /// A large grid that slides by itself to show something.
-    enum WholeGridSlides {
-        /// To the square that was just marked, if part of it was out of view.
-        static let toMarkedSquare = Animation.default
-        /// To the squares that Undo would change.
-        static let toUndo = Animation.default
-        /// To another section that was opened, by an arrow, by a clue or on the small map.
-        static let toOpenedSection = Animation.default
-        /// To the open section when it is tapped on the small map after it slid out of view.
-        static let backToOpenSection = Animation.default
-    }
-
     // MARK: Zoom
 
     /// The Zoom button is tapped, and the sections light up to choose one.
     enum ZoomStarts {
-        /// The sections light up, on a grid that is all in view.
+        /// The sections light up. The grid stays as it is.
         static let sectionsLightUp = 0.04
-        /// A large grid shrinks until every section is in view.
-        static let gridShrinks = 0.18
-        /// How long the sections of a large grid wait before they light up. Shorter than the shrinking, they
-        /// light up while the grid still moves.
-        static let sectionsWaitForGrid = 0.09
-        /// The sections of a large grid light up, after that wait.
-        static let sectionsLightUpAfterWait = 0.08
-        /// The small map of a large grid fades out.
-        static let mapFades = 0.32
-        /// With Reduce Motion: the old grid fades into the new one.
-        static let gridFadesInstead = 0.15
-        /// With Reduce Motion: the small map changes.
-        static let mapFadesInstead = 0.2
         /// How long a second tap in the same place is taken for a double tap, and does nothing.
         static let doubleTap = 0.35
     }
 
     /// Zoom waits for a section, and is canceled.
-    /// The grid and the sections' color go together: with other numbers they move apart.
     enum ZoomCanceled {
         /// The color of the sections fades out.
         static let sectionsFade = 0.08
-        /// A large grid grows back to its size.
-        static let gridGrowsBack = 0.32
-        /// The small map of a large grid fades in.
-        static let mapFades = 0.32
-        /// With Reduce Motion: the old grid fades into the new one.
-        static let gridFadesInstead = 0.15
-        /// With Reduce Motion: the small map changes.
-        static let mapFadesInstead = 0.2
         /// How long a second tap in the same place is taken for a double tap, and does nothing.
         static let doubleTap = 0.35
     }

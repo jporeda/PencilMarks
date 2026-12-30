@@ -3,7 +3,7 @@
 import SwiftUI
 
 /// Draws the grid under what takes its touches, in the place that the column leaves for it. By itself, so that
-/// sliding the squares redraws this and nothing around it.
+/// scrolling a section redraws this and nothing around it.
 struct GridStage: View {
     /// What is switched on beside the grid, in both views.
     struct Shows: Hashable {
@@ -12,7 +12,7 @@ struct GridStage: View {
         var sectionTitles: Bool
     }
 
-    /// What the picture moves for. Anything else, such as going to another section or sliding, shows at once.
+    /// What the picture moves for. Anything else, such as going to another section or scrolling it, shows at once.
     private struct Change: Equatable {
         var shown: GridEvent.Shown
         var angles: NameAngles
@@ -30,7 +30,6 @@ struct GridStage: View {
     /// What was chosen for the names' angles.
     let angles: NameAngles
     let choice: SectionChoice
-    let wholeScroll: WholeGridScroll
     let sectionScroll: BoardScrollState
     let touch: BoardTouch
     let nextUndo: UndoPreview
@@ -78,18 +77,6 @@ struct GridStage: View {
         case .corner, .stackedCorner, .row: controls
         case .strip: whole.button.height + gap + controls
         }
-        let layout = whole.grid(isChoosing: choice.isOn, of: definition), bottom = size.height - under
-        if layout != whole.grid { return GridPose(whole: layout, view: layout.squares, first: .zero, bottom: bottom, width: size.width, of: definition) }
-        let view = layout.view(in: whole.most), offset = wholeScroll.offset(in: layout, view: view)
-        return GridPose(whole: layout, view: view, first: CGPoint(x: offset.x / layout.square, y: offset.y / layout.row), bottom: bottom, width: size.width, of: definition)
-    }
-}
-
-extension WholeGridRoom {
-    /// The grid as it shows. While a section is chosen a grid that slides has every section in view, in the same room.
-    func grid(isChoosing: Bool, of definition: GridDefinition) -> LabeledGridLayout {
-        let view = grid.view(in: most)
-        guard isChoosing, grid.slides(in: view) else { return grid }
-        return .everySection(of: definition, page: CGSize(width: grid.left + view.width, height: grid.head + view.height), hasTitles: grid.labels.contains(.titles))
+        return GridPose(whole: whole.grid, bottom: size.height - under, width: size.width, of: definition)
     }
 }

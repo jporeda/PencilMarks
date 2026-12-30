@@ -83,6 +83,4 @@ enum Corner {
     static let sectionNames: CGFloat = 9
     /// The red line around a square that Undo would change.
     static let undoneSquare: CGFloat = 3
-    /// The small map in the empty corner of the whole grid.
-    static let cornerMap: CGFloat = 12
 }

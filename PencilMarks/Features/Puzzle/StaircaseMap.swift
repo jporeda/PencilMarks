@@ -1,5 +1,4 @@
-// A small picture of the grid's sections, and the map made of it that fills
-// the empty corner of a whole grid that slides.
+// A small picture of the grid's sections, for larger text.
 
 import SwiftUI
 
@@ -8,13 +7,6 @@ struct StaircaseBoxes {
     let definition: GridDefinition
     /// The size of one section's box.
     let box: CGSize
-
-    /// Boxes that fill a size.
-    init(definition: GridDefinition, filling size: CGSize) {
-        self.definition = definition
-        let count = CGFloat(max(1, definition.columnCategories.count))
-        box = CGSize(width: size.width / count, height: size.height / count)
-    }
 
     /// Square boxes, for a small picture.
     init(definition: GridDefinition, squaresIn size: CGSize) {
@@ -28,11 +20,6 @@ struct StaircaseBoxes {
               let column = definition.columnCategories.firstIndex(of: section.columnCategory) else { return nil }
         return CGRect(x: box.width * CGFloat(column), y: box.height * CGFloat(row), width: box.width, height: box.height)
     }
-
-    /// The section at a point, or nil in the picture's own empty corner.
-    func section(at point: CGPoint) -> GridBlock? {
-        definition.blocks.first { frame(of: $0)?.contains(point) == true }
-    }
 }
 
 /// The grid's sections as small boxes: the open one, if it is given, filled in, those with a
@@ -43,13 +30,10 @@ struct StaircasePicture: View {
     let open: GridBlock?
     let highlighted: Set<GridBlock>
     let crossing: Set<GridBlock>
-    /// Boxes as wide and high as there is room for, rather than square ones.
-    var fills = false
 
     var body: some View {
         Canvas { context, size in
-            let boxes = fills ? StaircaseBoxes(definition: definition, filling: size)
-                : StaircaseBoxes(definition: definition, squaresIn: size)
+            let boxes = StaircaseBoxes(definition: definition, squaresIn: size)
             for section in definition.blocks {
                 guard let frame = boxes.frame(of: section) else { continue }
                 let box = Path(roundedRect: frame.insetBy(dx: 2, dy: 2), cornerRadius: min(frame.width, frame.height) / 6)
@@ -71,48 +55,5 @@ struct StaircasePicture: View {
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// The map in the empty corner of a sliding grid, in the part of it most in
-/// view: tapping a section there goes to it.
-struct StaircaseCornerMap: View {
-    let session: GridPuzzleSession
-    let layout: LabeledGridLayout
-    /// How much of the squares shows, and how far they have slid.
-    let view: CGSize
-    let scroll: BoardScrollState
-    let onChoose: (GridBlock) -> Void
-    @Environment(\.areControlsOff) private var isOff
-
-    /// The space between the map and the sections beside it.
-    private static let clear = WholeGridCorner.clear
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            if let place = layout.mapFrame(at: scroll.offset, view: view) {
-                map.frame(width: max(0, place.width - Self.clear), height: max(0, place.height - Self.clear))
-                    .offset(x: place.minX + Self.clear, y: place.minY + Self.clear)
-            }
-        }
-    }
-
-    private var map: some View {
-        GeometryReader { proxy in
-            let definition = session.definition
-            StaircasePicture(definition: definition, open: nil, highlighted: session.highlightedSections,
-                             crossing: session.crossingSections, fills: true)
-                .contentShape(.rect)
-                .onTapGesture { point in
-                    let boxes = StaircaseBoxes(definition: definition, filling: proxy.size)
-                    if let section = boxes.section(at: point) { onChoose(section) }
-                }
-        }
-        .padding(8)
-        .background(isOff ? PageColor.offBack : PageColor.card, in: .rect(cornerRadius: Corner.cornerMap))
-        .saturation(isOff ? 0 : 1)
-        .allowsHitTesting(!isOff)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Map of the grid")
     }
 }

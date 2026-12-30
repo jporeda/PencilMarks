@@ -120,7 +120,9 @@ struct WholeGridButtonsTests {
                 let free = room.most.height - room.grid.head - room.grid.squares.height
                 #expect(free >= -0.5 && free < CGFloat(puzzle.definition.itemCount * room.grid.columns) / 3 + 1, "fills the height: \(free), \(comment)")
                 for step in 0..<room.grid.columns - 1 {
-                    let left = corner.size.width - part.width * CGFloat(step + 1)
+                    // The grid is in the middle of its room, and the corner goes on to the room's edge.
+                    let beside = (room.most.width - room.grid.left - room.grid.squares.width) / 2
+                    let left = corner.size.width - part.width * CGFloat(step + 1) - beside
                     for frame in corner.slots.map(\.frame) where frame.minY < part.height * CGFloat(step + 1) - 5 && frame.maxY > part.height * CGFloat(step) {
                         #expect(frame.minX >= left - 0.5, "on a section: \(comment)")
                     }
@@ -129,10 +131,10 @@ struct WholeGridButtonsTests {
         }
     }
 
-    /// The buttons go under the grid only where it slides.
-    @Test func aGridInViewHasItsButtonsInTheCorner() {
+    /// The buttons go under the grid only where long names leave small sections.
+    @Test func theButtonsAreInTheCorner() {
         Self.everyPuzzle { puzzle in
-            for (labels, room) in puzzle.rooms where room.grid.view(in: room.most) == room.grid.squares {
+            for (labels, room) in puzzle.rooms {
                 guard case .all = room.place else {
                     // The names of 20 letters can leave sections too small for buttons.
                     if puzzle.definition.categories[0].items.contains(where: { $0.count > 12 }) { continue }
@@ -205,7 +207,7 @@ struct WholeGridButtonsTests {
                 let buttons = WholeGridCorner.buttons(in: slots)
                 func frame(_ control: WholeGridCorner.Control, of all: [Slot]) -> CGRect { all.first { $0.control == control }?.frame ?? .null }
                 let zoom = frame(.zoom, of: buttons), filled = Set(slots.filter { zoom.insetBy(dx: -0.5, dy: -0.5).contains($0.frame) }.map(\.control))
-                #expect(filled.isSubset(of: [.clues, .matches, .notes, .category, .crossOut]) && filled.contains(.clues), comment)
+                #expect(filled.isSubset(of: [.clues, .matches, .notes, .category, .crossOut]) && filled.intersection([.clues, .matches, .notes]).count > 1, comment)
                 let area = slots.filter { filled.contains($0.control) }.reduce(0) { $0 + $1.frame.width * $1.frame.height }
                 #expect(area > zoom.width * zoom.height * 0.9, "more than its places and the gaps, \(comment)")
                 let isInCorner = if case .all = room.place { true } else { false }
@@ -319,10 +321,7 @@ struct WholeGridButtonsTests {
         let names = (1...items).map { "Name \($0)" }
         for (_, room) in Puzzle(categories, items, width: 375, names: names).rooms {
             #expect(Self.placed(room)?.slots.count == 10)
-            #expect(room.grid.square > 0 && room.grid.view(in: room.most).height > 0)
+            #expect(room.grid.square > 0 && room.grid.left + room.grid.squares.width <= room.most.width + 0.01)
         }
-        let every = LabeledGridLayout.everySection(of: BoardTest.definition(categories: categories, items: items, names: names),
-                                                   page: CGSize(width: 359, height: 480))
-        #expect(every.part.width > 0 && every.part.height > 0)
     }
 }

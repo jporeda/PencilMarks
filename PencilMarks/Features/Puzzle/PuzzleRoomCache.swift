@@ -40,12 +40,8 @@ final class PuzzleRoomCache {
     private var lastWhole: (request: PuzzleRoomRequest, rooms: [WholeGridLabels: WholeGridRoom])?
 
     /// The room for the whole grid with these labels. All combinations are kept, so that changing them is quick.
-    /// While a finger chooses the names' angles, only what shows is worked out where that is enough.
-    func wholeGrid(for request: PuzzleRoomRequest, labels: WholeGridLabels, followsFinger: Bool = false) -> WholeGridRoom {
-        if let lastWhole, let room = lastWhole.rooms[labels] {
-            if lastWhole.request == request { return room }
-            if followsFinger, let quick = room.leaning(for: request) { return quick }
-        }
+    func wholeGrid(for request: PuzzleRoomRequest, labels: WholeGridLabels) -> WholeGridRoom {
+        if let lastWhole, lastWhole.request == request, let room = lastWhole.rooms[labels] { return room }
         // How one section's names lean makes no difference to it.
         let rooms = WholeGridRoom.each(request: request, room: upright(for: request).room)
         lastWhole = (request, rooms)

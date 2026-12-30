@@ -12,7 +12,7 @@ struct WholeGridRoom: Equatable {
         case all(WholeGridCorner)
         /// In that corner by themselves, side by side or one over the other.
         case corner, stackedCorner
-        /// With all the other buttons under a grid that slides, or whose empty corner is too small.
+        /// With all the other buttons under a grid whose empty corner is too small.
         case panel(WholeGridPanel)
         /// In a row of their own, for larger text than two rows of four have room for.
         case strip
@@ -56,7 +56,7 @@ struct WholeGridRoom: Equatable {
         // An angle that was chosen is followed as far as each combination has room for it.
         if request.angles.side == nil { fitting.decideNames(height: alone.height) }
         // The largest sections first. Where the last ones leave too little for the buttons, those are under the grid.
-        let grids = all.map { fitting.layout($0, height: alone.height) }.filter { isWhole($0, in: alone) }
+        let grids = all.map { fitting.layout($0, height: alone.height) }
             .sorted { $0.part.width * $0.part.height > $1.part.width * $1.part.height }
         let corners = WholeGridCorner.sharing(grids.map { Self.room(beside: $0, in: alone) }, textScale: request.textScale)
         var rooms: [WholeGridLabels: WholeGridRoom] = [:]
@@ -65,16 +65,6 @@ struct WholeGridRoom: Equatable {
         }
         for labels in all where rooms[labels] == nil { rooms[labels] = fitting.under(labels, hasLabelsAtRight: !corners.isEmpty) }
         return rooms
-    }
-
-    /// The same room with names that lean by other angles, where the buttons are under a grid that slides and stay there.
-    /// Nil where they don't. The room can be a little higher or lower when all of it is worked out.
-    func leaning(for request: PuzzleRoomRequest) -> WholeGridRoom? {
-        guard case .panel = place else { return nil }
-        var room = self
-        room.grid = LabeledGridLayout(definition: request.definition, labels: grid.labels, page: most, textScale: request.textScale,
-                                      angles: request.angles, sideAngle: grid.sideLean?.degrees)
-        return Self.isWhole(room.grid, in: most) ? nil : room
     }
 
     /// Works out the sizes for one puzzle.
@@ -139,9 +129,9 @@ struct WholeGridRoom: Equatable {
                 // The largest clue whole, where the squares stay as high as they are wide.
                 // The same with all labels, so that the box keeps its height.
                 let grids = WholeGridLabels.combinations.map { layout($0, height: free - least) }
-                let whole = grids.filter { $0.left + $0.squares.width <= width + 0.5 && $0.leastHeight <= free - least }
+                let whole = grids.filter { $0.square >= LabeledGridLayout.leastSquare && $0.leastHeight <= free - least }
                 let wanted = request.clue > 0 ? request.clue : ClueBoxMetrics.usual
-                // A grid that slides anyway leaves the clue what it needs, up to a good third of the room.
+                // A grid with squares smaller than is easy to hit leaves the clue what it needs, up to a good third of the room.
                 let most = whole.count == grids.count ? free : free * 0.36
                 clue = max(least, min(wanted, most, free - (whole.map(\.leastHeight).max() ?? 0)))
             }
@@ -159,7 +149,7 @@ struct WholeGridRoom: Equatable {
             }
             // Larger text has no button for titles, so they always show.
             let labels = labels.union(.titles), whole = most(buttons: 0)
-            if let place = corner(of: layout(labels, height: whole.height), in: whole, button: button) { return sized(place, labels, whole) }
+            if let place = corner(of: layout(labels, height: whole.height), button: button) { return sized(place, labels, whole) }
             return sized(.strip, labels, most(buttons: button.height))
         }
 
@@ -168,7 +158,7 @@ struct WholeGridRoom: Equatable {
             let labels = labels.union(.titles)
             var most = most(buttons: largeRow), grid = layout(labels, height: most.height)
             // On a small phone the clue keeps one line, and scrolls.
-            if grid.view(in: most).height < grid.row * 3 {
+            if grid.row < LabeledGridLayout.leastSquare {
                 most = self.most(buttons: largeRow, more: clueLine)
                 grid = layout(labels, height: most.height)
             }
@@ -176,19 +166,13 @@ struct WholeGridRoom: Equatable {
         }
     }
 
-    /// The room that a grid wholly in view leaves for buttons.
+    /// The room that a grid leaves for buttons.
     private static func room(beside grid: LabeledGridLayout, in most: CGSize) -> WholeGridCorner.Room {
         .init(part: grid.part, columns: grid.columns, beside: max(0, (most.width - grid.left - grid.squares.width) / 2))
     }
 
-    /// Whether all of the grid is in view, so its empty corner stays put.
-    private static func isWhole(_ grid: LabeledGridLayout, in most: CGSize) -> Bool {
-        grid.view(in: most) == grid.squares
-    }
-
     /// How the buttons fit beside the last row's only section, or nil when they don't.
-    private static func corner(of grid: LabeledGridLayout, in most: CGSize, button: CGSize) -> Place? {
-        guard isWhole(grid, in: most) else { return nil }
+    private static func corner(of grid: LabeledGridLayout, button: CGSize) -> Place? {
         let empty = CGSize(width: grid.part.width * CGFloat(grid.columns - 1) - clear, height: grid.part.height - clear)
         if grid.columns > 2 {
             return empty.width >= button.width * 2 + between && empty.height >= button.height ? .corner : nil

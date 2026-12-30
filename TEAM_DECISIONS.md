@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-30, owner: "Don't have the scroll mode on puzzles with large numbers of categories. It should all fit on the screen. The zoom mode is designed for puzzles too large." Replaces the sliding grid, its map and the 15 pt least square of 2026-12-27. Lead: squares, icons and letters shrink as far as it takes. Names on top have their own size, smaller than at the side, as columns are narrower than rows are high. Rejected: leaving names out where they get tiny, since the person switched them on.
 - 2026-12-29, owner: A series' categories show "Category (x items)" and not what is in them. Lead: only while a series is being set up is "Ready" or "1 more needed" under it, as nothing else says what is missing for a puzzle.
 - 2026-12-29, owner: A property's value that doesn't fit on the line of its name gets the full width, with the name above it at the left. Lead: this goes for every place that shows or edits a value. On the category page the values are under the icon, so that the full width is the card's.
 - 2026-12-29, owner: Properties can be reordered, once for all items. Lead: dragging and Move Up were there but hidden, so "Change Order" on the Properties page opens a page with arrows and three lines, as for folders.

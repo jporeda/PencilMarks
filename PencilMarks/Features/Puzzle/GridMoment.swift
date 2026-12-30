@@ -33,7 +33,7 @@ struct GridMoment: Equatable {
     var tile: CGFloat = 20
     /// Which of the two looks that take turns shows, from the first at 0 to the second at 1.
     var turn: CGFloat = 0
-    /// How far the lines at the edge show past the squares, which they don't where the grid slides.
+    /// How far the lines at the edge show past the squares, which they don't where a section scrolls.
     var bleed: CGFloat = 0
 
     /// The room at the left of the squares, and above them.

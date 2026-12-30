@@ -1,5 +1,5 @@
-// Where the buttons are under a whole grid that slides, or that has very
-// small sections. Pure maths on measured words.
+// Where the buttons are under a whole grid whose sections are too small
+// for buttons in its corner. Pure maths on measured words.
 
 import CoreGraphics
 import UIKit

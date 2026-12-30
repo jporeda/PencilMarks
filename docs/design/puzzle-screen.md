@@ -99,7 +99,7 @@ else, with a slider for the top names (0 degrees is upright) and one for the sid
   other edge is kept, and one that wasn't gives way. Names that fit level over their columns have no angle: the slider is off and says "Level".
 - One pair of angles counts for both views of every puzzle and is remembered on the device. Each grid uses the nearest there is room for. "Best"
   forgets them, so later defaults reach those who chose none.
-- Meanwhile the names show, whatever is switched on. The grid can be slid and not marked, every other control is gray, and Back closes the
+- Meanwhile the names show, whatever is switched on. The grid can't be marked, every other control is gray, and Back closes the
   panel. VoiceOver changes an angle by 5 degrees.
 
 **When room is short,** in this order: the clue box gets smaller, the names shrink to 13 pt, the bars get
@@ -130,11 +130,10 @@ Tapping a name opens its category (section 8).
 - Undo (`UndoButton`) takes back one step: a mark, a slide, Clear Them or a restart. It is gray with nothing to take back.
   - It takes two taps. The first outlines in thick red (`PageColor.undo`) every square that would change, and changes none; the button is as red until the second,
     which takes the step back and ends the outline (`UndoPreview`). The next tap shows the step before. Two quick taps count as both.
-  - The first tap opens the section of the change. A whole grid that slides goes there only when the change is out of view, and nowhere for
-    a restart. The second tap moves nothing.
+  - The first tap opens the section of the change. A restart opens none. The second tap moves nothing.
   - In between every other control is gray and off, in its place and size, as while Zoom waits for a section. Names keep their color, to be read.
     A tap anywhere but on Undo, or a slide over the squares, cancels and does nothing else, and the second tap of a double tap there neither
-    (`HidesNextUndo`). Back leaves the puzzle. A change from another device ends it too. Sliding a large grid to look doesn't. There is no timer, and
+    (`HidesNextUndo`). Back leaves the puzzle. A change from another device ends it too. There is no timer, and
     it is never saved. Zoom and Undo never wait at the same time.
   - With VoiceOver a scrub cancels, "Undo canceled", and the squares can be read meanwhile but not marked.
   - The outlined squares are those of the step itself. Crosses that help fills in from a match aren't, though they go with it.
@@ -174,10 +173,11 @@ and marking works the same (`LabeledGrid`, `LabeledGridLayout`).
   changes at once. With Reduce Motion nothing moves; one picture fades into the next.
 - Names whose icons look the same get two letters in place of the icon (`IconLetters`).
 - Marking a square makes its section the open one.
-- When the squares would be too small to hit, the grid slides under names that stay, in whole squares only, and stops at the
-  edges of sections. The empty corner then has a map (`StaircaseCornerMap`); tapping a section there goes to it. It moves by itself
-  only when less than half of the open section is in view.
-- No section stands out on the grid or on the map, as nothing there depends on which one is open.
+- **All of the grid is always in view, however large the puzzle.** It never scrolls. Zoom is for puzzles whose squares are too small to hit here.
+  Squares are 14 pt wide or more where there is room, with names of 11 to 13 pt. In a larger puzzle everything shrinks to fit: names on top as far as
+  their columns are narrow, and names at the side less, as rows are higher. On a phone 402 pt wide, 6 categories of 8 have squares of 9 x 14 pt with
+  titles only, and 7 x 13 with names of 11.5 pt at the side and 5.5 on top.
+- No section stands out on the grid, as nothing there depends on which one is open.
 - **Buttons** stand in the staircase's empty corner (`WholeGridCorner`), so they cost no height. The corner is cut into one large place and nine
   smaller ones, arranged for ten buttons (`Control`). `WholeGridPlaces.swift` says which button is where now:
   - Zoom has the three places farthest from the thumb, with the empty place beside them, as one large button. With 5 and 6 categories they make no
@@ -188,10 +188,10 @@ and marking works the same (`LabeledGrid`, `LabeledGridLayout`).
     leaves with 5 and 6 categories (`WholeGridCorner.grown`). A tap on what is left empty does nothing.
   - What taps do and Highlight have words of their own size, down to 8 pt; where that doesn't fit there is only the symbol.
   - The switches move a little when they change the size of the grid, and more with long names. How the corner is cut is worked out for each puzzle, over all
-  eight combinations at once, so nothing changes places. When the grid slides or the corner is too small, the buttons are under the grid
-  (`WholeGridPanel`): two rows, with Zoom at the left of the upper one and Undo, Highlight and "Everything" as high as both at the right. Where only some combinations make a grid slide, or leave too small a corner, only those have the buttons there, with those three at the left.
+  eight combinations at once, so nothing changes places. When long names leave a corner that is too small, the buttons are under the grid
+  (`WholeGridPanel`): two rows, with Zoom at the left of the upper one and Undo, Highlight and "Everything" as high as both at the right. Where only some combinations leave too small a corner, only those have the buttons there, with those three at the left.
 
-On a phone 390 pt wide with titles only, Zoom is about 114 x 172 pt with 4 categories of 5, 85 x 127 with 5 of 5, and 151 x 44 under a grid of 6 categories of 8.
+On a phone 390 pt wide with titles only, Zoom is about 114 x 172 pt with 4 categories of 5, and 85 x 127 with 5 of 5.
 With 3 categories it is about 174 x 50, no larger than "Everything".
 - All the small buttons share one size of words (`SmallWords`).
 
@@ -200,7 +200,7 @@ With 3 categories it is about 174 x 50, no larger than "Everything".
   lights its two titles, and a tap opens it as one section.
 - Zoom is solid blue meanwhile, with "Tap a section" and Cancel, in the largest letters its shape has room for (`ZoomWords`). Every other control is gray, in its place and size, with Help and More
   too. A tap on any of them, on Zoom, on a name or on the clue only ends the choosing. Back leaves the puzzle. It is never saved.
-- The sections light up at once, within 0.05 seconds of the tap. A grid that slides shrinks to show every section, and they light up within 0.2. After Cancel it grows back to where it was.
+- The sections light up at once, within 0.05 seconds of the tap. The grid stays as it is.
 - A tap up to 13 pt beside a section counts as that section, except on a control or a name. Farther off, the sections blink. A drag of more than
   8 pt opens nothing.
 - The second tap of a double tap does nothing after the choosing began or ended (`DoubleTapShield`): it is taken only where the first

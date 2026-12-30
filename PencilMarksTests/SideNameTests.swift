@@ -20,15 +20,14 @@ struct SideNameTests {
             // Leaning names have tests of their own.
             guard grid.sideLines > 1, grid.sideLean == nil else { continue }
             #expect(lines.contains { $0.count == 2 }, comment)
-            // The same puzzle with every name on one line has narrower squares, or would slide.
+            // The same puzzle with every name on one line has narrower squares, or has smaller letters.
             let joined = one.names.map { $0.replacingOccurrences(of: " ", with: ".") }
             var request = one.request
             request.definition = BoardTest.definition(categories: request.definition.categories.count, items: request.definition.itemCount, names: joined)
             let plain = BoardTest.whole(request, Self.room(one), [.titles, .names]).grid
-            let slides = plain.left + plain.squares.width > request.size.width
             // Two names are plainly farther apart than the lines of one, unless the squares are much wider for it.
             let isClear = grid.row >= text.lineHeight * 2 + NameLean.between && grid.fontSize >= plain.fontSize
-            #expect(slides || grid.square >= plain.square + (isClear ? LabeledGridLayout.leastGain : plain.square * 0.1), comment)
+            #expect(plain.fontSize < grid.fontSize || grid.square >= plain.square + (isClear ? LabeledGridLayout.leastGain : plain.square * 0.1), comment)
             #expect(grid.row >= text.lineHeight * 2, comment)
         }
     }

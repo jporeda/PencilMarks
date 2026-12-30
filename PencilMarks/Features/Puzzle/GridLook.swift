@@ -36,7 +36,7 @@ struct GridLook: Equatable {
             ?? .level(CGSize(width: layout.names.side, height: layout.row), letters: layout.fontSize, lines: layout.sideLines)
         for category in definition.rowCategories { self.side[category] = side }
         if let lean = layout.lean {
-            for category in definition.columnCategories { top[category] = .leaning(lean, letters: layout.fontSize, lines: 1, leastScale: 0.5) }
+            for category in definition.columnCategories { top[category] = .leaning(lean, letters: layout.headSize, lines: 1, leastScale: 0.5) }
         }
     }
 

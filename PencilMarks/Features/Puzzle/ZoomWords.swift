@@ -18,7 +18,7 @@ struct ZoomWords: Equatable {
     /// The space between the button's edge and what is on it.
     static let around: CGFloat = 3
     private static let largest: CGFloat = 20
-    private static let least: CGFloat = 9
+    private static let least: CGFloat = 8
     private static let largestCancel: CGFloat = 15
 
     /// The space between the words and Cancel.

@@ -65,7 +65,7 @@ struct PuzzleSeed: Encodable {
         return seed
     }
 
-    /// Six categories of eight, whose whole grid is larger than the screen.
+    /// Six categories of eight, the largest puzzle, whose whole grid has the smallest squares.
     static func large() -> PuzzleSeed {
         var seed = garden()
         seed.clues = []
