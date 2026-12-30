@@ -400,8 +400,8 @@ and `+Check`. The rules and all wording are in `Core/`.
   `place.clueID` is nil once all are done. All Clues lists every clue, and one
   tapped there shows above the grid even if it is done.
 - **Category page.** `CategoryPage` shows one category's items with the values the
-  series has for them (`CategoryFacts`). A name beside a grid opens it, with that name
-  on top and the others in the puzzle's order. With titles only on the whole grid, a title does, without one on top. Return is
+  series has for them (`CategoryFacts`). A name beside a grid opens it. The
+  items are always in the puzzle's order, and a page that scrolls opens at that name. With titles only on the whole grid, a title opens it. Return is
   between the arrows to the other categories.
   The items share the page's height, in the largest size whose words stay on one line. Only the pencil on a card opens `PuzzleItemBox`.
   `NamePage`, with a name's clues, opens from All Clues.

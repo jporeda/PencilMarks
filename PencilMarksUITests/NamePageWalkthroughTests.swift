@@ -66,14 +66,15 @@ final class NamePageWalkthroughTests: XCTestCase {
         XCTAssertTrue(driver.app.buttons["Return"].isHittable)
     }
 
-    /// A name beside the grid opens its category with that name on top. The arrows beside Return go round the others.
-    func testANameOpensItsCategoryWithItOnTop() throws {
+    /// A name beside the grid opens its category in the grid's order, with that name in view. The arrows beside Return go round the others.
+    func testANameOpensItsCategoryInTheGridsOrder() throws {
         let driver = try AppDriver.open(.manorWithProperties()), app = driver.app
-        let people = ["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery"], tapped = ["Cy", "Ada", "Ben", "Dot", "Alexandra Montgomery"]
+        let people = ["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery"]
         driver.tap("Cy")
         driver.checkSays("1 of 4")
         driver.checkSays("34")
-        XCTAssertEqual(driver.cards(people), tapped)
+        XCTAssertEqual(driver.cards(people), people)
+        XCTAssertTrue(app.buttons["Edit Cy"].isHittable)
         let names = ["Previous Category", "Return", "Next Category"], places = names.map { app.buttons[$0].frame }
         for (left, right) in zip(places, places.dropFirst()) {
             XCTAssertEqual(left.midY, right.midY, accuracy: 1, "in one row")
@@ -89,7 +90,7 @@ final class NamePageWalkthroughTests: XCTestCase {
         XCTAssertGreaterThan(pencils[4].minY - pencils[0].minY, app.frame.height * 0.5)
         XCTAssertLessThan(pencils[4].maxY, places[0].minY)
         driver.tap("Previous Category")
-        XCTAssertEqual(driver.cards(people), tapped, "the tapped one is still on top")
+        XCTAssertEqual(driver.cards(people), people)
         driver.tap("Previous Category")
         driver.checkSays("4 of 4")
         XCTAssertEqual(names.map { app.buttons[$0].frame }, places, "no button moves")
@@ -98,13 +99,14 @@ final class NamePageWalkthroughTests: XCTestCase {
         driver.showLabels("Titles", "Names")
         driver.tap("Lantern")
         driver.checkSays("3 of 4")
-        XCTAssertEqual(driver.cards(["Map", "Key", "Lantern", "Teapot", "Bell"]), ["Lantern", "Map", "Key", "Teapot", "Bell"])
+        XCTAssertEqual(driver.cards(["Map", "Key", "Lantern", "Teapot", "Bell"]), ["Map", "Key", "Lantern", "Teapot", "Bell"])
+        XCTAssertTrue(app.buttons["Edit Lantern"].isHittable)
         driver.tap("Return")
         XCTAssertTrue(driver.square("Ada, Library").isHittable)
     }
 
     /// Names over the columns lean to the left, and take taps along all of their lean. So the end of one over its
-    /// own column and the end over the names at the side both open its category with it on top.
+    /// own column and the end over the names at the side both open its category with it in view.
     func testALeaningNameTakesTapsAlongItsLean() throws {
         var seed = PuzzleSeed.manor()
         seed.categories[1].items[4] = "Conservatory"
@@ -118,7 +120,8 @@ final class NamePageWalkthroughTests: XCTestCase {
                     .withOffset(CGVector(dx: below.midX - up * tan(.pi / 6), dy: below.minY - up)).tap()
                 XCTAssertTrue(app.buttons["Edit \(name)"].waitForExistence(timeout: 10), "\(name), \(up) points up")
                 let category = seed.categories.first { $0.items.contains(name) }?.items ?? []
-                XCTAssertEqual(driver.cards(category).first, name, "\(up) points up")
+                XCTAssertEqual(driver.cards(category), category, "\(up) points up")
+                XCTAssertTrue(app.buttons["Edit \(name)"].isHittable, "\(name), \(up) points up")
                 driver.tap("Return")
             }
         }
@@ -144,7 +147,7 @@ final class NamePageWalkthroughTests: XCTestCase {
             for out in [CGFloat(6), frame.width - 8] {
                 app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: square.minX - out, dy: square.midY - out * slope)).tap()
                 XCTAssertTrue(app.buttons["Edit \(name)"].waitForExistence(timeout: 10), "\(name), \(out) points out")
-                XCTAssertEqual(driver.cards(["Ada", "Ben", "Cy", "Dot", "Alexandra Montgomery"]).first, name, "\(out) points out")
+                XCTAssertTrue(app.buttons["Edit \(name)"].isHittable, "\(name), \(out) points out")
                 driver.tap("Return")
             }
         }

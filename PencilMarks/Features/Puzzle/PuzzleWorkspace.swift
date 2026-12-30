@@ -225,7 +225,7 @@ struct PuzzleWorkspace: View {
                 WholeGridRow(session: session, labels: $labels, onZoom: { showSection(.withLargeText) }).disabled(areControlsOff)
             }
             LabeledGrid(session: session, layout: whole.grid, room: whole.most, touch: touch, slide: wholeScroll, isChoosing: choice.isOn,
-                        nextUndo: nextUndo, onName: open, onTitle: { page = .category($0, first: nil) })
+                        nextUndo: nextUndo, onName: open, onTitle: { page = .category($0, item: nil) })
                 .overlay {
                     if choice.isOn {
                         SectionChooser(session: session, layout: whole.grid(isChoosing: true, of: session.definition), choice: choice, onOpen: zoom,
@@ -260,7 +260,7 @@ struct PuzzleWorkspace: View {
     }
 
     /// Opens a name's category, with the name on top.
-    private func open(_ item: ItemRef) { page = .category(item.category, first: item.item) }
+    private func open(_ item: ItemRef) { page = .category(item.category, item: item.item) }
 
     /// Leaves the whole grid for a section that was chosen.
     private func zoom(to section: GridBlock) {

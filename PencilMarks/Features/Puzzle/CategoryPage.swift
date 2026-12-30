@@ -3,14 +3,14 @@
 
 import SwiftUI
 
-/// Opens from a name beside the grid, which is then first in its category, or from the category's title.
-/// The others follow in the puzzle's order.
+/// Opens from a name beside the grid, which is then in view, or from the category's title.
+/// The items are always in the order they have on the grid.
 struct CategoryPage: View {
     let session: GridPuzzleSession
     /// The category the page opens at.
     let category: Int
     /// The item of it that was tapped, if one was.
-    let first: Int?
+    let item: Int?
     /// Opens an item to change it.
     let onEdit: (ItemRef) -> Void
     let onClose: () -> Void
@@ -20,11 +20,13 @@ struct CategoryPage: View {
     @ScaledMetric private var wordSize: CGFloat = 17
     @State private var series: PuzzleSeries?
     @State private var isUnreadable = false
+    /// The items wait for the series, whose values make them higher, so that the page scrolls to the right place.
+    @State private var isLoaded = false
 
-    init(session: GridPuzzleSession, category: Int, first: Int?, onEdit: @escaping (ItemRef) -> Void, onClose: @escaping () -> Void) {
+    init(session: GridPuzzleSession, category: Int, item: Int?, onEdit: @escaping (ItemRef) -> Void, onClose: @escaping () -> Void) {
         self.session = session
         self.category = category
-        self.first = first
+        self.item = item
         self.onEdit = onEdit
         self.onClose = onClose
         _index = State(initialValue: category)
@@ -38,15 +40,19 @@ struct CategoryPage: View {
             CategoryHeading(categories: categories, index: index)
             // The largest words that stay on one line and fit without scrolling;
             // then the usual size, which wraps, and scrolls when it must.
-            ViewThatFits(in: [.horizontal, .vertical]) {
-                ForEach(Self.scales, id: \.self) { items(of: category, scale: $0) }
-                ViewThatFits(in: .vertical) {
-                    items(of: category, scale: 1)
-                    ScrollView { items(of: category, scale: 1) }.scrollIndicatorsFlash(onAppear: true)
+            Group {
+                if isLoaded {
+                    ViewThatFits(in: [.horizontal, .vertical]) {
+                        ForEach(Self.scales, id: \.self) { items(of: category, scale: $0) }
+                        ViewThatFits(in: .vertical) {
+                            items(of: category, scale: 1)
+                            scrollingItems(of: category)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Every category starts at its first item.
+            // Every category starts at its first item, or where the tapped one shows.
             .id(index)
             if let note = note(for: category) {
                 Text(note).quietText().fixedSize(horizontal: false, vertical: true)
@@ -67,12 +73,23 @@ struct CategoryPage: View {
     /// How much larger than usual the words can be, largest first.
     private static let scales: [CGFloat] = [1.8, 1.6, 1.45, 1.3, 1.15]
 
+    /// The items when they don't fit, with the tapped one's name as near the middle as the ends of the list allow.
+    private func scrollingItems(of category: PuzzleCategory) -> some View {
+        ScrollViewReader { scroller in
+            ScrollView { items(of: category, scale: 1) }
+                .scrollIndicatorsFlash(onAppear: true)
+                .onAppear {
+                    if let item, index == self.category { scroller.scrollTo(ItemRef(category: index, item: item), anchor: .center) }
+                }
+        }
+    }
+
     /// The items of a category, sharing all the height there is.
     private func items(of category: PuzzleCategory, scale: CGFloat) -> some View {
         let facts = CategoryFacts.list(of: category, in: session.list(ofCategory: index, in: series), puzzleFrom: session.record.createdAt)
         let icons = LetterColors.icons(for: session.definition, known: session.icons(in: series))
         return VStack(spacing: 8) {
-            ForEach(CategoryFacts.order(count: facts.count, first: index == self.category ? first : nil), id: \.self) { item in
+            ForEach(facts.indices, id: \.self) { item in
                 let ref = ItemRef(category: index, item: item)
                 card(facts[item], of: ref, icon: icons[ref] ?? .suggested(for: facts[item].item), scale: scale)
             }
@@ -87,6 +104,7 @@ struct CategoryPage: View {
             ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: Corner.categoryIcon * scale).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(facts.item).font(.system(size: size, weight: .semibold)).fixedSize(horizontal: false, vertical: true).frame(minHeight: side)
+                    .id(item)
                 ForEach(facts.values, id: \.self) { value in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(value.name).foregroundStyle(PageColor.quietText)
@@ -136,5 +154,6 @@ struct CategoryPage: View {
 
     private func load() {
         do { series = try session.readSeries() } catch { isUnreadable = true }
+        isLoaded = true
     }
 }

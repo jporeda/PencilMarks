@@ -68,13 +68,6 @@ struct SectionTitlesTests {
 struct CategoryFactsTests {
     private func category(_ name: String, _ items: [String] = ["Ada", "Ben"]) -> PuzzleCategory { PuzzleCategory(name: name, items: items) }
 
-    @Test func theTappedItemIsFirstAndTheOthersKeepTheirOrder() {
-        #expect(CategoryFacts.order(count: 5, first: 2) == [2, 0, 1, 3, 4])
-        #expect(CategoryFacts.order(count: 5, first: 0) == [0, 1, 2, 3, 4])
-        #expect(CategoryFacts.order(count: 5, first: nil) == [0, 1, 2, 3, 4], "another category")
-        #expect(CategoryFacts.order(count: 3, first: 7) == [0, 1, 2], "an item that is gone")
-    }
-
     @Test func onlyWhatIsFilledInShows() throws {
         var list = SeriesList(name: "People", items: ["Ada", "Ben"])
         let age = try list.addProperty("Age"), eyes = try list.addProperty("Eye color")

@@ -25,10 +25,4 @@ struct CategoryFacts: Hashable, Sendable {
             })
         }
     }
-
-    /// The order a category's items show in: `first` on top, if there is one, then the others as in the puzzle.
-    static func order(count: Int, first: Int?) -> [Int] {
-        let first = first.flatMap { (0..<count).contains($0) ? $0 : nil }
-        return (first.map { [$0] } ?? []) + (0..<count).filter { $0 != first }
-    }
 }

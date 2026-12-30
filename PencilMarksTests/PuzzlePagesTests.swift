@@ -81,7 +81,7 @@ struct PuzzlePagesHostedTests {
             AnyView(AllCluesPage(session: session, tab: .notes, onEdit: { _, _ in }, onClose: {})),
             AnyView(NamePage(session: session, item: item, backTitle: "All Clues", onEdit: { _ in }, onClose: {}, onRead: {})),
             AnyView(ClueDetailPage(session: session, clueID: id, onClose: {}, onOpenAllClues: { _ in })),
-            AnyView(CategoryPage(session: session, category: 0, first: 0, onEdit: { _ in }, onClose: {})),
+            AnyView(CategoryPage(session: session, category: 0, item: 0, onEdit: { _ in }, onClose: {})),
             AnyView(MatchesPage(session: session, onClose: {})),
             AnyView(PuzzleItemBox(session: session, request: PuzzleItemRequest(item: item)) {})
         ]
@@ -94,6 +94,29 @@ struct PuzzlePagesHostedTests {
             window.isHidden = true
         }
         #expect(session.clues.count == clueCount, "showing a page changes nothing")
+    }
+
+    /// With more items than fit, the category page opens where the tapped one shows.
+    @Test func aCategoryOpensScrolledToTheTappedItem() async throws {
+        let session = try session()
+        func scrolled(to item: Int?) async throws -> CGFloat {
+            let page = CategoryPage(session: session, category: 0, item: item, onEdit: { _ in }, onClose: {})
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 568))
+            window.rootViewController = UIHostingController(rootView: page.dynamicTypeSize(.accessibility5))
+            window.isHidden = false
+            defer { window.isHidden = true }
+            for _ in 0..<20 {
+                window.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            func scrollView(in view: UIView) -> UIScrollView? {
+                (view as? UIScrollView) ?? view.subviews.lazy.compactMap(scrollView).first
+            }
+            return try #require(window.rootViewController?.view.flatMap(scrollView)).contentOffset.y
+        }
+        let top = try await scrolled(to: nil), first = try await scrolled(to: 0), last = try await scrolled(to: 2)
+        #expect(abs(first - top) < 1)
+        #expect(last > top + 50)
     }
 
     @Test func aPageNamesItsLongTitleInFull() {

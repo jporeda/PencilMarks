@@ -227,7 +227,8 @@ second, with Cancel; a check that failed; and, on the whole grid, the two names 
 
 **Category** (`CategoryPage`)
 - With titles only on the whole grid, a category's title opens it, in the usual order. All of the band beside its sections takes the tap.
-- Opens from a name or icon beside a grid. That item is on top, then the others in the puzzle's order; it is still on top after going round.
+- Opens from a name or icon beside a grid. The items are always in the grid's order. When they don't all fit, the page opens
+  scrolled to that item, its name near the middle, and does so again after going round.
 - One category at a time, with "1 of 3" and buttons for the previous and next, going round.
 - The items share the height, in the largest words that stay on one line, with their values. It scrolls only when the usual size doesn't fit.
 - Only the pencil of an item opens the item box. It has 44 pt and makes no card higher.
