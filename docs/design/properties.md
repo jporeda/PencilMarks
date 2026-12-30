@@ -49,7 +49,8 @@ Title "Properties", with Cancel and Save. From top to bottom:
   suggestions. Return and Add keep the cursor there for the next name. A pasted list adds each name. A problem shows under the field.
 - Then a row per property: its name and "3 of 8 filled in". A tap opens its page (section 4).
 - Swipe left: Archive, without a question. Press and hold: Move Up, Move Down, Archive. Rows can also be dragged.
-- With two or more, "Combine Two Properties" is the last row (section 3a).
+- With two or more, "Change Order" opens `PropertyOrderPage`: each property with arrows up and down and three lines to drag. The order is the
+  category's, so every item follows it. "Combine Two Properties" is the last row (section 3a).
 - Under it: "You can put the unit in the name, such as Height (cm)."
 
 **"Archived"**, when there are any: each with "Bring Back" and "Delete Forever". The second asks first, since the values go too.
@@ -92,7 +93,9 @@ Title "Property"; the name itself is in the page, where it can wrap.
 ## 5. The value row (`ValueRow`)
 
 One component for the property's page, the fill box and the item box: a label and a text box, and nothing else.
-- They share a line when the label fits in 40 % of the width (`LabelAndBox`); otherwise the label is above.
+- They share a line when the label fits in 40 % of the width and the value in one line of the rest (`LabelAndBox`); otherwise the label is
+  above, at the left, and the box has the whole width.
+- Where a value is only read (`NameAndValue`), it is at the right end of the property's line, or under it from the left when they don't fit.
 - The box wraps, with the prompt "Not filled in". It has no button to clear it: that is what the keyboard is for.
 - The number keyboard comes up when the name starts with Age, Height, Weight or Year (`usesNumbers`). Any text is accepted either way.
 - The row being typed in is brought into view above the keyboard.

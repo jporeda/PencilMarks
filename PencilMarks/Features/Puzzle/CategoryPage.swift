@@ -100,31 +100,30 @@ struct CategoryPage: View {
 
     private func card(_ facts: CategoryFacts, of item: ItemRef, icon: ItemIcon, scale: CGFloat) -> some View {
         let size = wordSize * scale, side = iconSide * scale
-        let words = HStack(alignment: .top, spacing: 12) {
-            ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: Corner.categoryIcon * scale).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+        let words = VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 12) {
+                ItemIconTile(icon: icon, name: facts.item, fontSize: 20 * scale, side: side, corner: Corner.categoryIcon * scale).accessibilityHidden(true)
                 Text(facts.item).font(.system(size: size, weight: .semibold)).fixedSize(horizontal: false, vertical: true).frame(minHeight: side)
                     .id(item)
-                ForEach(facts.values, id: \.self) { value in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(value.name).foregroundStyle(PageColor.quietText)
-                        Text(value.value).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .font(.system(size: size))
-                    .fixedSize(horizontal: false, vertical: true)
-                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.trailing, Self.pencil - Self.padding)
+            // Under the icon and the pencil too, so that a value has the card's whole width.
+            ForEach(facts.values, id: \.self) { value in
+                NameAndValue(name: Text(value.name).foregroundStyle(PageColor.quietText), value: Text(value.value))
+                    .font(.system(size: size))
+            }
         }
-        .padding([.vertical, .leading], Self.padding)
+        .padding(Self.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        return HStack(alignment: .top, spacing: 0) {
-            words
-            editButton(item, name: facts.item, height: side + Self.padding * 2)
-        }
-        .frame(maxHeight: .infinity)
-        .foregroundStyle(Color.primary)
-        .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
+        return words
+            .overlay(alignment: .topTrailing) {
+                // It ends over the first value, or takes the space under a card's only line.
+                editButton(item, name: facts.item, height: side + Self.padding * (facts.values.isEmpty ? 2 : 1))
+            }
+            .frame(maxHeight: .infinity)
+            .foregroundStyle(Color.primary)
+            .background(PageColor.card, in: .rect(cornerRadius: Corner.card))
     }
 
     /// The pencil at a card's right end, as high as its first line with the space around it, so the card is no higher for it.

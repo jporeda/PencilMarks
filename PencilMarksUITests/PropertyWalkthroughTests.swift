@@ -102,6 +102,27 @@ final class PropertyWalkthroughTests: XCTestCase {
         driver.value(of: "Cy", is: "1 of 3 filled in")
     }
 
+    /// The order is changed once for the category, and an item's box follows it.
+    func testPropertiesArePutInAnotherOrder() throws {
+        let driver = try openPeople(), app = driver.app
+        driver.tap("Manage Category Properties")
+        driver.tap("Change Order")
+        XCTAssertTrue(app.buttons["Move Eye color up"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Move Eye color up"].isEnabled, "it is the first")
+        driver.tap("Move Age up")
+        driver.tap("Move Age up")
+        XCTAssertFalse(app.buttons["Move Age up"].isEnabled)
+        app.navigationBars.buttons.firstMatch.tap()
+        driver.tap("Save")
+        for name in ["Ada", "Ben"] {
+            driver.tap(name)
+            let age = driver.fields("Age for \(name)").firstMatch
+            XCTAssertTrue(age.waitForExistence(timeout: 10))
+            XCTAssertLessThan(age.frame.minY, driver.fields("Eye color for \(name)").firstMatch.frame.minY, name)
+            driver.tap("Return")
+        }
+    }
+
     /// Two properties become one, with a choice where both are filled in, and Undo takes them apart.
     func testTwoPropertiesAreCombined() throws {
         let driver = try openPeople()

@@ -36,7 +36,7 @@ struct ValueRow: View {
     }
 
     var body: some View {
-        LabelAndBox(isStacked: typeSize.isAccessibilitySize) {
+        LabelAndBox(isStacked: typeSize.isAccessibilitySize, valueWidth: valueWidth) {
             Text(label)
                 .fontWeight(.medium)
                 .fixedSize(horizontal: false, vertical: true)
@@ -54,9 +54,19 @@ struct ValueRow: View {
                         text: typedText, submitLabel: submitLabel, onReturn: onReturn)
         .keyboardType(property.usesNumbers ? .numbersAndPunctuation : .default)
         .focused(focus, equals: focusID)
-        .padding(10)
+        .padding(Self.padding)
         .frame(minHeight: 44)
         .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
+    }
+
+    /// The space around the words in the box.
+    private static let padding: CGFloat = 10
+
+    /// What the box needs for the value on one line, with room for the cursor.
+    private var valueWidth: CGFloat {
+        guard !text.isEmpty else { return 0 }
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: .init(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))
+        return (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + Self.padding * 2 + 4
     }
 
     // MARK: Changes
@@ -78,10 +88,12 @@ extension ItemProperty {
 }
 
 /// A label and a box beside it, which starts at the same place in every
-/// row; or the label above the box, when it doesn't fit in its part.
+/// row; or the label above the box, when it or the value doesn't fit in its part.
 struct LabelAndBox: Layout {
     /// Always one above the other, at the largest text sizes.
     let isStacked: Bool
+    /// The width of the box that shows its value on one line.
+    var valueWidth: CGFloat = 0
     private static let share: CGFloat = 0.4
     private static let gap: CGFloat = 8
 
@@ -106,6 +118,7 @@ struct LabelAndBox: Layout {
 
     private func isBeside(_ subviews: Subviews, width: CGFloat) -> Bool {
         !isStacked && subviews[0].sizeThatFits(.unspecified).width <= width * Self.share
+            && valueWidth <= width * (1 - Self.share) - Self.gap
     }
 
     private func sizes(_ subviews: Subviews, width: CGFloat) -> (label: CGSize, box: CGSize) {

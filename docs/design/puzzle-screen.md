@@ -231,6 +231,7 @@ second, with Cancel; a check that failed; and, on the whole grid, the two names 
   scrolled to that item, its name near the middle, and does so again after going round.
 - One category at a time, with "1 of 3" and buttons for the previous and next, going round.
 - The items share the height, in the largest words that stay on one line, with their values. It scrolls only when the usual size doesn't fit.
+  Values are under the icon and name, across the whole card. One that doesn't fit beside its property is under it, from the left.
 - Only the pencil of an item opens the item box. It has 44 pt and makes no card higher.
 
 **Matches** (`MatchesPage`), from Matches in both views

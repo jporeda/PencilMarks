@@ -16,6 +16,7 @@ struct PropertiesPage: View {
     @State private var entry = AddingEntry()
     @State private var opened: ItemProperty?
     @State private var isCombining = false
+    @State private var isOrdering = false
     @State private var failure: String?
     @AppStorage(SavedSetting.removedSuggestions) private var removed = RemovedSuggestions()
     /// The suggestions just removed, for Undo.
@@ -48,6 +49,7 @@ struct PropertiesPage: View {
         .navigationDestination(item: $opened) { property in
             PropertyPage(editor: editor, property: property) { opened = nil }
         }
+        .navigationDestination(isPresented: $isOrdering) { PropertyOrderPage(editor: editor) }
         .navigationDestination(isPresented: $isCombining) {
             if let list = editor.list {
                 CombinePropertiesPage(list: list, onCombine: combine) { isCombining = false }
@@ -100,6 +102,10 @@ struct PropertiesPage: View {
                 move(from: from, to: place > from ? place - 1 : place)
             }
             if list.properties.count > 1 {
+                Button("Change Order", systemImage: "arrow.up.arrow.down") {
+                    isTyping = false
+                    isOrdering = true
+                }
                 Button("Combine Two Properties", systemImage: "arrow.triangle.merge") {
                     isTyping = false
                     isCombining = true

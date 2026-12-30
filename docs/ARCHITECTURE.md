@@ -140,7 +140,8 @@ rather than deleted (`ArchivedProperty`): its values stay in the
 `SeriesList`, and puzzles made before the archiving still show them
 (`SeriesList.archivedProperties(for:inPuzzleFrom:)`). The category sheet opens
 `PropertiesPage`, and that a `PropertyPage` for each property, with every
-item. `ValueRow` is the one place a value is typed.
+item. `ValueRow` is the one place a value is typed, and `NameAndValue` how one is shown to read.
+`PropertyOrderPage` sets the order, which is that of the `SeriesList` and so the same for every item.
 `PropertyFillBox` fills in one item, or several in turn (`FillWalk`) right
 after they were added. All of them save each change at once through
 `ListEditor`; only `ItemPopup` keeps its changes until one of its buttons, or

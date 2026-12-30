@@ -130,7 +130,7 @@ struct NamePage: View {
             .foregroundStyle(value == nil ? PageColor.quietText : Color.primary)
         return Button { onEdit(property.id) } label: {
             HStack(spacing: 12) {
-                nameAndValue(property.name, words)
+                NameAndValue(name: Text(property.name), value: words)
                 Image(systemName: "pencil").foregroundStyle(PageColor.link)
             }
             .modifier(PropertyRowFrame())
@@ -146,29 +146,11 @@ struct NamePage: View {
 
     /// One archived since the puzzle was made: to read, not to change.
     private func archivedRow(_ property: ItemProperty, value: String) -> some View {
-        nameAndValue("\(property.name) (archived)", Text(value))
+        NameAndValue(name: Text("\(property.name) (archived)"), value: Text(value))
             .modifier(PropertyRowFrame())
             .accessibilityElement(children: .combine)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.scrolled)).midY
             } action: { rowMiddles[property.id] = $0 }
-    }
-
-    /// Side by side, or one above the other when they don't fit.
-    private func nameAndValue(_ name: String, _ value: Text) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                Text(name).fixedSize()
-                Spacer(minLength: 0)
-                value.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                value
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
     }
 
     private func load() {

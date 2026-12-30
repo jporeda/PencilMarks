@@ -77,4 +77,16 @@ struct CategoryFactsTests {
         #expect(facts.map(\.values) == [[], [CategoryFacts.Value(name: "Age", value: "34")], []])
         #expect(eyes.name == "Eye color")
     }
+
+    @Test func everyItemShowsItsValuesInTheOrderOfTheCategory() throws {
+        var list = SeriesList(name: "People", items: ["Ada", "Ben"])
+        for name in ["Age", "Eye color", "Hobby"] {
+            let property = try list.addProperty(name)
+            for item in list.items { try list.setValue("\(name) of \(item)", of: property.id, for: item) }
+        }
+        try list.moveProperty(from: 2, to: 0)
+        let facts = CategoryFacts.list(of: category("People"), in: list, puzzleFrom: .now)
+        #expect(facts.map { $0.values.map(\.name) } == Array(repeating: ["Hobby", "Age", "Eye color"], count: 2))
+        #expect(facts[1].values[0].value == "Hobby of Ben", "a value stays with its property")
+    }
 }

@@ -3,6 +3,8 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: A property's value that doesn't fit on the line of its name gets the full width, with the name above it at the left. Lead: this goes for every place that shows or edits a value. On the category page the values are under the icon, so that the full width is the card's.
+- 2026-12-29, owner: Properties can be reordered, once for all items. Lead: dragging and Move Up were there but hidden, so "Change Order" on the Properties page opens a page with arrows and three lines, as for folders.
 - 2026-12-29, owner: The category page always lists its items in the order they have on the grid, and opens scrolled so that the tapped one is in view. This replaces the tapped item on top. Lead: its name goes near the middle, so that those before and after it show too.
 - 2026-12-29, owner: On the Matches page, a button for each category replaces the title, the count and the words on top; "Not placed yet" is gone; the grid is equal sized. Lead: 3 buttons in a row, 4 as two and two, 5 as three and two, 6 as three and three, always 44 high. All places have one size, headings too; one long name gets smaller letters by itself, so that it doesn't make all the others small. This replaces listing under the table what no row shows. The arrows at the bottom stay, as the owner asked for them.
 - 2026-12-29, owner: "Move take photos into the photo viewer page. Bring markup to a button not in a second menu." Lead: Take Photo, Markup and Zoom are three buttons over an open photo; Take Photo left the series page. It stays under All Photos, which is where the first one is taken.
