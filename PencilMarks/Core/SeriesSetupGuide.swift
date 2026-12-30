@@ -54,9 +54,9 @@ struct SeriesSetupGuide: Equatable, Sendable {
     static let explanation = "The app can make puzzles once \(neededCount) categories have at least "
         + "\(GridDefinition.itemCountRange.lowerBound) items each."
 
-    /// A category's count, with how many items it still needs, such as "2 items, 1 more needed".
-    static func countText(of list: SeriesList) -> String {
+    /// How many items a category still needs, such as "1 more needed", or nil when it has enough.
+    static func missingText(of list: SeriesList) -> String? {
         let missing = GridDefinition.itemCountRange.lowerBound - list.items.count
-        return missing > 0 ? "\(list.itemCountText), \(missing) more needed" : list.itemCountText
+        return missing > 0 ? "\(missing) more needed" : nil
     }
 }

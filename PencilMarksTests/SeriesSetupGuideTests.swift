@@ -33,8 +33,8 @@ struct SeriesSetupGuideTests {
     }
 
     @Test func aShortCategorySaysHowManyItNeeds() {
-        #expect(SeriesSetupGuide.countText(of: SeriesList(name: "P", items: ["a", "b"])) == "2 items, 1 more needed")
-        #expect(SeriesSetupGuide.countText(of: SeriesList(name: "P", items: ["a", "b", "c"])) == "3 items")
+        #expect(SeriesSetupGuide.missingText(of: SeriesList(name: "P", items: ["a", "b"])) == "1 more needed")
+        #expect(SeriesSetupGuide.missingText(of: SeriesList(name: "P", items: ["a", "b", "c"])) == nil)
     }
 
     @MainActor
@@ -54,21 +54,14 @@ struct SeriesSetupGuideTests {
         #expect(farm.isSetUp == true)
     }
 
-    // MARK: Names under a category
+    // MARK: Names read aloud
 
     @Test func aLongListOfNamesIsCutShortByCount() {
         let names = (1...24).map { "N\($0)" }
-        #expect(NameSummary(Array(names.prefix(12)), inLargeText: false).moreText == nil)
-        let summary = NameSummary(names, inLargeText: false)
+        #expect(NameSummary(Array(names.prefix(12))).moreText == nil)
+        let summary = NameSummary(names)
         #expect(summary.names.count == 10 && summary.moreText == "and 14 more")
-        let large = NameSummary(Array(names.prefix(12)), inLargeText: true)
-        #expect(large.names.count == 5 && large.moreText == "and 7 more")
-    }
-
-    @Test func aNameIsNeverBrokenAtItsSpaces() {
-        let summary = NameSummary(["Ada", "Alexandra Montgomery"], inLargeText: false)
-        #expect(summary.line == "Ada, Alexandra\u{00A0}Montgomery")
-        #expect(summary.spoken == "Ada, Alexandra Montgomery")
+        #expect(summary.spoken.hasPrefix("N1, N2,") && summary.spoken.hasSuffix("N10 and 14 more"))
     }
 
     @Test func finishedPuzzlesFoldOnlyWhenThereAreMoreThanThree() {

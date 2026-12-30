@@ -206,7 +206,7 @@ struct SeriesCategoriesLink: View {
         }
         .tint(.primary)
         .accessibilityLabel("Categories")
-        .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name), inLargeText: false).spoken)
+        .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name)).spoken)
     }
 
     /// All the names, then fewer and fewer, then only how many there are.

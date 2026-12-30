@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: A series' categories show "Category (x items)" and not what is in them. Lead: only while a series is being set up is "Ready" or "1 more needed" under it, as nothing else says what is missing for a puzzle.
 - 2026-12-29, owner: A property's value that doesn't fit on the line of its name gets the full width, with the name above it at the left. Lead: this goes for every place that shows or edits a value. On the category page the values are under the icon, so that the full width is the card's.
 - 2026-12-29, owner: Properties can be reordered, once for all items. Lead: dragging and Move Up were there but hidden, so "Change Order" on the Properties page opens a page with arrows and three lines, as for folders.
 - 2026-12-29, owner: The category page always lists its items in the order they have on the grid, and opens scrolled so that the tapped one is in view. This replaces the tapped item on top. Lead: its name goes near the middle, so that those before and after it show too.

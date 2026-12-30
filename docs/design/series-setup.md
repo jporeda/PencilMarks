@@ -23,13 +23,13 @@ and `PencilMarks/Features/SeriesParts/`.
 The name box has Save off while the name is empty. Then the page has, from top to bottom:
 1. The series' name, large, wrapping. It moves to the bar when it has scrolled away.
 2. "Categories", "The app can make puzzles once 3 categories have at least 3 items each.", "1 of 3 categories ready", and a bar in three parts.
-3. A row for each category: its names, "5 items", and whether it is ready ("2 items, 1 more needed").
+3. A row for each category: "People (5 items)", and under it "Ready" or "1 more needed".
 4. The suggested ones that are missing: People, Places, Things. A tap opens Add Category with that name filled in; Cancel leaves nothing behind.
 5. Add Category, and Import or Take Photo.
 6. One solid button with the next step: "Set Up Places", or "Add Items to People" (`SeriesSetupGuide`).
 7. "Puzzles", with New Puzzle: "Type one in or scan one now. Its names are added here."
 
-Names under a category have commas and wrap between names, never inside one. Up to 12 show; of more, the first 10 "and 14 more" (`NameSummary`).
+A category's row, here and on the Categories page, is its name and count, "People (5 items)". It doesn't list the items.
 
 Once it is set up, New Puzzle is the solid button under the name. A series without puzzles lists its categories on its page; one with puzzles
 has one line, "Categories", that opens a page of them (`CategoriesScreen`).

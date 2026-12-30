@@ -59,13 +59,16 @@ struct SeriesRowsHostedTests {
         #expect(height(of: row(Self.longName)) - height(of: row("W")) >= extraHeight(in: .body) - 1)
     }
 
-    @Test func aCategorysNameAndTheNamesUnderItWrap() {
+    @Test func aCategorysNameWrapsAndItsItemsAreNotListed() {
         func row(_ name: String, _ item: String) -> CategoryRow {
             CategoryRow(list: SeriesList(name: name, items: [item]), showsReadiness: true)
         }
         let short = height(of: row("W", "W"))
         #expect(height(of: row(Self.longName, "W")) - short >= extraHeight(in: .body) - 1)
-        #expect(height(of: row("W", Self.longName)) - short >= extraHeight(in: .subheadline) - 1)
+        #expect(height(of: row("W", Self.longName)) == short)
+        let list = SeriesList(name: "People", items: ["Ada", "Ben"])
+        #expect(CategoryRow.spokenDetail(of: list, showsReadiness: false) == "2 items")
+        #expect(CategoryRow.spokenDetail(of: list, showsReadiness: true) == "2 items. 1 more needed")
     }
 
     @Test func aNextStepWithALongNameWraps() {

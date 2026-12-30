@@ -110,7 +110,7 @@ final class CategoryWalkthroughTests: XCTestCase {
         driver.tap("Done")
         let row = driver.app.buttons["Category: People"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertEqual(row.value as? String, "5 items. Ready. Ada, Ben, Cy, Dot, Eve")
+        XCTAssertEqual(row.value as? String, "5 items. Ready")
         XCTAssertTrue(driver.app.staticTexts["1 of 3 categories ready"].exists)
         XCTAssertTrue(driver.app.buttons["Set Up Places"].exists)
     }

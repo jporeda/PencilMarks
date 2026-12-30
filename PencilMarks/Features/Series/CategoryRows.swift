@@ -1,4 +1,4 @@
-// The rows for a series' categories: one for each category with its names,
+// The rows for a series' categories: one for each category with its count,
 // one for each suggestion, and the one that adds another.
 
 import SwiftUI
@@ -29,7 +29,8 @@ struct CategoryRows: View {
     }
 }
 
-/// A category's name, the names in it, and how many there are.
+/// A category's name and how many items it has: "People (5 items)". While the series is being set up, also whether
+/// they are enough for a puzzle.
 struct CategoryRow: View {
     let list: SeriesList
     let showsReadiness: Bool
@@ -37,25 +38,22 @@ struct CategoryRow: View {
     var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(list.name).font(.body).foregroundStyle(.primary)
-                if !list.items.isEmpty { NameSummaryText(names: list.items) }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { count }
-                    VStack(alignment: .leading, spacing: 4) { count }
-                }
+                Text("\(list.name) (\(list.itemCountText))").font(.body).foregroundStyle(.primary)
+                if showsReadiness { readiness }
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             RowChevron()
         }
+        .frame(minHeight: 32)
         .contentShape(.rect)
     }
 
-    @ViewBuilder private var count: some View {
-        Text(showsReadiness ? SeriesSetupGuide.countText(of: list) : list.itemCountText)
-            .font(.subheadline)
-        if showsReadiness, SeriesPuzzleForm.isUsable(list) {
+    @ViewBuilder private var readiness: some View {
+        if let missing = SeriesSetupGuide.missingText(of: list) {
+            Text(missing).quietText()
+        } else {
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle")
                 Text("Ready").fontWeight(.semibold)
@@ -66,37 +64,8 @@ struct CategoryRow: View {
     }
 
     static func spokenDetail(of list: SeriesList, showsReadiness: Bool) -> String {
-        var parts = [showsReadiness ? SeriesSetupGuide.countText(of: list) : list.itemCountText]
-        if showsReadiness, SeriesPuzzleForm.isUsable(list) { parts.append("Ready") }
-        if !list.items.isEmpty { parts.append(NameSummary(list.items, inLargeText: false).spoken) }
-        return parts.joined(separator: ". ")
-    }
-}
-
-/// Names in gray, wrapping between names and never inside one. At the
-/// largest text sizes each has a line of its own.
-struct NameSummaryText: View {
-    let names: [String]
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let isLarge = typeSize.isAccessibilitySize
-        let summary = NameSummary(names, inLargeText: isLarge)
-        Group {
-            if isLarge {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(summary.names, id: \.self) { Text($0) }
-                    if let more = summary.moreText { Text(more) }
-                }
-            } else {
-                Text(summary.line)
-            }
-        }
-        .quietText()
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary.spoken)
+        guard showsReadiness else { return list.itemCountText }
+        return "\(list.itemCountText). \(SeriesSetupGuide.missingText(of: list) ?? "Ready")"
     }
 }
 
