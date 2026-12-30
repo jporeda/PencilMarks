@@ -108,13 +108,20 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(cell.frame.width, word.width)
     }
 
-    /// Matches opens a page of its own, whose arrows change the category at the side of the table.
+    /// Matches opens a page of its own, whose buttons and arrows change the category at the side of the table.
     func testMatchesOpensATableThatEachCategoryCanLead() throws {
         let driver = try AppDriver.open(.manor()), app = driver.app
         driver.tap("Matches")
-        driver.checkSays("1 of 4")
         let match = app.buttons["Cy, Things"]
         XCTAssertTrue(match.waitForExistence(timeout: 10))
+        let names = ["People", "Rooms", "Things", "Cakes"], buttons = names.map { app.buttons[$0].frame }
+        XCTAssertTrue(app.buttons["People"].isSelected)
+        for button in buttons {
+            XCTAssertEqual(button.width, buttons[0].width, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(button.height, 43.5)
+        }
+        XCTAssertEqual(buttons[0].minY, buttons[1].minY, accuracy: 1)
+        XCTAssertGreaterThan(buttons[2].minY, buttons[0].maxY, "two and two")
         XCTAssertEqual(match.value as? String, "Lantern")
         XCTAssertEqual(app.buttons["Ada, Rooms"].value as? String, "no match yet")
         let steps = ["Previous Category", "Return", "Next Category"], places = steps.map { app.buttons[$0].frame }
@@ -127,18 +134,21 @@ final class PuzzleLayoutWalkthroughTests: XCTestCase {
         XCTAssertGreaterThan(last.maxY, places[1].minY - 60)
         XCTAssertLessThanOrEqual(last.maxY, places[1].minY)
         XCTAssertLessThanOrEqual(last.maxX, app.frame.maxX)
+        XCTAssertEqual(last.width, match.frame.width, accuracy: 1, "every place has one size")
+        XCTAssertEqual(last.height, match.frame.height, accuracy: 1)
         XCTAssertEqual(app.buttons["Next Category"].value as? String, "Rooms")
         driver.tap("Previous Category")
-        driver.checkSays("4 of 4")
+        XCTAssertTrue(app.buttons["Cakes"].isSelected)
         XCTAssertTrue(app.buttons["Lemon, People"].exists)
-        driver.tap("Previous Category")
+        driver.tap("Things")
         XCTAssertEqual(app.buttons["Lantern, People"].value as? String, "Cy", "the same match from the other side")
         XCTAssertEqual(steps.map { app.buttons[$0].frame }, places, "no button moves")
+        XCTAssertEqual(names.map { app.buttons[$0].frame }, buttons)
         // A place without a match opens its section, and the page is at its first category the next time.
         app.buttons["Map, Cakes"].tap()
         XCTAssertTrue(driver.square("Lemon, Map").waitForExistence(timeout: 10))
         driver.tap("Matches")
-        driver.checkSays("1 of 4")
+        XCTAssertTrue(app.buttons["People"].waitForExistence(timeout: 10) && app.buttons["People"].isSelected)
         driver.tap("Return")
         XCTAssertTrue(driver.square("Lemon, Map").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Clues"].isSelected)

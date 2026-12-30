@@ -233,16 +233,19 @@ second, with Cancel; a check that failed; and, on the whole grid, the two names 
 - Only the pencil of an item opens the item box. It has 44 pt and makes no card higher.
 
 **Matches** (`MatchesPage`), from Matches in both views
-- The usual answer table (`MatchesTable`): the items of one category down the side, a column for each other category, and in each cell the
-  match or a thin line. The heading and the row at the bottom are those of the category page (`CategoryHeading`, `CategorySteps`): the arrows
-  change which category is at the side and go round, and the others stay in the puzzle's order. It opens on the first.
-- The table fills the page (`MatchesLayout`). Names wrap at words on up to 3 lines, then the letters go from 24 pt down to 13, then narrow
-  ones from 15 down to 11. Only when a name still doesn't fit do the columns slide, beside names that stay. 6 categories
-  with words of up to 8 letters or so never slide.
+- On top a button for each category (`CategoryButtonsLayout`), 44 high, 8 apart, the chosen one solid: 3 in one row, 4 as two and two,
+  5 as three and two, 6 as three and three. Each row is as wide as the page. All names have letters of one size, 17 pt or as small as the
+  longest needs. No heading, no count of categories and no words about the matches.
+- The usual answer table (`MatchesTable`): the items of the chosen category down the side, a column for each other category, and in each
+  place the match or a thin line. The row at the bottom is that of the category page (`CategorySteps`); its arrows go round. The others stay
+  in the puzzle's order. It opens on the first.
+- Every place has one size, the headings and the names at the side too, and the table fills the page (`MatchesLayout`). Names wrap at words
+  on up to 3 lines, then all letters go from 24 pt down to 13, then narrow ones from 15 down to 11, then a single long name by itself down
+  to 8. Only when it still doesn't fit do the columns slide, beside names that stay.
 - A match goes to its square, an empty place to its section. The view stays: from the whole grid it is the whole grid. Return goes back to
   what was there; Matches is never lit.
-- What no row shows is under the table as "Not placed yet", so it says the same whichever category leads. Help's matches are
-  lighter and italic, with a note.
+- A match between two names that no row shows together, such as "Lantern and Walnut", isn't said: it shows once one of its categories is
+  chosen. Help's matches are lighter and italic, with a note under the table.
 
 **Name page** (`NamePage`), from Find a Name on All Clues
 - The item's properties, with a pencil on each row and Edit Item over them, in at most half the room.

@@ -3,6 +3,7 @@
 
 Newest first. Each entry: date, who, decision, why.
 
+- 2026-12-29, owner: On the Matches page, a button for each category replaces the title, the count and the words on top; "Not placed yet" is gone; the grid is equal sized. Lead: 3 buttons in a row, 4 as two and two, 5 as three and two, 6 as three and three, always 44 high. All places have one size, headings too; one long name gets smaller letters by itself, so that it doesn't make all the others small. This replaces listing under the table what no row shows. The arrows at the bottom stay, as the owner asked for them.
 - 2026-12-29, owner: "Move take photos into the photo viewer page. Bring markup to a button not in a second menu." Lead: Take Photo, Markup and Zoom are three buttons over an open photo; Take Photo left the series page. It stays under All Photos, which is where the first one is taken.
 - 2026-12-29, owner: "You should be able to use markup on a series photo." Lead: Markup is in the photo's "...", with the system's drawing tools (PencilKit). The system's own Markup page was not used: it burns the ink into the picture, so nothing could be erased later. It has text and shapes, which this has not. The photo without markup is kept.
 - 2026-12-29, owner: "Add a rename option to the ... menu on the puzzle in a series." Lead: Rename is in the sheet "..." opens, above Archive, and in the long press. It has Undo, leaves the puzzle's date alone, and two puzzles may share a name.

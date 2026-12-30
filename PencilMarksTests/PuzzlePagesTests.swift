@@ -38,46 +38,6 @@ struct NumberedClueTests {
     }
 }
 
-struct MatchesListTests {
-    private let definition = GridDefinition(categories: [
-        PuzzleCategory(name: "People", items: ["Ada", "Ben", "Cy"]),
-        PuzzleCategory(name: "Rooms", items: ["Library", "Kitchen", "Attic"]),
-        PuzzleCategory(name: "Things", items: ["Map", "Key", "Bell"])
-    ])
-
-    private func square(_ a: (Int, Int), _ b: (Int, Int)) -> CellAddress {
-        CellAddress(ItemRef(category: a.0, item: a.1), ItemRef(category: b.0, item: b.1))
-    }
-
-    private func list(_ matches: [CellAddress], help: HelpSettings = .none) -> MatchesList {
-        let marks = Dictionary(uniqueKeysWithValues: matches.map { ($0, CellMark.yes) })
-        return MatchesList(definition: definition,
-                           evaluation: GridInference.evaluate(definition: definition, marks: marks, help: help))
-    }
-
-    @Test func theSentenceNeverSaysTheMatchesAreRight() {
-        #expect(list([]).sentence == "No matches yet. They show here as you mark them.")
-        #expect(list([square((0, 0), (1, 0))]).sentence == "1 match, marked by you. The app hasn't checked it.")
-        #expect(list([square((0, 0), (1, 0)), square((0, 1), (1, 1))]).sentence
-                == "2 matches, marked by you. The app hasn't checked them.")
-    }
-
-    @Test func helpsMatchesAreCountedApart() {
-        let result = list([square((0, 0), (1, 0)), square((1, 0), (2, 1))], help: HelpSettings(carryMatches: true))
-        #expect(result.ownCount == 2)
-        #expect(result.helpCount == 1)
-        #expect(result.sentence == "2 matches, marked by you. 1 more added by help. The app hasn't checked them.")
-    }
-
-    @Test func aMatchIsNotPlacedUntilOnePersonHasBothNames() {
-        let roomAndThing = square((1, 0), (2, 1))
-        #expect(list([roomAndThing]).notPlaced == [roomAndThing])
-        #expect(list([roomAndThing, square((0, 0), (1, 0))]).notPlaced == [roomAndThing], "Ada's thing is still open")
-        #expect(list([roomAndThing, square((0, 0), (1, 0)), square((0, 0), (2, 1))]).notPlaced.isEmpty)
-        #expect(list([square((0, 0), (1, 0))]).notPlaced.isEmpty)
-    }
-}
-
 /// Puts each page on screen at awkward sizes.
 @MainActor
 struct PuzzlePagesHostedTests {

@@ -523,9 +523,9 @@ for the photos of the series.
   step, as data. A solved puzzle closes the page and has no card.
 - `AllCluesPage`: tabs for the clues (`ClueList`), `MatchesTable` and
   `NotesEditor`. `NamePage` (one name) also opens over it.
-- `MatchesTable`: the matches, with one category in the lead. `ResultsSummary` and `MatchesList` are what it says, for any lead, and
-  `MatchesLayout` its sizes, as pure maths. `MatchesPage` in `Features/Puzzle/` is the page of its own, with the parts it shares with
-  `CategoryPage` in `CategorySteps.swift`.
+- `MatchesTable`: the matches, with one category in the lead. `ResultsSummary` is what it says, for any lead, and
+  `MatchesLayout` its sizes, as pure maths. `MatchesPage` in `Features/Puzzle/` is the page of its own, with a button for each
+  category (`CategoryButtonsLayout`) and the row at the bottom it shares with `CategoryPage`, in `CategorySteps.swift`.
 - `ClueDetailPage`: one clue; with `onOpenAllClues` it is also the "More"
   page of the largest text sizes.
 

@@ -14,28 +14,22 @@ struct MatchesTable: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cache = MatchesLayoutCache()
-    /// The height of what is over and under the table.
-    @State private var over: CGFloat = 0
+    /// The height of what is under the table.
     @State private var under: CGFloat = 0
     private static let margin: CGFloat = 8
     private static let gap: CGFloat = 8
 
     var body: some View {
         let summary = ResultsSummary(definition: session.definition, evaluation: session.evaluation, lead: lead)
-        let list = MatchesList(definition: session.definition, evaluation: session.evaluation, lead: lead)
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(list.sentence).quietText().fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Self.margin)
-                        .padding(.bottom, Self.gap)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { over = $0 }
                     if typeSize.isAccessibilitySize {
                         MatchesStack(summary: summary, open: open)
                     } else {
                         MatchesColumns(summary: summary, layout: cache.layout(summary.columns, room: room(in: proxy.size)), open: open)
                     }
-                    notes(summary, list).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { under = $0 }
+                    helpNote(summary).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { under = $0 }
                 }
                 .padding(.horizontal, Self.margin)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -44,45 +38,23 @@ struct MatchesTable: View {
         }
     }
 
-    /// The room for the table. A long list under it doesn't make the table small: the page scrolls then.
+    /// The room for the table, down to the note under it.
     private func room(in page: CGSize) -> CGSize {
         CGSize(width: max(0, page.width - Self.margin * 2),
-               height: max(page.height * 0.7, page.height - over - under - 1).rounded(.down))
+               height: max(0, page.height - under - 1).rounded(.down))
     }
 
-    private func notes(_ summary: ResultsSummary, _ list: MatchesList) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !list.notPlaced.isEmpty { notPlaced(list.notPlaced).padding(.top, Self.gap) }
-            if summary.hasHelpMatches {
-                Text("Matches in lighter italic text were added by help.").quietText()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Self.gap)
-            }
-        }
-        .padding(.horizontal, Self.margin)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func notPlaced(_ squares: [CellAddress]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Not placed yet")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(squares, id: \.self) { square in
-                Button {
-                    session.open(square)
-                    onOpen()
-                } label: {
-                    Text(session.definition.pairName(square))
-                        .foregroundStyle(PageColor.link)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Goes to its square")
-            }
+    @ViewBuilder
+    private func helpNote(_ summary: ResultsSummary) -> some View {
+        if summary.hasHelpMatches {
+            Text("Matches in lighter italic text were added by help.").quietText()
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Self.gap)
+                .padding(.horizontal, Self.margin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            // Measured too, so that the table takes the room again when help is switched off.
+            Color.clear.frame(height: 0)
         }
     }
 
@@ -122,16 +94,16 @@ struct MatchesColumns: View {
     private var table: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                heading(summary.rowTitle, column: 0)
-                ForEach(Array((summary.rows.first?.cells ?? []).enumerated()), id: \.offset) { index, cell in
-                    heading(cell.category, column: index + 1)
+                heading(summary.rowTitle, isFirst: true)
+                ForEach(Array((summary.rows.first?.cells ?? []).enumerated()), id: \.offset) { _, cell in
+                    heading(cell.category)
                 }
             }
             ForEach(summary.rows) { row in
                 HStack(spacing: 0) {
                     name(row.name)
-                    ForEach(Array(row.cells.enumerated()), id: \.offset) { index, cell in
-                        match(cell, of: row.name, column: index + 1)
+                    ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
+                        match(cell, of: row.name)
                     }
                 }
                 .overlay(alignment: .top) { line.frame(height: 1) }
@@ -139,16 +111,16 @@ struct MatchesColumns: View {
         }
     }
 
-    private func match(_ cell: ResultsSummary.Cell, of name: String, column: Int) -> some View {
-        MatchButton(rowName: name, cell: cell, text: cell.value.map { layout.lines(of: $0, column: column) },
-                    font: font(.regular), height: layout.row, beside: MatchesLayout.beside) { open(cell) }
-            .frame(width: layout.columns[column], height: layout.row)
+    private func match(_ cell: ResultsSummary.Cell, of name: String) -> some View {
+        MatchButton(rowName: name, cell: cell, text: cell.value.map { layout.lines(of: $0) },
+                    font: cell.value.map { font(.regular, of: $0) }, height: layout.place.height, beside: MatchesLayout.beside) { open(cell) }
+            .frame(width: layout.place.width, height: layout.place.height)
             .overlay(alignment: .leading) { line.frame(width: 1) }
     }
 
     private var heldNames: some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading(summary.rowTitle, column: 0)
+            heading(summary.rowTitle, isFirst: true)
             ForEach(summary.rows) { row in
                 name(row.name).overlay(alignment: .top) { line.frame(height: 1) }
             }
@@ -158,31 +130,31 @@ struct MatchesColumns: View {
 
     private var line: some View { PageColor.tableLine.accessibilityHidden(true).allowsHitTesting(false) }
 
-    private func heading(_ text: String, column: Int) -> some View {
-        Text(layout.lines(of: text, column: column))
-            .font(font(.semibold))
+    private func heading(_ text: String, isFirst: Bool = false) -> some View {
+        Text(layout.lines(of: text))
+            .font(font(.semibold, of: text))
             .foregroundStyle(PageColor.quietText)
             .fixedSize()
             .padding(.horizontal, MatchesLayout.beside)
-            .frame(width: layout.columns[column], height: layout.head, alignment: .leading)
+            .frame(width: layout.place.width, height: layout.place.height, alignment: .leading)
             .background(PageColor.tableHead)
-            .overlay(alignment: .leading) { if column > 0 { line.frame(width: 1) } }
+            .overlay(alignment: .leading) { if !isFirst { line.frame(width: 1) } }
             .accessibilityLabel(text)
     }
 
     private func name(_ name: String) -> some View {
-        Text(layout.lines(of: name, column: 0))
-            .font(font(.bold))
+        Text(layout.lines(of: name))
+            .font(font(.bold, of: name))
             .fixedSize()
             .padding(.horizontal, MatchesLayout.beside)
-            .frame(width: layout.columns[0], height: layout.row, alignment: .leading)
+            .frame(width: layout.place.width, height: layout.place.height, alignment: .leading)
             .background(PageColor.tableHead)
             .accessibilityLabel(name)
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func font(_ weight: UIFont.Weight) -> Font {
-        Font(MatchesFont.font(size: layout.letters, isNarrow: layout.isNarrow, weight: weight))
+    private func font(_ weight: UIFont.Weight, of name: String) -> Font {
+        Font(MatchesFont.font(size: layout.letters(of: name), isNarrow: layout.isNarrow, weight: weight))
     }
 }
 
