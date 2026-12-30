@@ -15,8 +15,7 @@ struct RandomPuzzleRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Random").font(.headline)
                     Text("A new puzzle, made for you")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.primary.opacity(0.75))
+                        .quietText()
                 }
                 .foregroundStyle(Color.primary)
                 .multilineTextAlignment(.leading)

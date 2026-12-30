@@ -1,16 +1,18 @@
-// Creates, edits and deletes puzzle series, and puts puzzles in and out of
-// them. A puzzle keeps its own names: nothing here changes a saved
+// Creates and edits puzzle series, and puts puzzles in and out of them. A puzzle keeps its own names: nothing here changes a saved
 // puzzle's names, clues or marks.
 
 import Foundation
 import SwiftData
 
 extension PuzzleStore {
-    /// Every series, by name.
+    /// Every series, by name, archived ones too.
     func allSeries() throws -> [SeriesRecord] {
         try context.fetch(FetchDescriptor<SeriesRecord>())
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
+
+    /// The series that are not archived, by name: those a puzzle can be put in.
+    func openSeries() throws -> [SeriesRecord] { try allSeries().filter { $0.archivedAt == nil } }
 
     /// The series with this id, or nil when it has been deleted.
     func series(withID id: UUID) throws -> SeriesRecord? {
@@ -54,6 +56,7 @@ extension PuzzleStore {
     /// Saves an edited series' name and lists. Throws a `SeriesProblem`
     /// and changes nothing when the value has one.
     func updateSeries(_ record: SeriesRecord, to series: PuzzleSeries) throws {
+        try checkCanChange(record)
         try check(series, replacing: record)
         let data = try JSONEncoder().encode(series.lists)
         // As it was counts too, for one saved before this was stored.
@@ -65,12 +68,14 @@ extension PuzzleStore {
         try saveOrRollBack()
     }
 
-    /// Deletes a series. Its puzzles stay, with their names and marks, and
-    /// are in no series afterwards.
-    func deleteSeries(_ record: SeriesRecord) throws {
+    /// Takes back a series made for a puzzle that then couldn't be saved in
+    /// it. Should a puzzle be in it after all, that stays, in no series.
+    func discardNewSeries(_ record: SeriesRecord) throws {
         for puzzle in try puzzles(in: record) {
             puzzle.seriesID = nil
+            puzzle.folderID = nil
         }
+        try deletePhotos(inSeries: record.id)
         context.delete(record)
         try saveOrRollBack()
     }
@@ -78,22 +83,29 @@ extension PuzzleStore {
     /// Puts a saved puzzle in a series and adds its names to the series'
     /// lists (see `PuzzleSeries.merge`). A puzzle is in one series at a
     /// time. Calling this again for the same series adds names the puzzle
-    /// has gained since, for example after its names were edited.
+    /// has gained since, for example after its names were edited. In
+    /// another series the puzzle is in no folder.
     func add(_ puzzle: PuzzleRecord, to series: SeriesRecord) throws {
         guard puzzle.kind == .logicGrid else {
             throw PuzzleStoreError(message: "This puzzle can't be added to a series.")
         }
-        let definition = try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData)
-        try merge(definition.categories, into: series)
+        try checkCanMove(puzzle)
+        // In its own series again, the names changed in the puzzle stay out of the series.
+        if puzzle.seriesID != series.id {
+            try merge(try JSONDecoder().decode(GridDefinition.self, from: puzzle.definitionData).categories, into: series)
+        }
         try markSetUp(seriesOf: puzzle)
+        if puzzle.seriesID != series.id { puzzle.folderID = nil }
         puzzle.seriesID = series.id
         try saveOrRollBack()
     }
 
     /// Takes a puzzle out of its series. The series keeps the names it has.
     func removeFromSeries(_ puzzle: PuzzleRecord) throws {
+        try checkCanMove(puzzle)
         try markSetUp(seriesOf: puzzle)
         puzzle.seriesID = nil
+        puzzle.folderID = nil
         try saveOrRollBack()
     }
 
@@ -102,50 +114,27 @@ extension PuzzleStore {
         try series(for: puzzle)?.isSetUp = true
     }
 
-    /// Tells a puzzle's series that the puzzle's names were edited, so a
-    /// corrected name is corrected in the series too (see
-    /// `PuzzleSeries.takeRenames`). `old` holds the puzzle's categories
-    /// before the edit; the record holds them after. Only names that
-    /// changed reach the series. Does nothing for a puzzle in no series,
-    /// or when another puzzle of the series can't be read, since what that
-    /// puzzle uses is not known. Saved in one step.
-    func namesChanged(in puzzle: PuzzleRecord, from old: [PuzzleCategory]) throws {
-        guard let record = try series(for: puzzle) else { return }
-        let decoder = JSONDecoder()
-        let new = try decoder.decode(GridDefinition.self, from: puzzle.definitionData).categories
-        var others: [[PuzzleCategory]] = []
-        for other in try puzzles(in: record) where other.id != puzzle.id {
-            guard let definition = try? decoder.decode(GridDefinition.self, from: other.definitionData) else {
-                return
-            }
-            others.append(definition.categories)
-        }
-        var series = try record.series()
-        let before = series
-        series.takeRenames(from: old, to: new, otherPuzzles: others)
-        guard series != before else { return }
-        record.listsData = try JSONEncoder().encode(series.lists)
-        record.updatedAt = Date()
-        try saveOrRollBack()
-    }
-
     /// Adds the names of a puzzle joining a series to its lists, without
     /// saving. Throws before changing anything when the series cannot be read.
     func merge(_ categories: [PuzzleCategory], into record: SeriesRecord) throws {
         var series = try record.series()
         let before = series
-        record.isSetUp = true
         series.merge(categories)
+        if series != before { try checkCanChange(record) }
+        record.isSetUp = true
         guard series != before else { return }
         record.listsData = try JSONEncoder().encode(series.lists)
         record.updatedAt = Date()
     }
 
     /// Throws the first thing that stops a series being saved, including
-    /// another series (not `own`) with the same name.
+    /// another series (not `own`) with the same name. Two devices can each
+    /// make one, so only a new name counts: with its own name a series can
+    /// always be edited.
     private func check(_ series: PuzzleSeries, replacing own: SeriesRecord?) throws {
         if let problem = series.problem { throw problem }
-        let taken = try allSeries().contains { $0.id != own?.id && $0.title.nameKey == series.name.nameKey }
-        if taken { throw SeriesProblem.duplicateSeriesName }
+        guard own?.title.nameKey != series.name.nameKey else { return }
+        let taken = try allSeries().first { $0.id != own?.id && $0.title.nameKey == series.name.nameKey }
+        if let taken { throw taken.archivedAt == nil ? SeriesProblem.duplicateSeriesName : .duplicateArchivedSeriesName }
     }
 }

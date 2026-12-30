@@ -1,21 +1,46 @@
-// The four arrows in the empty corner of a section's grid. They move
-// through the sections the way the small picture beside them is laid out.
+// The four arrows to the other sections: one by one among the buttons of the
+// puzzle screen, and as a cross at the largest text sizes. They move through the
+// sections the way the staircase is laid out.
 
 import SwiftUI
 
-/// Four arrows in a cross. Each answers touches in a quarter of the whole
-/// corner, which is larger than the arrow looks.
-struct SectionPad: View {
-    let session: GridPuzzleSession
-    /// The corner between the names, up to the section bar.
-    let size: CGSize
+/// One arrow, a button of the same size as those beside it.
+struct SectionArrow: View {
+    let direction: SectionDirection
+    let definition: GridDefinition
+    /// The section the arrow goes on from.
+    let from: GridBlock
+    let onMove: (GridBlock) -> Void
+    @Environment(\.areControlsOff) private var isOff
 
-    /// The width and height of the cross.
-    private var side: CGFloat { min(size.width, size.height, SectionPadMetrics.widest) - SectionPadMetrics.margin * 2 }
+    var body: some View {
+        let next = definition.section(direction, of: from)
+        Button { if let next { onMove(next) } } label: {
+            Image(systemName: direction.symbol)
+                .font(.system(size: 20, weight: .bold))
+                // An arrow that is off is still a button, so its place doesn't look empty.
+                .foregroundStyle(next == nil ? PageColor.quietText : isOff ? PageColor.off : PageColor.link)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .controlBackground(PageColor.card, isLarge: false)
+        }
+        .leads(direction, to: next, in: definition)
+    }
+}
+
+/// Four arrows in a cross. Each answers touches in a quarter of the whole
+/// box, which is larger than the arrow looks.
+struct SectionPad: View {
+    let definition: GridDefinition
+    /// The section the arrows go on from.
+    let from: GridBlock
+    let size: CGSize
+    let onMove: (GridBlock) -> Void
 
     var body: some View {
         ZStack {
-            PadCross().fill(PageColor.card).frame(width: side, height: side).accessibilityHidden(true)
+            // Paler between the arms, so that no gap is beside the grid.
+            RoundedRectangle(cornerRadius: Corner.arrows).fill(BoardColor.betweenArrows).accessibilityHidden(true)
+            PadCross().fill(PageColor.card).accessibilityHidden(true)
             ForEach(SectionDirection.allCases, id: \.self, content: arrow)
         }
         .frame(width: size.width, height: size.height)
@@ -24,35 +49,33 @@ struct SectionPad: View {
     }
 
     private func arrow(_ direction: SectionDirection) -> some View {
-        let next = session.definition.section(direction, of: session.place.section)
+        let next = definition.section(direction, of: from)
         let isUpright = direction == .up || direction == .down
-        // From the middle of this half of the corner to the middle of the cross's arm.
-        let shift = (isUpright ? size.height : size.width) / 4 - side / 3
-        return Button { if let next { session.open(next) } } label: {
+        // From the middle of this half of the box to the middle of the cross's arm.
+        let across = size.width / 4 - size.width / 3, along = size.height / 4 - size.height / 3
+        return Button { if let next { onMove(next) } } label: {
             Image(systemName: direction.symbol)
                 .font(.system(size: 18, weight: .bold))
                 // A button that is off is drawn paler still.
                 .foregroundStyle(next == nil ? PageColor.quietText : PageColor.link)
-                .offset(x: direction == .left ? shift : direction == .right ? -shift : 0,
-                        y: direction == .up ? shift : direction == .down ? -shift : 0)
+                .offset(x: direction == .left ? across : direction == .right ? -across : 0,
+                        y: direction == .up ? along : direction == .down ? -along : 0)
                 .frame(width: isUpright ? size.width : size.width / 2, height: isUpright ? size.height / 2 : size.height)
                 .contentShape(Quarter(direction: direction))
         }
-        .buttonStyle(.plain)
-        .disabled(next == nil)
-        .accessibilityLabel(direction.title)
-        .accessibilityValue(next.map(session.definition.sectionName) ?? "")
+        .leads(direction, to: next, in: definition)
         .frame(width: size.width, height: size.height, alignment: direction.edge)
     }
 }
 
-/// The sizes of the pad, for drawing it and for leaving room for it.
-enum SectionPadMetrics {
-    /// The widest the corner gets that the arrows share.
-    static let widest: CGFloat = 136
-    /// The least width the corner has.
-    static let narrowest: CGFloat = 84
-    static let margin: CGFloat = 2
+private extension View {
+    /// What every arrow's button says, and that it is off where there is no section.
+    func leads(_ direction: SectionDirection, to next: GridBlock?, in definition: GridDefinition) -> some View {
+        buttonStyle(.plain)
+            .disabled(next == nil)
+            .accessibilityLabel(direction.title)
+            .accessibilityValue(next.map(definition.sectionName) ?? "")
+    }
 }
 
 private extension SectionDirection {
@@ -74,7 +97,7 @@ private extension SectionDirection {
         }
     }
 
-    /// The side of the corner this arrow's half is at.
+    /// The side of the square this arrow's half is at.
     var edge: Alignment {
         switch self {
         case .up: .top
@@ -85,8 +108,8 @@ private extension SectionDirection {
     }
 }
 
-/// The part of an arrow's half of the corner that is its own: a triangle
-/// from the corner's edge to its middle.
+/// The part of an arrow's half of the square that is its own: a triangle
+/// from the square's edge to its middle.
 private struct Quarter: Shape {
     let direction: SectionDirection
 
@@ -110,7 +133,7 @@ private struct Quarter: Shape {
 private struct PadCross: Shape {
     func path(in rect: CGRect) -> Path {
         let third = CGSize(width: rect.width / 3, height: rect.height / 3)
-        let corner = CGSize(width: third.width / 4, height: third.width / 4)
+        let round = min(third.width, third.height) / 4, corner = CGSize(width: round, height: round)
         return Path(roundedRect: rect.insetBy(dx: third.width, dy: 0), cornerSize: corner)
             .union(Path(roundedRect: rect.insetBy(dx: 0, dy: third.height), cornerSize: corner))
     }

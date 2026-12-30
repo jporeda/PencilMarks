@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Why the camera can't be used, when it can't.
 enum ImportCameraProblem {
-    /// This device has no document camera.
+    /// This device has no camera on its back.
     case unsupported
     /// The person has turned camera access off for the app.
     case denied
@@ -26,6 +26,7 @@ enum ImportCameraProblem {
 
 /// Three large choices, and the promise that pages stay on the device.
 struct ImportChoicesView: View {
+    let purpose: ImportPurpose
     @Binding var photo: PhotosPickerItem?
     let cameraProblem: ImportCameraProblem?
     let onScan: () -> Void
@@ -35,20 +36,20 @@ struct ImportChoicesView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Pencil Marks reads the clues from the page. You type the categories and items yourself on a later screen.")
+            Text(purpose.introduction)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Label("The page is read on this device. Nothing is sent anywhere.", systemImage: "lock.shield")
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onScan) {
-                ImportChoiceLabel(title: "Scan with Camera", detail: "Take pictures of one or more pages.",
+                ImportChoiceLabel(title: "Scan with Camera", detail: "Take a picture of a page.",
                                   symbol: "doc.viewfinder")
             }
             .disabled(cameraProblem != nil)
             if let cameraProblem {
                 Text(cameraProblem.explanation)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(PageColor.quietText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if cameraProblem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
                     Button("Open Settings") { openURL(settings) }
@@ -88,7 +89,7 @@ private struct ImportChoiceLabel: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(detail).quietText()
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

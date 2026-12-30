@@ -3,6 +3,9 @@
 #   Core      pure Swift puzzle rules: no persistence, no UI
 #   Model     SwiftData storage and every rule for editing it
 #   Services  system integrations (on-device text recognition)
+#   Timing    how long everything on the screens takes or waits, in one file
+#   Look      every color and corner, in three files
+#   Icons     the picture of an item's icon, with the palette of icons
 #   Views     SwiftUI screens, one folder per feature
 #   App       the @main entry point and root view: may use anything
 
@@ -10,12 +13,20 @@ layer Core      PencilMarks/Core/
 layer Model     PencilMarks/Storage/
 layer Services  PencilMarks/Services/
 layer Views     PencilMarks/Features/
+layer Timing    PencilMarks/Features/Style/Timing.swift
+layer Look      PencilMarks/Features/Style/PageColor.swift
+layer Look      PencilMarks/Features/Style/BoardColor.swift
+layer Look      PencilMarks/Features/Style/Corner.swift
+layer Icons     PencilMarks/Features/Style/ItemIconTile.swift
 layer App       PencilMarks/
 
 allow Core:
 allow Model:    Core
 allow Services: Core
-allow Views:    Core Model Services
+allow Timing:
+allow Look:
+allow Icons:    Core Look
+allow Views:    Core Model Services Timing Look Icons
 allow App:      *
 
 forbid-import Core Model Services: SwiftUI UIKit AppKit
@@ -23,6 +34,28 @@ forbid-import Core: CoreData CloudKit SwiftData
 
 forbid Views: \bcontext\.delete\( | Views delete through PuzzleStore, never context.delete
 forbid Views: \bmodelContext\.(insert|delete|save)\( | Views change stored data through PuzzleStore and GridPuzzleSession
+
+# Every duration, delay and wait has a name of its own in Timing.swift, also where it is the system's own.
+forbid Views: \b(duration|nanoseconds|minimumDuration|deadline):\s*[-.\d] | Name this time in Timing.swift
+forbid Views: \.(delay|speed|seconds|milliseconds|microseconds|nanoseconds)\(\s*[-.\d] | Name this time in Timing.swift
+forbid Views: :\s*(TimeInterval|Duration)\??\s*=\s*-?\.?\d | Name this time in Timing.swift
+forbid Views: \bwithAnimation\s*\{|(\bAnimation|\.animation\(|\bwithAnimation\(([^{}]*[(:])?)\s*\.default\b | Name this animation in Timing.swift
+forbid Views: \.(easeIn|easeOut|easeInOut|linear|smooth|snappy|bouncy|spring|interactiveSpring)\b(?!\((duration|response): *[A-Za-z]) | Give this animation a time from Timing.swift
+forbid Views: \bTiming\.\w+\.\w+\s*[-+*/]|[-+*/]\s*Timing\. | A time is not worked out from another: give it its own number in Timing.swift
+
+# Every color has a name of its own in PageColor.swift or BoardColor.swift, also where it is the system's own.
+forbid Views: \b(UIColor|CGColor)\b|\bColor\(\s*(\.|"|\w+:) | Name this color in PageColor.swift, or BoardColor.swift for the grid
+forbid Views: (?<!\w)(Color)?\.(red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|white|black|accentColor)\b | Name this color in PageColor.swift, or BoardColor.swift for the grid
+forbid Views: \b(PageColor|BoardColor)\.\w+\.(mix|opacity)\((?!\s*[\w.]+ \? 1 : 0\)) | Name this see-through color in PageColor.swift, or BoardColor.swift for the grid
+
+# Every corner has a name of its own in Corner.swift, unless it is worked out from a size.
+forbid Views Icons: \b(cornerRadius|corner|cornerSize|topLeading|bottomLeading|bottomTrailing|topTrailing):\s*([^,]*[?:(]\s*)?\.?\d | Name this corner in Corner.swift
+forbid Views Icons: \bCorner\.\w+\s*\+|\bCorner\.\w+\s*-\s*\d | Name this corner in Corner.swift
+
+# Every name that something is stored under is in SavedSetting.swift.
+forbid Model Services Views Look Icons Timing App: \b(App|Scene)Storage\((wrappedValue:[^"]*)?\s*" | Name this setting in SavedSetting.swift
+forbid Core Model Services Views App: \bforKey:\s*"|\bforKey:\s*[\w.]+\.rawValue\b | Name this setting in SavedSetting.swift
+forbid Model Services Views App: \b(static\s+)?let\s+(key|\w*(storage|setting)Key)\s*(:\s*String\s*)?=\s*" | Name this setting in SavedSetting.swift
 
 # Screens may compose other screens, but feature folders don't loop.
 no-cycles PencilMarks/Features/

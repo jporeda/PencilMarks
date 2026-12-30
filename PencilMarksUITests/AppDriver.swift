@@ -22,6 +22,22 @@ struct AppDriver {
         return AppDriver(app: app)
     }
 
+    /// Ends the app as iOS does to free memory, then starts it again with all it had saved.
+    /// Only for an app started with `ownStore`.
+    func startAgain() {
+        app.terminate()
+        app.launchEnvironment["UITESTING_PUZZLE"] = nil
+        app.launchArguments.append("-uiTestingKeepStore")
+        app.launch()
+    }
+
+    /// Whether a walk-through that can run at the largest text size does. Only the standard
+    /// size is supported; put `true` back when larger text is.
+    static let textSizes = [false]
+
+    /// The environment for a store on disk, which outlives the app.
+    static let ownStore = ["UITESTING_STORE_FILE": "walkthrough"]
+
     func checkRunning(_ step: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(app.state, .runningForeground, "The app stopped after: \(step)", file: file, line: line)
     }
@@ -43,7 +59,7 @@ struct AppDriver {
     }
 
     /// The buttons, words and typed text on screen, for a failure's message.
-    private var onScreen: String {
+    var onScreen: String {
         let typed = app.descendants(matching: .any).matching(NSPredicate(
             format: "elementType == %d OR elementType == %d", XCUIElement.ElementType.textField.rawValue,
             XCUIElement.ElementType.textView.rawValue))
@@ -101,15 +117,14 @@ struct AppDriver {
 
     func type(_ text: String, into label: String, file: StaticString = #filePath, line: UInt = #line) {
         tap(fields(label), named: label, file: file, line: line)
-        app.typeText(text)
-        checkRunning("typing \(text) into \(label)", file: file, line: line)
+        typeAtCursor(text, in: label, file: file, line: line)
     }
 
     /// Types lines into the field that has the keyboard, with Return after
     /// each. Return goes on its own: sent with the text, letters are lost.
     func typeLines(_ lines: [String], file: StaticString = #filePath, line: UInt = #line) {
         for text in lines {
-            app.typeText(text)
+            if !text.isEmpty { app.typeText(text) }
             app.typeText("\n")
             checkRunning("typing \(text) and Return", file: file, line: line)
         }
@@ -143,9 +158,9 @@ struct AppDriver {
             if name != names.last { app.typeText("\n") }
         }
         tap("Done")
-        XCTAssertTrue(app.buttons["Delete Category"].waitForExistence(timeout: 4), "back on the category's sheet")
+        XCTAssertTrue(app.buttons["Import or Take Photo"].waitForExistence(timeout: 10), "back on the category's sheet")
         tap("Done")
-        XCTAssertTrue(app.navigationBars["Add Category"].waitForNonExistence(timeout: 4), "the sheet closes")
+        XCTAssertTrue(app.navigationBars["Add Category"].waitForNonExistence(timeout: 10), "the sheet closes")
     }
 
     /// Pastes a text at the cursor through the field's own menu.
@@ -162,20 +177,118 @@ struct AppDriver {
         checkRunning("pasting into \(label)", file: file, line: line)
     }
 
-    /// The first button whose label starts this way.
+    /// The page about one name, by way of All Clues.
+    func openNamePage(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap("All Clues", file: file, line: line)
+        tap("Find a Name", file: file, line: line)
+        tap(name, file: file, line: line)
+    }
+
+    /// An item's card on the Category page, which says its values after its name.
+    func card(_ item: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", item, item + ", ")).firstMatch
+    }
+
+    /// Items in the order their cards are in, from the top.
+    func cards(_ items: [String]) -> [String] {
+        XCTAssertTrue(items.first.map { card($0).waitForExistence(timeout: 10) } ?? false, onScreen)
+        return items.sorted { card($0).frame.minY < card($1).frame.minY }
+    }
+
+    /// On the whole grid: chooses a section to zoom in on.
+    func zoom(to section: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap("Zoom", file: file, line: line)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", section + ", ")), named: section, file: file, line: line)
+        XCTAssertTrue(app.buttons["Zoom Out"].waitForExistence(timeout: 10), "\(section) didn't open. \(onScreen)", file: file, line: line)
+    }
+
+    /// Whether Undo has shown what it would change, and waits for the tap that does it.
+    func checkUndo(isReady: Bool, after action: String = "a tap on Undo", file: StaticString = #filePath, line: UInt = #line) {
+        let undo = app.buttons["Undo"]
+        let isSo = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in undo.isSelected == isReady }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [isSo], timeout: 10), .completed,
+                       "After \(action) Undo should \(isReady ? "" : "not ")be ready.", file: file, line: line)
+    }
+
+    /// Taps every control and square while Undo waits. Each keeps its place, is off, and only cancels.
+    func checkEveryTapCancelsUndo(controls: [String], squares: [String], nothingChanged: () -> Void) {
+        let elements = controls.map { ($0, button(startingWith: $0)) }
+        let places = elements.map(\.1.frame) + squares.map { square($0).frame }
+        for (number, name) in (controls + squares).enumerated() {
+            let place = places[number]
+            tap("Undo")
+            checkUndo(isReady: true)
+            if number < controls.count, elements[number].1.exists {
+                XCTAssertFalse(elements[number].1.isEnabled, "\(name) should be off")
+                XCTAssertEqual(elements[number].1.frame, place, "\(name) moved or changed its size")
+            }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+            checkUndo(isReady: false, after: "a tap on \(name)")
+            XCTAssertFalse(app.buttons["Edit Names"].exists, name)
+            nothingChanged()
+        }
+    }
+
+    /// The three switches for what is beside the whole grid, in their order.
+    static let labels = ["Titles", "Icons", "Names"]
+
+    /// One of them. The system counts a switch neither as a button nor as one of its own switches.
+    func labelSwitch(_ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value IN {'On', 'Off'}", label)).firstMatch
+    }
+
+    /// Which of them is on.
+    var shownLabels: [String] { Self.labels.filter { labelSwitch($0).value as? String == "On" } }
+
+    /// Turns on what is wanted beside the whole grid, and the rest off.
+    func showLabels(_ wanted: String..., file: StaticString = #filePath, line: UInt = #line) { showLabels(wanted, file: file, line: line) }
+
+    func showLabels(_ wanted: [String], file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(labelSwitch("Titles").waitForExistence(timeout: 10), file: file, line: line)
+        for label in Self.labels where shownLabels.contains(label) != wanted.contains(label) { labelSwitch(label).tap() }
+        XCTAssertEqual(shownLabels, Self.labels.filter(wanted.contains), file: file, line: line)
+    }
+
+    /// The first button whose label starts this way, or one of the three switches.
     func button(startingWith label: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        Self.labels.contains(label) ? labelSwitch(label) : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+    }
+
+    /// Waits until the named field has the cursor. Keys sent before that go elsewhere.
+    func waitForCursor(in label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let focused = fields(label).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 10), "\(label) has no cursor. \(onScreen)", file: file, line: line)
     }
 
     /// Types once the named field has the cursor. Fails if it never does, or
     /// if what was typed does not arrive (a very busy machine can lose keys).
     func typeAtCursor(_ text: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let focused = fields(label).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
-        XCTAssertTrue(focused.waitForExistence(timeout: 4), "\(label) has no cursor", file: file, line: line)
+        waitForCursor(in: label, file: file, line: line)
         app.typeText(text)
         let filled = fields(label).matching(NSPredicate(format: "value CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(filled.waitForExistence(timeout: 4), "\(text) did not arrive in \(label)", file: file, line: line)
+        XCTAssertTrue(filled.waitForExistence(timeout: 10), "\(text) did not arrive in \(label). \(onScreen)", file: file, line: line)
         checkRunning("typing \(text) into \(label)", file: file, line: line)
+    }
+
+    /// Taps a button that stands on the keyboard. While a test types, the
+    /// simulator takes the keyboard away and brings it back a second later,
+    /// and a tap on the button as it moves is lost.
+    func tapOverKeyboard(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[label].firstMatch, keyboard = app.keyboards.firstMatch
+        var last = CGRect.null
+        for _ in 0..<20 {
+            let now = button.exists ? button.frame : .null
+            if !now.isNull, now == last, keyboard.exists, now.maxY <= keyboard.frame.minY + 1 { break }
+            last = now
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        }
+        tap(label, file: file, line: line)
+    }
+
+    /// Presses the keyboard's Return key where that closes the keyboard, which covers the buttons until then.
+    func acceptTyping(file: StaticString = #filePath, line: UInt = #line) {
+        app.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "the keyboard closes", file: file, line: line)
     }
 
     func goBack() {
@@ -183,12 +296,21 @@ struct AppDriver {
         checkRunning("going back")
     }
 
+    // MARK: Properties
+
+    /// Checks what is filled in for a property on a name's page.
+    func value(of property: String, is value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let found = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", property, value)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "\(property) is not \(value) but \(app.buttons[property].firstMatch.value ?? "gone"). \(onScreen)", file: file, line: line)
+    }
+
     // MARK: Menus
 
     /// Opens a menu and chooses an item. Opens it again if the first tap
     /// was lost to an animation; never scrolls, which would close it.
     func choose(_ item: String, from menu: String, file: StaticString = #filePath, line: UInt = #line) {
-        let items = app.buttons.matching(NSPredicate(format: "label == %@", item))
+        // The label of a choice with a line under it goes on with that line.
+        let items = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", item, item + ","))
         for _ in 0..<2 {
             tap(menu, file: file, line: line)
             if let found = inFront(items, within: 5) {

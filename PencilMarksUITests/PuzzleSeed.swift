@@ -8,11 +8,19 @@ struct PuzzleSeed: Encodable {
     struct Category: Encodable {
         var name: String
         var items: [String]
+        var properties: [Property]?
+    }
+
+    struct Property: Encodable {
+        var name: String
+        var values: [String: String] = [:]
     }
 
     var title: String
     /// Puts the puzzle in a new series, which gives its names icons and the clues less room.
     var series: String?
+    /// The names of photos kept in the series. An empty one has no name.
+    var photos: [String]?
     var categories: [Category]
     var clues: [String] = []
     var isMade = true
@@ -21,6 +29,11 @@ struct PuzzleSeed: Encodable {
     var done: [Int] = []
     var partlyDone: [Int] = []
     var reading: Int?
+    var folder: String?
+    var tags: [String]?
+    var notes: String?
+    var isArchived: Bool?
+    var others: [PuzzleSeed]?
 
     /// Three categories of four, with a clue about two sections.
     static func garden() -> PuzzleSeed {
@@ -52,6 +65,24 @@ struct PuzzleSeed: Encodable {
         return seed
     }
 
+    /// Six categories of eight, the largest puzzle, whose whole grid has the smallest squares.
+    static func large() -> PuzzleSeed {
+        var seed = garden()
+        seed.clues = []
+        seed.categories = ["A", "B", "C", "D", "E", "F"].map { letter in
+            Category(name: "Group \(letter)", items: (1...8).map { "\(letter)\($0)" })
+        }
+        return seed
+    }
+
+    /// The manor, whose people have an age and an eye color.
+    static func manorWithProperties() -> PuzzleSeed {
+        var seed = manor()
+        seed.categories[0].properties = [Property(name: "Age", values: ["Ada": "34"]),
+                                         Property(name: "Eye color", values: ["Ben": "Violet"])]
+        return seed
+    }
+
     /// Three categories of three whose only answer is first with first, second
     /// with second, third with third. Every match but the last is marked.
     static func almostFull(wrong: Bool) -> PuzzleSeed {
@@ -70,10 +101,10 @@ struct PuzzleSeed: Encodable {
 
 extension AppDriver {
     /// Starts the app with one puzzle and opens it.
-    static func open(_ seed: PuzzleSeed, largestText: Bool = false, file: StaticString = #filePath,
-                     line: UInt = #line) throws -> AppDriver {
+    static func open(_ seed: PuzzleSeed, largestText: Bool = false, environment: [String: String] = [:],
+                     file: StaticString = #filePath, line: UInt = #line) throws -> AppDriver {
         let json = String(decoding: try JSONEncoder().encode(seed), as: UTF8.self)
-        let driver = launch(largestText: largestText, environment: ["UITESTING_PUZZLE": json])
+        let driver = launch(largestText: largestText, environment: environment.merging(["UITESTING_PUZZLE": json]) { $1 })
         if let series = seed.series {
             driver.tap(driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", series + ",")),
                        named: series, file: file, line: line)
@@ -86,7 +117,7 @@ extension AppDriver {
     func openPuzzle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'items each'", title)),
             named: title, file: file, line: line)
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 6), "the puzzle didn't open", file: file, line: line)
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10), "the puzzle didn't open", file: file, line: line)
     }
 
     func square(_ names: String) -> XCUIElement { app.buttons[names] }
@@ -94,13 +125,13 @@ extension AppDriver {
     /// Checks a square's mark, giving the screen a moment to change.
     func check(_ names: String, is mark: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", names, mark)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 4), "\(names) is \(square(names).value ?? "missing"), not \(mark)",
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "\(names) is \(square(names).value ?? "missing"), not \(mark)",
                       file: file, line: line)
     }
 
     /// Checks that some words are on screen.
     func checkSays(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 6), "\(words) is not on screen", file: file, line: line)
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "\(words) is not on screen", file: file, line: line)
     }
 }

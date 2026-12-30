@@ -18,6 +18,7 @@ private struct Snapshot: Equatable {
     var notes: String
     var isFinished: Bool
     var place: PuzzlePlace
+    var itemEdits: PuzzleItemEdits
     var cells: [CellAddress: EffectiveMark]
 
     @MainActor init(_ session: GridPuzzleSession) {
@@ -29,14 +30,15 @@ private struct Snapshot: Equatable {
         notes = session.notes
         isFinished = session.isFinished
         place = session.place
+        itemEdits = session.itemEdits
         cells = session.evaluation.cells
     }
 }
 
 enum SessionChange: CaseIterable, Sendable {
     case set, undo, redo, restart, help, clueNote, clueText
-    case addClue, deleteClue, moveClues, notes, finished, rename, names
-    case tap, slide, clueState, openSection, readClue
+    case addClue, deleteClue, moveClues, notes, finished, rename, names, item
+    case tap, slide, clueState, openSection, readClue, addStatement, truth
 
     @MainActor func apply(to session: GridPuzzleSession) {
         let id = session.clues[0].id
@@ -58,11 +60,20 @@ enum SessionChange: CaseIterable, Sendable {
             var draft = PuzzleDraft(title: session.title, definition: session.definition)
             draft.categories[1].items[2] = " Scullery "
             session.setNames(from: draft)
+        case .item:
+            _ = session.changeItem(ItemRef(category: 0, item: 0), to: "Zed", icon: ItemIcon(symbol: ItemIcon.letterSymbol, color: .purple),
+                                   values: [:], in: nil)
         case .tap: session.tap(cell(0, 2, 1, 2))
         case .slide: session.slide(over: [cell(0, 2, 1, 2), cell(0, 2, 1, 3)])
         case .clueState: session.setClueState(.partlyDone, id: id)
         case .openSection: session.stepSection(by: 1)
         case .readClue: session.read(session.clues[2].id)
+        case .addStatement: session.addClue(text: "Statement: Cy: I sang.")
+        case .truth:
+            session.asOneSave {
+                session.addClue(text: "Statement: Cy: I sang.")
+                if let last = session.clues.last { session.setTruth(.isFalse, id: last.id) }
+            }
         }
     }
 }
@@ -110,23 +121,26 @@ struct StorageSessionTests {
     @Test func everySessionPropertyIsAccountedFor() throws {
         let labels = Set(Mirror(reflecting: try open()).children.compactMap(\.label))
         let saved: Set = ["_title", "_definition", "_work", "_help", "_clues", "_notes", "_isFinished",
-                          "_place"]
-        let notSaved: Set = ["record", "context", "_evaluation", "_saveError", "slideTip", "now", "made",
-                             "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
-                             "answerKey", "checkRun", "deletedClue",
+                          "_place", "_itemEdits"]
+        let notSaved: Set = ["_lock", "_isHighlighting", "record", "context", "_evaluation", "_saveError", "slideTip", "now", "saver",
+                             "made", "_tool", "_status", "_check", "_hint", "_flagged", "_subjects",
+                             "answerKey", "checkRun", "deletedClue", "seen",
+                             "written", "isSaveDue", "isPlaceDue", "saveDepth", "hasUnsavedChanges",
                              "_$observationRegistrar"]
         #expect(labels == saved.union(notSaved))
     }
 
-    /// The same for stored fields: each is set on creation, by `save()`, or
-    /// by `PuzzleStore` when the puzzle joins or leaves a series.
+    /// The same for stored fields: each is set on creation, by `PuzzleParts.write(to:over:)` or the session's save, or
+    /// by `PuzzleStore` when the puzzle joins or leaves a series or is organized.
     @Test func everyRecordFieldIsAccountedFor() throws {
         let entity = try #require(PuzzleStore.schema.entities.first { $0.name == "PuzzleRecord" })
-        let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData",
+        let writtenBySave: Set = ["title", "updatedAt", "isFinished", "notes", "cluesData", "statementsData", "itemEditsData",
                                   "workData", "helpData", "definitionData", "placeData"]
         let setOnCreation: Set = ["id", "kindRaw", "createdAt", "summary", "madeCluesData"]
-        let setByTheStore: Set = ["seriesID"]
-        #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation).union(setByTheStore))
+        let setByTheStore: Set = ["seriesID", "folderID", "tagIDs", "archivedAt"]
+        // Only a newer version of the app sets it; this one reads it.
+        let neverWritten: Set = ["formatVersion"]
+        #expect(Set(entity.attributes.map(\.name)) == writtenBySave.union(setOnCreation).union(setByTheStore).union(neverWritten))
     }
 
     @Test func turningHelpOffLeavesExactlyThePersonsMarks() throws {
@@ -226,5 +240,41 @@ struct StorageSessionTests {
         try PuzzleStore(context: container.mainContext).delete(record)
         session.setMark(.no, at: cell(0, 0, 1, 0))
         #expect(session.saveError != nil)
+    }
+
+    /// A save that fails is told again each time, and the next one that works writes all of it.
+    @Test func whatCouldNotBeSavedGoesWithTheNextSave() throws {
+        var isFull = true
+        let session = try GridPuzzleSession(record: record, context: container.mainContext, saver: { context in
+            if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+            try context.save()
+        })
+        session.setNotes("first")
+        #expect(session.saveError != nil)
+        session.acknowledgeSaveError()
+        #expect(session.saveError == nil)
+        session.setMark(.no, at: cell(0, 0, 1, 0))
+        #expect(session.saveError != nil, "a second failure is told too")
+
+        isFull = false
+        session.setMark(.no, at: cell(0, 1, 1, 1))
+        #expect(session.saveError == nil)
+        let id = record.id
+        let saved = try #require(try ModelContext(container).fetch(FetchDescriptor<PuzzleRecord>(predicate: #Predicate { $0.id == id })).first)
+        let reopened = try GridPuzzleSession(record: saved, context: try #require(saved.modelContext))
+        #expect(reopened.notes == "first")
+        #expect(reopened.work.marks == session.work.marks)
+    }
+
+    /// Closing the app forgets the open puzzle, so the next start is on the title screen.
+    @Test func closingTheAppForgetsTheOpenPuzzle() throws {
+        let name = "closing-\(UUID().uuidString)"
+        let settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        settings.set(record.id.uuidString, forKey: SavedSetting.openPuzzle)
+        let watcher = AppCloseWatcher()
+        watcher.settings = settings
+        watcher.applicationWillTerminate(.shared)
+        #expect(settings.string(forKey: SavedSetting.openPuzzle) == nil)
     }
 }

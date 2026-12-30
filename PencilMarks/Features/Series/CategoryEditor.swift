@@ -15,28 +15,24 @@ final class CategoryEditor {
     private(set) var failure: String?
     /// Items deleted here, the last one last.
     private var removed: [RemovedItem] = []
-    /// The series as last saved.
-    private var series: PuzzleSeries
-    private var listID: SeriesList.ID?
+    /// The category as saved, which the pages of its properties edit too.
+    let list: ListEditor
     /// Set when the sheet is left, after which a name still in the field is not saved.
     private var isClosed = false
-    private let editor: SeriesEditor
 
     /// Edits the category given, or a new one whose name starts as `suggestion`.
     init(editor: SeriesEditor, series: PuzzleSeries, category: SeriesList.ID?, suggestion: String = "") {
-        self.editor = editor
-        self.series = series
-        listID = category
+        list = ListEditor(editor: editor, series: series, listID: category)
         name = series.lists.first { $0.id == category }?.name ?? suggestion
     }
 
     /// The category as saved, or nil while it is not.
-    var saved: SeriesList? { series.lists.first { $0.id == listID } }
+    var saved: SeriesList? { list.list }
 
     // MARK: The name
 
     /// What stops the typed name being used, or nil.
-    var nameProblem: SeriesProblem? { series.problemWithList(named: name, replacing: listID) }
+    var nameProblem: SeriesProblem? { list.series.problemWithList(named: name, replacing: list.listID) }
 
     /// The words for `nameProblem`. An empty name for a new category is not called a mistake.
     var nameProblemText: String? {
@@ -56,12 +52,10 @@ final class CategoryEditor {
     func commitName() -> Bool {
         guard !isClosed, nameProblem == nil else { return false }
         if isNameSaved { return true }
-        if let listID {
-            failure = change { try $0.renameList(listID, to: name) }
+        if let listID = list.listID {
+            failure = list.change { try $0.renameList(listID, to: name) }
         } else {
-            let list = SeriesList(name: name)
-            failure = change { try $0.addList(list) }
-            if failure == nil { listID = list.id }
+            failure = list.create(named: name)
         }
         guard failure == nil else { return false }
         name = name.trimmed
@@ -85,31 +79,47 @@ final class CategoryEditor {
 
     /// Adds one item. Returns what is wrong with it, or nil.
     func addItem(_ item: String, _ icon: ItemIcon) -> String? {
-        problem(with: item, replacing: nil) ?? changeList { try $0.addItem(item, icon: icon) }
+        problem(with: item, replacing: nil) ?? list.changeList { try $0.addItem(item, icon: icon) }
     }
 
     /// Adds the names of a pasted list that the category doesn't have.
     func addItems(_ names: [String]) -> PasteOutcome {
         var added: [String] = []
-        let problem = changeList { added = $0.addItems(names) }
+        let problem = list.changeList { added = $0.addItems(names) }
         return problem == nil
             ? PasteOutcome(added: added, leftOutCount: names.count - added.count, problem: nil)
             : PasteOutcome(added: [], leftOutCount: 0, problem: problem)
     }
 
+    /// Adds items read from a page, in one save. Returns what went wrong, or nil.
+    func addItems(_ plan: CategoryImportPlan) -> String? {
+        list.changeList { try plan.apply(to: &$0) }
+    }
+
     /// Takes a pasted list out again. Returns what went wrong, or nil.
     func removeItems(_ names: [String]) -> String? {
-        changeList { $0.removeItems(named: names) }
+        list.changeList { $0.removeItems(named: names) }
     }
 
-    /// Changes an item. Returns what is wrong with it, or nil.
-    func changeItem(at index: Int, to item: String, _ icon: ItemIcon) -> String? {
-        problem(with: item, replacing: index) ?? changeList { try $0.changeItem(at: index, to: item, icon: icon) }
+    /// Changes an item, and the values given for its properties, in one
+    /// save. Returns what is wrong with it, or nil.
+    ///
+    /// Items are found by name: another device may have changed their places since the sheet was drawn.
+    func changeItem(_ name: String, to item: String, _ icon: ItemIcon,
+                    values: [ItemProperty.ID: String] = [:]) -> String? {
+        problem(with: item, replacing: name) ?? list.changeList {
+            guard let index = $0.index(ofItem: name) else { throw SeriesProblem.notFound }
+            try $0.changeItem(at: index, to: item, icon: icon)
+            for (property, value) in values { try $0.setValue(value, of: property, for: item) }
+        }
     }
 
-    func deleteItem(at index: Int) {
+    func deleteItem(_ name: String) {
         var item: RemovedItem?
-        failure = changeList { item = try $0.removeItem(at: index) }
+        failure = list.changeList {
+            guard let index = $0.index(ofItem: name) else { throw SeriesProblem.notFound }
+            item = try $0.removeItem(at: index)
+        }
         if failure == nil, let item { removed.append(item) }
     }
 
@@ -118,48 +128,21 @@ final class CategoryEditor {
 
     func undoDelete() {
         guard let item = undoable else { return }
-        failure = changeList { try $0.restore(item) }
+        failure = list.changeList { try $0.restore(item) }
         if failure == nil { removed.removeAll { $0 == item } }
     }
 
     /// Deletes the category. Returns whether it is gone.
     func deleteCategory() -> Bool {
-        guard let listID else { return true }
-        failure = change { try $0.removeList(listID) }
+        guard let listID = list.listID else { return true }
+        failure = list.change { try $0.removeList(listID) }
         if failure == nil { close() }
         return failure == nil
     }
 
-    // MARK: Saving
-
     /// A repeat is named, with the category, since the box covers both.
-    private func problem(with item: String, replacing index: Int?) -> String? {
-        guard let saved, let found = saved.index(ofItem: item), found != index else { return nil }
+    private func problem(with item: String, replacing old: String?) -> String? {
+        guard let saved, let found = saved.index(ofItem: item), found != old.flatMap(saved.index(ofItem:)) else { return nil }
         return "\(saved.name) already has \(saved.items[found])."
-    }
-
-    private func changeList(_ edit: (inout SeriesList) throws -> Void) -> String? {
-        guard let listID else { return SeriesProblem.notFound.errorDescription }
-        return change { try $0.editList(listID, edit) }
-    }
-
-    private func change(_ edit: (inout PuzzleSeries) throws -> Void) -> String? {
-        editor.change(seriesWithID: series.id, edit) { series = $0 }
-    }
-}
-
-/// What came of adding a pasted list.
-struct PasteOutcome: Equatable {
-    /// The names added, in the list's order.
-    let added: [String]
-    /// Names the category had already, or that came twice.
-    let leftOutCount: Int
-    /// What went wrong when nothing could be saved.
-    let problem: String?
-
-    /// Such as "Added 5. Left out 1 already here."
-    var text: String {
-        let first = added.isEmpty ? "Nothing added." : "Added \(added.count)."
-        return leftOutCount > 0 ? "\(first) Left out \(leftOutCount) already here." : first
     }
 }

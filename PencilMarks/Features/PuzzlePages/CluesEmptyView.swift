@@ -3,11 +3,15 @@
 import SwiftUI
 import UIKit
 
-/// Says that a puzzle needs no clues in the app, with the two ways to add
+/// Says that a puzzle needs no clues in the app, with the ways to add
 /// them. For the Clues tab under the grid as well as the All Clues page.
 struct CluesEmptyView: View {
     let onType: () -> Void
     let onPaste: () -> Void
+    /// Reads clues from a page; without it there is no button for that.
+    var onImport: (() -> Void)?
+    /// The puzzle can only be looked at, so nothing can be added.
+    var isLocked = false
 
     var body: some View {
         ScrollView {
@@ -15,13 +19,21 @@ struct CluesEmptyView: View {
                 Text("No clues in the app.")
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("That's fine. Work from your paper, or add them here to tick them off.")
-                Button("Type Clues", action: onType)
-                    .buttonStyle(PageButtonStyle(kind: .soft))
-                Button("Paste Clues", action: onPaste)
-                    .buttonStyle(PageButtonStyle(kind: .soft))
-                Text("Paste Clues: copy them first from a message, a web page or a document.")
-                    .quietText()
+                if isLocked {
+                    Text("Clues can't be added here while this puzzle can't be changed.")
+                } else {
+                    Text("That's fine. Work from your paper, or add them here to tick them off.")
+                    Button("Type Clues", action: onType)
+                        .buttonStyle(PageButtonStyle(kind: .soft))
+                    Button("Paste Clues", action: onPaste)
+                        .buttonStyle(PageButtonStyle(kind: .soft))
+                    if let onImport {
+                        Button("Import or Take Photo", action: onImport)
+                            .buttonStyle(PageButtonStyle(kind: .soft))
+                    }
+                    Text("Paste Clues: copy them first from a message, a web page or a document.")
+                        .quietText()
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,7 +55,7 @@ enum CluePaste {
     /// Adds each clue in `text` to the puzzle.
     static func add(_ text: String, to session: GridPuzzleSession) -> Bool {
         let clues = ClueTextParser.clues(from: text)
-        for clue in clues { session.addClue(text: clue) }
+        session.addClues(clues)
         return !clues.isEmpty
     }
 }

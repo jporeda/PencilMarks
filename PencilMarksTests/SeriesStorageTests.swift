@@ -73,9 +73,9 @@ struct SeriesStorageTests {
         var names = PuzzleDraft(title: session.title, definition: session.definition)
         names.categories[0].items[0] = "Zed"
         #expect(session.setNames(from: names))
-        #expect(try series.series().lists[0].items == ["Zed", "Ben", "Cy"], "no other puzzle used the old name")
+        #expect(try series.series().lists[0].items == ["Ada", "Ben", "Cy"], "a name changed in a puzzle stays there")
         try store.add(puzzle, to: series)
-        #expect(try series.series().lists[0].items == ["Zed", "Ben", "Cy"], "adding again changes nothing")
+        #expect(try series.series().lists[0].items == ["Ada", "Ben", "Cy"], "adding again changes nothing")
 
         try store.removeFromSeries(puzzle)
         #expect(puzzle.seriesID == nil)
@@ -100,7 +100,7 @@ struct SeriesStorageTests {
 
         var series = try record.series()
         let people = try #require(series.list(named: "people")).id
-        try series.renameItem(at: 0, in: people, to: "Adelaide")
+        try series.editList(people) { try $0.changeItem(at: 0, to: "Adelaide") }
         try series.removeList(try #require(series.list(named: "Things")).id)
         try series.rename(to: "The Manor")
         try store.updateSeries(record, to: series)
@@ -112,6 +112,23 @@ struct SeriesStorageTests {
         #expect(reread.lists[0].items == ["Adelaide", "Ben", "Cy"])
         #expect(puzzle.definitionData == saved)
         #expect(puzzle.seriesID == record.id)
+    }
+
+    /// Two devices can each make a series called the same before they have synced.
+    @Test func seriesWithTheSameNameCanBothBeEdited() throws {
+        let first = try store.createSeries(named: "Manor")
+        let second = SeriesRecord(title: "manor")
+        second.listsData = try JSONEncoder().encode([SeriesList(name: "People", items: ["Ada"])])
+        store.context.insert(second)
+        try store.context.save()
+        for record in [first, second] {
+            var series = try record.series()
+            try series.addList(named: "Rooms")
+            try store.updateSeries(record, to: series)
+            #expect(try record.series().lists.last?.name == "Rooms")
+        }
+        try store.renameSeries(second, to: "Village")
+        #expect(throws: SeriesProblem.duplicateSeriesName) { try store.renameSeries(second, to: "Manor") }
     }
 
     @Test func badSeriesNamesAndListsAreRefused() throws {
@@ -132,7 +149,7 @@ struct SeriesStorageTests {
         #expect(!container.mainContext.hasChanges)
     }
 
-    @Test func deletingASeriesLeavesItsPuzzlesWhole() throws {
+    @Test func aNewSeriesThatIsDiscardedLeavesAnyPuzzleWhole() throws {
         let series = try store.createSeries(named: "Manor")
         let other = try store.createSeries(named: "Village")
         let puzzle = try store.createGridPuzzle(from: draft(), in: series)
@@ -144,7 +161,7 @@ struct SeriesStorageTests {
         let definition = puzzle.definitionData
         let work = puzzle.workData
 
-        try store.deleteSeries(series)
+        try store.discardNewSeries(series)
 
         #expect(try store.allSeries().map(\.title) == ["Village"])
         #expect(puzzle.seriesID == nil)

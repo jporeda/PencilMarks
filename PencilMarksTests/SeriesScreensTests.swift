@@ -135,14 +135,13 @@ struct SeriesScreensTests {
         #expect(try store.allSeries().count == 1)
     }
 
-    @Test func deletingASeriesLeavesItsPuzzleWithItsNames() throws {
+    @Test func deletingASeriesDeletesItsPuzzles() throws {
         let puzzle = try store.addSamplePuzzle()
-        let definition = puzzle.definitionData
+        let other = try store.addSamplePuzzle().id
         #expect(editor.add(puzzle, toNewSeriesNamed: "Manor") == nil)
         let manor = try #require(try store.series(for: puzzle))
         #expect(editor.delete(manor) == nil)
-        #expect(puzzle.seriesID == nil)
-        #expect(puzzle.definitionData == definition)
+        #expect(try store.libraryContents().puzzles.map(\.id) == [other])
         #expect(try store.allSeries().isEmpty)
     }
 }

@@ -20,8 +20,10 @@ struct ClueSubject: Hashable, Sendable {
     let items: [ItemRef]
     let places: [CluePlace]
 
-    /// More than one section, so the person needs a way to each.
-    var hasSeveralSections: Bool { Set(places.map(\.section)).count > 1 }
+    /// The sections of the places, each once, in the order the clue gives them.
+    var sections: [GridBlock] {
+        places.map(\.section).reduce(into: []) { found, section in if !found.contains(section) { found.append(section) } }
+    }
 
     /// From the clue as the app made it, or else from the names in its words.
     init(text: String, made: GridClue?, definition: GridDefinition) {
@@ -86,15 +88,15 @@ struct ClueShortcut: Hashable, Sendable {
 
     /// The first skipped clue: not done, and before one the person has got
     /// to. When there is none, the first partly done clue. The clue being
-    /// read is never pointed at.
+    /// read is never pointed at, and a statement, which is never done, isn't either.
     static func next(in clues: [Clue], reading id: Clue.ID?) -> ClueShortcut? {
         let reached = clues.lastIndex { $0.id == id || $0.state != .notDone } ?? 0
-        if let index = clues.prefix(reached).firstIndex(where: { $0.state == .notDone && $0.id != id }) {
+        if let index = clues.prefix(reached).firstIndex(where: { $0.kind == .clue && $0.state == .notDone && $0.id != id }) {
             return ClueShortcut(clueID: clues[index].id, title: "Go to Clue \(index + 1)")
         }
         let partly = clues.filter { $0.state == .partlyDone && $0.id != id }
         guard let first = partly.first else { return nil }
         return ClueShortcut(clueID: first.id,
-                            title: "Partly Done: \(partly.count) \(partly.count == 1 ? "Clue" : "Clues")")
+                            title: "Partly Done: \(OrganizeWording.count(partly.count, "Clue"))")
     }
 }

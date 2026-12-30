@@ -28,6 +28,18 @@ struct PlaceTests {
         #expect(try puzzle.open(now: thursday).status == PuzzleStatus("Last mark: Hall and Plum, cross."))
     }
 
+    @Test func sectionsWhereAHighlightCrossesAreAmongTheHighlighted() throws {
+        let session = try OpenPuzzle().open()
+        for clue in session.clues {
+            session.read(clue.id)
+            let categories = Set(session.items(in: clue).map(\.category))
+            #expect(session.crossingSections.isSubset(of: session.highlightedSections))
+            #expect(session.crossingSections.isEmpty == (categories.count < 2), "\(clue.text)")
+        }
+        session.isHighlighting = false
+        #expect(session.crossingSections.isEmpty)
+    }
+
     @Test func movingAroundIsNotWorkOnThePuzzle() throws {
         let puzzle = try OpenPuzzle()
         puzzle.record.updatedAt = .distantPast
@@ -112,7 +124,7 @@ struct PlaceTests {
         let session = try OpenPuzzle(drawing: Manor.stuck).open()
         #expect(session.matchCount(in: Manor.section(0, 1)) == 1)
         #expect(session.matchCount(in: Manor.section(3, 1)) == 0)
-        #expect(session.matchesFound == 3 && session.matchesNeeded == 30)
+        #expect(session.evaluation.matches.count == 3 && session.matchesNeeded == 30)
         let table = ResultsSummary(definition: session.definition, evaluation: session.evaluation)
         #expect(table.rows[3].cells.map(\.square) == [cell(0, 3, 1, 2), nil, nil])
     }

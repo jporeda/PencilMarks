@@ -3,21 +3,22 @@
 
 import SwiftUI
 
-/// Every clue in number order, or only those about one name.
+/// Every clue in number order.
 struct ClueList: View {
     let session: GridPuzzleSession
-    /// The name whose clues are shown; nil shows them all.
-    @Binding var name: ItemRef?
-    /// True while the field for typing clues is open.
-    @Binding var isTypingClues: Bool
+    /// What the open field is for typing; nil while there is none.
+    @Binding var typing: Clue.Kind?
     var focus: FocusState<ClueListField?>.Binding
+    let onPaste: () -> Void
+    let onImport: () -> Void
     /// Called after a clue was chosen, to go back to the grid.
     let onRead: () -> Void
+    /// Opens the page about a name found with "Find a Name".
+    let onName: (ItemRef) -> Void
 
     @State private var hidesDone = false
     @State private var newClue = ""
     @State private var edit: ClueEdit?
-    @State private var isPasteEmpty = false
     @State private var isChoosingName = false
 
     /// Where a new clue is scrolled to. A list counts the part of it under
@@ -25,31 +26,34 @@ struct ClueList: View {
     private static let aboveKeyboard = UnitPoint(x: 0.5, y: 0.2)
 
     private var entries: [NumberedClue] {
-        NumberedClue.list(session.clues,
-                          onlyIDs: name.map { Set(session.clues(about: $0).map(\.id)) },
-                          hidingDone: hidesDone)
+        NumberedClue.list(session.clues, onlyIDs: nil, hidingDone: hidesDone)
     }
 
     /// Clues are dragged only when all of them show; between hidden ones
     /// there is no telling where a clue would land.
     private var dragAction: ((IndexSet, Int) -> Void)? {
-        guard name == nil, !hidesDone else { return nil }
+        guard !hidesDone, session.lock == nil else { return nil }
         return { session.moveClues(fromOffsets: $0, toOffset: $1) }
+    }
+
+    /// Swiping a clue away, unless the puzzle can only be looked at.
+    private var deleteAction: ((IndexSet) -> Void)? {
+        session.lock == nil ? { deleteRows(at: $0) } : nil
     }
 
     var body: some View {
         Group {
-            if session.clues.isEmpty && !isTypingClues {
-                CluesEmptyView(onType: { isTypingClues = true }, onPaste: paste)
+            if session.clues.isEmpty && typing == nil {
+                CluesEmptyView(onType: { typing = .clue }, onPaste: onPaste, onImport: onImport,
+                               isLocked: session.lock != nil)
             } else {
                 list
             }
         }
         .onChange(of: focus.wrappedValue) { old, new in focusMoved(from: old, to: new) }
         .onDisappear(perform: commitNewClue)
-        .nothingToPasteAlert(isPresented: $isPasteEmpty)
         .sheet(isPresented: $isChoosingName) {
-            FindNameSheet(definition: session.definition) { name = $0 }
+            FindNameSheet(definition: session.definition) { onName($0) }
         }
     }
 
@@ -61,38 +65,35 @@ struct ClueList: View {
                     ClueListRow(session: session, entry: entry, edit: $edit, focus: focus,
                                 onRead: { read(entry.id) }, onDelete: { delete(entry.id) })
                 }
-                .onDelete(perform: deleteRows)
+                .onDelete(perform: deleteAction)
                 .onMove(perform: dragAction)
-                addButtons.listRowBackground(PageColor.page).listRowSeparator(.hidden)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .onAppear {
                 // To the top, so that a clue taller than the page shows from its first line.
-                if name == nil, let id = session.place.clueID, id != session.clues.first?.id {
+                if let id = session.place.clueID, id != session.clues.first?.id {
                     proxy.scrollTo(id, anchor: .top)
                 }
             }
-            .onChange(of: session.clues.last?.id) { _, last in
-                guard isTypingClues, let last else { return }
+            .onChange(of: session.clues.map(\.id)) { old, new in
+                // Not always the last of the list: statements come after the clues.
+                guard typing != nil, let last = new.last(where: { !old.contains($0) }) else { return }
                 // Once the list has the new row; before that it can't be scrolled to.
-                Task { withAnimation { proxy.scrollTo(last, anchor: Self.aboveKeyboard) } }
+                Task { withAnimation(Timing.AllClues.scrollsToNewClue) { proxy.scrollTo(last, anchor: Self.aboveKeyboard) } }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isTypingClues { newClueField }
+                if let typing { newField(typing) }
             }
         }
     }
 
-    // MARK: Above and below the clues
+    // MARK: Above the clues
 
     @ViewBuilder
     private var topButtons: some View {
-        if name != nil {
-            Button("Show All \(session.clues.count)") { name = nil }
-                .buttonStyle(PageButtonStyle(kind: .white))
-        } else if !session.clues.isEmpty {
+        if !session.clues.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { findAndHide(isWide: false) }
                 VStack(spacing: 8) { findAndHide(isWide: true) }
@@ -103,42 +104,32 @@ struct ClueList: View {
     @ViewBuilder
     private func findAndHide(isWide: Bool) -> some View {
         Button("Find a Name", systemImage: "magnifyingglass") { isChoosingName = true }
-            .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
+            .buttonStyle(PageButtonStyle(kind: .card, isWide: isWide))
         if !isWide { Spacer(minLength: 0) }
         if session.doneClueCount > 0 {
-            Button("\(hidesDone ? "Show" : "Hide") Done Clues (\(session.doneClueCount))") { hidesDone.toggle() }
-                .buttonStyle(PageButtonStyle(kind: .white, isWide: isWide))
-        }
-    }
-
-    @ViewBuilder
-    private var addButtons: some View {
-        if name == nil {
-            VStack(spacing: 8) {
-                Button("Type Clues") { isTypingClues = true }
-                    .buttonStyle(PageButtonStyle(kind: .white))
-                Button("Paste Clues", action: paste)
-                    .buttonStyle(PageButtonStyle(kind: .white))
-            }
-            .padding(.vertical, 8)
+            // Short, so that it stays on one line beside the other.
+            Button("\(hidesDone ? "Show" : "Hide") Done (\(session.doneClueCount))") { hidesDone.toggle() }
+                .buttonStyle(PageButtonStyle(kind: .card, isWide: isWide))
+                .accessibilityLabel("\(hidesDone ? "Show" : "Hide") Done Clues (\(session.doneClueCount))")
         }
     }
 
     /// Under the list, not in it: a field in the list loses the keyboard
     /// when the clue it added pushes it down.
-    private var newClueField: some View {
+    private func newField(_ kind: Clue.Kind) -> some View {
         HStack(alignment: .bottom) {
-            TextField("Type a clue", text: $newClue, axis: .vertical)
+            TextField("Type a \(kind.name.lowercased())", text: $newClue, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .focused(focus, equals: .newClue)
                 .frame(minHeight: 44)
-                .accessibilityLabel("New clue")
+                .accessibilityLabel("New \(kind.name.lowercased())")
                 .onChange(of: newClue) { old, value in
                     // Return types a line break in a wrapping field: take it as "add".
-                    let (added, rest) = ClueDrafts.taking(value, was: old)
-                    guard rest != value else { return }
+                    let (added, rest) = ClueDrafts.taking(value, was: old, kind: kind)
+                    // What can't be added stays in the field.
+                    guard rest != value, session.canChange() else { return }
                     newClue = rest
-                    for text in added { session.addClue(text: text) }
+                    session.addClues(added)
                 }
                 .onSubmit {
                     commitNewClue()
@@ -148,8 +139,9 @@ struct ClueList: View {
             Button("Add", action: commitNewClue)
                 .buttonStyle(PageButtonStyle(kind: .solid, isWide: false))
                 .fixedSize()
-                .accessibilityLabel("Add Clue")
+                .accessibilityLabel("Add \(kind.name)")
         }
+        .changesPuzzle(session)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(PageColor.page)
@@ -158,16 +150,18 @@ struct ClueList: View {
     // MARK: Changes
 
     private func commitNewClue() {
-        let added = ClueDrafts.newClues(from: newClue)
+        // What can't be added stays in the field, not lost.
+        guard session.canChange() else { return }
+        let added = ClueDrafts.newClues(from: newClue, kind: typing ?? .clue)
         newClue = ""
-        for text in added { session.addClue(text: text) }
+        session.addClues(added)
     }
 
     private func focusMoved(from old: ClueListField?, to new: ClueListField?) {
         switch old {
         case .newClue:
             commitNewClue()
-            isTypingClues = false
+            typing = nil
         case let .editing(id, part):
             // Every change is already saved; this only closes the editor.
             if new != old, edit?.id == id, edit?.part == part { edit = nil }
@@ -189,10 +183,6 @@ struct ClueList: View {
 
     private func deleteRows(at offsets: IndexSet) {
         for id in offsets.map({ entries[$0].id }) { delete(id) }
-    }
-
-    private func paste() {
-        isPasteEmpty = !CluePaste.add(to: session)
     }
 }
 

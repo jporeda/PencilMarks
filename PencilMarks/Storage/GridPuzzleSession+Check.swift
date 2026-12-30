@@ -97,13 +97,15 @@ extension GridPuzzleSession {
 
     /// Makes the hint's marks, as one change.
     func useHint() {
-        guard case let .found(hint) = hint, let first = hint.squares.first else { return }
-        changeWork { $0.setMarks(hint.mark, at: hint.squares, as: hint.squares.count == 1 ? .mark : .crossOut) }
-        open(first)
-        if hint.squares.count == 1 {
-            reportMark(first)
-        } else {
-            reportCrossed(hint.squares.count)
+        asOneSave {
+            guard canChange(), case let .found(hint) = hint, let first = hint.squares.first else { return }
+            changeWork { $0.setMarks(hint.mark, at: hint.squares, as: hint.squares.count == 1 ? .mark : .crossOut) }
+            open(first)
+            if hint.squares.count == 1 {
+                reportMark(first)
+            } else {
+                reportCrossed(hint.squares.count)
+            }
         }
     }
 

@@ -1,5 +1,4 @@
-// The line above the bottom bar of the puzzle screen: what just happened,
-// and at most one button.
+// What just happened in a puzzle, and at most one button. Few of these show; all are read to a person using VoiceOver.
 
 import Foundation
 
@@ -14,6 +13,17 @@ struct PuzzleStatus: Hashable, Sendable {
         self.title = title
         self.text = text
         self.offer = offer
+    }
+}
+
+extension PuzzleStatus {
+    /// Whether it is shown over the clue. Only what ends a puzzle is: the grid itself
+    /// shows what a mark did, and the Help page has the switch that crosses out the others.
+    var isShown: Bool {
+        switch offer {
+        case .checkMarks, .markAsFinished, .clearWrongMatches: true
+        default: false
+        }
     }
 }
 

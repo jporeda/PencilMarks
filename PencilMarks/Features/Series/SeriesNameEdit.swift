@@ -53,19 +53,3 @@ enum SeriesNameEdit: Identifiable, Hashable {
         }
     }
 }
-
-/// Keeps a typed name on one line even though its field can wrap.
-enum SeriesNameText {
-    /// Removes line breaks from an edited name. `pressedReturn` is true
-    /// when a line break is the only change or the edit ends with one,
-    /// which is how a wrapping field reports the Return key. Line breaks
-    /// inside the text (a pasted name) become spaces.
-    static func singleLine(_ new: String, was old: String) -> (text: String, pressedReturn: Bool) {
-        guard new.contains(where: \.isNewline) else { return (new, false) }
-        if new.components(separatedBy: .newlines).joined() == old { return (old, true) }
-        let text = new.components(separatedBy: .newlines)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-        return (text, new.last?.isNewline == true)
-    }
-}

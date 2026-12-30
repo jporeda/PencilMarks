@@ -1,5 +1,4 @@
-// The page with every clue, the matches and the notes of a puzzle, and the
-// same page opened for the clues about one name.
+// The page with every clue, the matches and the notes of a puzzle.
 
 import SwiftUI
 
@@ -15,87 +14,96 @@ enum AllCluesTab: String, CaseIterable, Identifiable {
 /// Every clue of a puzzle, with its matches and notes one tap away.
 struct AllCluesPage: View {
     let session: GridPuzzleSession
+    /// How the photo last looked at was enlarged, kept while the puzzle is open.
+    let photoZoom: PhotoZoom
+    /// Opens the sheet that puts the puzzle in a series.
+    let onAddToSeries: () -> Void
+    /// Opens an item to change it, at one of its values or at its name.
+    let onEdit: (ItemRef, ItemProperty.ID?) -> Void
     /// Goes back to the grid. A clue or a match that was tapped is already open there.
     let onClose: () -> Void
 
     @State private var tab: AllCluesTab
+    /// The name found with "Find a Name", whose page then covers this one.
     @State private var name: ItemRef?
-    @State private var isTypingClues: Bool
+    /// Whether the photos of the series cover this page.
+    @State private var showsPhotos = false
+    @State private var typing: Clue.Kind?
     @State private var isTypingNotes = false
+    @State private var isPasteEmpty = false
+    @State private var importing: ImportPurpose?
     @FocusState private var focus: ClueListField?
 
-    /// Opens at `tab`. `name` limits the clues to those about one name until
-    /// the person asks for them all; `isTypingClues` opens the field for
-    /// typing clues at once.
-    init(session: GridPuzzleSession, tab: AllCluesTab = .clues, name: ItemRef? = nil,
-         isTypingClues: Bool = false, onClose: @escaping () -> Void) {
+    /// Opens at `tab`. `isTypingClues` opens the field for typing clues at once.
+    init(session: GridPuzzleSession, tab: AllCluesTab = .clues,
+         isTypingClues: Bool = false, photoZoom: PhotoZoom = PhotoZoom(), onAddToSeries: @escaping () -> Void = {}, onEdit: @escaping (ItemRef, ItemProperty.ID?) -> Void, onClose: @escaping () -> Void) {
         self.session = session
+        self.photoZoom = photoZoom
+        self.onAddToSeries = onAddToSeries
+        self.onEdit = onEdit
         self.onClose = onClose
         _tab = State(initialValue: tab)
-        _name = State(initialValue: name)
-        _isTypingClues = State(initialValue: isTypingClues)
+        _typing = State(initialValue: isTypingClues ? .clue : nil)
     }
 
     var body: some View {
-        PuzzlePageFrame(title: title, isTyping: focus != nil || isTypingNotes, onClose: onClose) {
+        // Kept underneath, so the list is where it was on the way back.
+        ZStack {
+            page.accessibilityHidden(name != nil || showsPhotos)
+            if let name {
+                NamePage(session: session, item: name, backTitle: "All Clues", onEdit: { onEdit(name, $0) },
+                         onClose: { self.name = nil }, onRead: onClose)
+            }
+            if showsPhotos {
+                PuzzlePhotos(seriesID: session.record.seriesID, zoom: photoZoom, backTitle: "Back to All Clues",
+                             onAddToSeries: onAddToSeries) { showsPhotos = false }
+            }
+        }
+    }
+
+    private var page: some View {
+        PuzzlePageFrame(title: "All Clues", isTyping: focus != nil || isTypingNotes, hasReturn: true, onClose: onClose) {
+            if tab == .clues {
+                CluesMenu(session: session, onPhotos: openPhotos, onType: { typing = $0 }, onPaste: paste, onImport: { importing = $0 })
+            }
+        } content: {
             VStack(spacing: 0) {
-                if name == nil { AllCluesTabs(tab: $tab) }
+                AllCluesTabs(tab: $tab)
                 switch tab {
                 case .clues:
-                    ClueList(session: session, name: $name, isTypingClues: $isTypingClues,
-                             focus: $focus, onRead: onClose)
+                    ClueList(session: session, typing: $typing,
+                             focus: $focus, onPaste: paste, onImport: { importing = .clues }, onRead: onClose, onName: { name = $0 })
                 case .matches:
                     MatchesTable(session: session, onOpen: onClose)
                 case .notes:
                     NotesEditor(session: session) { isTypingNotes = $0 }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { deletedClue }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if tab == .clues { DeletedClueBar(session: session) } }
+        }
+        .nothingToPasteAlert(isPresented: $isPasteEmpty)
+        .sheet(isPresented: Binding { importing != nil } set: { if !$0 { importing = nil } }) {
+            ImportPuzzleScreen(purpose: importing ?? .clues, onFinish: take, onCancel: { importing = nil })
+                .presentationSizing(.page)
         }
     }
 
-    private var title: String {
-        guard let name else { return "All Clues" }
-        return NumberedClue.title(count: session.clues(about: name).count, about: session.definition.name(of: name))
+    /// The keyboard goes, as the photos lie over this page.
+    private func openPhotos() {
+        focus = nil
+        showsPhotos = true
     }
 
-    /// "Clue 7 deleted." with "Bring It Back".
-    @ViewBuilder
-    private var deletedClue: some View {
-        if tab == .clues, let status = session.status, let offer = status.offer, offer == .bringBackClue {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Text(status.text)
-                    Spacer(minLength: 0)
-                    bringBack(offer)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(status.text).fixedSize(horizontal: false, vertical: true)
-                    bringBack(offer)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(PageColor.card)
-            .overlay(alignment: .top) { Divider() }
-        }
+    /// Adds the clues and statements read from a page, or opens the field when the person would rather type.
+    private func take(_ draft: PuzzleDraft) {
+        let kind: Clue.Kind = if case .statements = importing { .statement } else { .clue }
+        importing = nil
+        session.addClues(draft.clueTexts)
+        if draft.clueTexts.isEmpty { typing = kind }
     }
 
-    private func bringBack(_ offer: PuzzleOffer) -> some View {
-        Button(offer.title) { session.accept(offer) }
-            .buttonStyle(PageButtonStyle(kind: .soft, isWide: false))
-    }
-}
-
-/// The clues about one name, opened by tapping the name at the grid's edge.
-struct NameCluesPage: View {
-    let session: GridPuzzleSession
-    let item: ItemRef
-    let onClose: () -> Void
-
-    var body: some View {
-        AllCluesPage(session: session, name: item, onClose: onClose)
+    private func paste() {
+        isPasteEmpty = !CluePaste.add(to: session)
     }
 }
 
@@ -125,7 +133,7 @@ private struct AllCluesTabs: View {
                 Text(item.rawValue)
                     .fontWeight(.semibold)
                     .fixedSize()
-                    .foregroundStyle(tab == item ? Color.white : PageColor.link)
+                    .foregroundStyle(tab == item ? PageColor.solidText : PageColor.link)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
                     .background(tab == item ? PageColor.solid : Color.clear, in: Capsule())

@@ -14,7 +14,7 @@ struct EffectiveMark: Hashable, Sendable {
 }
 
 /// What a grid shows after help is applied to the person's marks.
-struct GridEvaluation: Sendable {
+struct GridEvaluation: Hashable, Sendable {
     /// Every square that is not blank.
     var cells: [CellAddress: EffectiveMark] = [:]
     /// Squares that contradict each other. Empty unless `HelpSettings.flagMistakes` is on.

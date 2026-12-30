@@ -57,6 +57,15 @@ struct UndoHistoryTests {
         #expect(work.marks == after)
     }
 
+    /// What a version of the app adds to the saved form doesn't keep another from reading the rest.
+    @Test func unknownPartsOfASavedPuzzleAreIgnored() throws {
+        var work = GridWork()
+        work.setMark(.yes, at: cell(0, 0, 1, 0))
+        var saved = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(work)) as? [String: Any])
+        saved["earlierUndo"] = Data([1, 0, 1]).base64EncodedString()
+        #expect(try JSONDecoder().decode(GridWork.self, from: JSONSerialization.data(withJSONObject: saved)) == work)
+    }
+
     @Test func settingSquaresThatAlreadyHaveTheMarkIsNoStep() {
         var work = GridWork()
         work.setMarks(.no, at: [cell(0, 0, 1, 0), cell(0, 0, 1, 1)], as: .crossOut)

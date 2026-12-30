@@ -1,5 +1,5 @@
-// Tests for the smaller sums of the puzzle screen: the whole grid's page,
-// the title, the pair buttons, the answer's table and the clue card.
+// Tests for the smaller sums of the puzzle screen: the title,
+// the clue box, the answer's table and the clue card.
 
 import CoreGraphics
 import Testing
@@ -7,31 +7,6 @@ import Testing
 
 @MainActor
 struct PuzzleScreenTests {
-    private func wholeGrid(_ categories: Int, _ items: Int, width: CGFloat = 370, size: CGFloat = 13,
-                           names: [String]? = nil) -> WholeGridLayout {
-        WholeGridLayout(definition: BoardTest.definition(categories: categories, items: items, names: names),
-                        width: width, text: BoardFonts.measurer(size: size))
-    }
-
-    @Test func theWholeGridShowsMarksOnlyWhenTheyCanBeMadeOut() {
-        #expect(wholeGrid(3, 4).showsMarks)
-        #expect(wholeGrid(4, 5).showsMarks)
-        #expect(!wholeGrid(5, 5).showsMarks)
-        #expect(!wholeGrid(6, 8).showsMarks)
-    }
-
-    @Test func theWholeGridFitsEveryPhone() {
-        for width in [CGFloat(343), 358, 370, 408] {
-            for size in [CGFloat(13), 22] {
-                for categories in 3...6 {
-                    let layout = wholeGrid(categories, 5, width: width, size: size)
-                    #expect(layout.sideWidth + layout.part * CGFloat(categories - 1) <= width)
-                    #expect(layout.part >= 40)
-                }
-            }
-        }
-    }
-
     @Test func aShortTitleIsLargeAndALongOneIsWhole() {
         #expect(PuzzleTitle.fontSize(for: "Manor 15", width: 146, isLargestText: false) == 17)
         #expect(PuzzleTitle.fontSize(for: "Manor 15", width: 146, isLargestText: true) == 28)
@@ -45,19 +20,23 @@ struct PuzzleScreenTests {
         }
     }
 
-    @Test func theRowAboveTheCluesGivesWayToTheClueBeingRead() {
-        #expect(CluesArea.showsShortcuts(room: 210, shortcuts: 44, clue: 130))
-        #expect(!CluesArea.showsShortcuts(room: 210, shortcuts: 44, clue: 178))
+    @Test func aClueThatGoesOnIsCutBetweenLines() {
+        let line = BoardFonts.measurer(size: 17).lineHeight, top = ClueBoxMetrics.aroundWords
+        #expect(ClueBoxMetrics.wholeLines(in: top + line * 2.6, textScale: 1) == top + line * 2)
+        #expect(ClueBoxMetrics.wholeLines(in: top + line * 3, textScale: 1) == top + line * 3)
+        #expect(ClueBoxMetrics.wholeLines(in: 10, textScale: 1) == top + line, "one line at the least")
     }
 
-    @Test func pairButtonsGoUnderEachOtherWhenTheirNamesDoNotFit() {
-        func size(_ titles: [String], _ scale: CGFloat) -> CGFloat? {
-            CluePairButtons.fontSize(for: titles, width: 330, gap: 12, textScale: scale)
+    @Test func theClueBoxGrowsUpToTheChosenLines() {
+        func height(_ words: Int, _ lines: Int?) -> CGFloat {
+            let text = Array(repeating: "Ada was never there.", count: words).joined(separator: " ")
+            return ClueBoxHeight(contents: [.init(place: "1/1", text: text, note: "")], width: 374,
+                                 category: .large, lines: lines).largest
         }
-        #expect(size(["Dot and Library", "Dot and Cherry"], 1) == 15)
-        #expect(size(["Dot and Library", "Dot and Cherry"], 3.2) == nil)
-        #expect(size(Array(repeating: "Ada and Hall", count: 4), 1) == nil)
-        #expect(size([], 1) == nil)
+        #expect(height(20, 3) < height(20, 4) && height(20, 6) < height(20, nil))
+        #expect(height(1, 3) == height(1, nil), "a short clue takes no more than it needs")
+        #expect(abs(height(20, 3) - (3 * 20.3 + 10 + 44)) < 4, "the words and one row of buttons, whatever the clue is about")
+        #expect(height(1, 3) < 93)
     }
 
     @Test func theAnswersTableSharesTheWidthOrGivesWayToAList() throws {

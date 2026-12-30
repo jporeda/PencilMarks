@@ -9,10 +9,14 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
     case missingSeriesName
     /// Another series already has this name.
     case duplicateSeriesName
+    /// The series with this name is archived, so the person may not see it.
+    case duplicateArchivedSeriesName
     case missingListName
     case duplicateListName
     case missingItemName
     case duplicateItemName
+    case missingPropertyName
+    case duplicatePropertyName
     /// The list or item being edited is not in the series.
     case notFound
 
@@ -20,10 +24,13 @@ enum SeriesProblem: LocalizedError, Hashable, Sendable {
         switch self {
         case .missingSeriesName: "The series needs a name."
         case .duplicateSeriesName: "Another series already has that name."
+        case .duplicateArchivedSeriesName: "Another series already has that name. It is in the Archive."
         case .missingListName: "The category needs a name."
         case .duplicateListName: "The series already has a category with that name."
         case .missingItemName: "The name can't be empty."
         case .duplicateItemName: "The category already has that name."
+        case .missingPropertyName: "The property needs a name."
+        case .duplicatePropertyName: "The category already has a property with that name."
         case .notFound: "That is not in the series any more."
         }
     }
@@ -76,76 +83,6 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
             if found == nil { lists.append(SeriesList(name: listName)) }
             let index = found ?? lists.count - 1
             lists[index].addItems(category.items)
-        }
-    }
-
-    /// Takes in a saved puzzle's names after they were edited in place, so
-    /// a corrected typo is corrected here too. `old` and `new` are the
-    /// puzzle's categories before and after, compared by position, and
-    /// only a name that changed does anything: a category or item left as
-    /// it was never touches the series, even when the series has no such
-    /// list or name (it may have been renamed or removed there on purpose).
-    /// `otherPuzzles` holds the categories of the series' other puzzles.
-    ///
-    /// A changed name is renamed in the series, unless another puzzle of
-    /// the series still uses the old one; then the new one is added. That
-    /// goes for a category (its list) and for an item alike. A changed item
-    /// whose category has no list does nothing. No name is ever removed.
-    mutating func takeRenames(from old: [PuzzleCategory], to new: [PuzzleCategory],
-                              otherPuzzles: [[PuzzleCategory]]) {
-        guard old.count == new.count else { return }
-        for (was, now) in zip(old, new) where was.items.count == now.items.count {
-            if was.name.trimmed != now.name.trimmed {
-                takeCategoryRename(from: was, to: now, otherPuzzles: otherPuzzles)
-            }
-            takeItemRenames(from: was, to: now, otherPuzzles: otherPuzzles)
-        }
-    }
-
-    /// A category's new name: its list is renamed, or, when another puzzle
-    /// still has a category with the old name, a list with the new name
-    /// and the category's names is added. Nothing happens when the series
-    /// already has a list with the new name, or none with the old one.
-    private mutating func takeCategoryRename(from was: PuzzleCategory, to now: PuzzleCategory,
-                                             otherPuzzles: [[PuzzleCategory]]) {
-        let newName = now.name.trimmed
-        guard !newName.isEmpty, let index = lists.firstIndex(where: { $0.name.nameKey == was.name.nameKey }) else {
-            return
-        }
-        if was.name.nameKey == newName.nameKey {
-            lists[index].name = newName
-            return
-        }
-        guard list(named: newName) == nil else { return }
-        let usedElsewhere = otherPuzzles.joined().contains { $0.name.nameKey == was.name.nameKey }
-        if usedElsewhere {
-            merge([now])
-        } else {
-            lists[index].name = newName
-        }
-    }
-
-    /// A category's changed items, in the list with the category's name.
-    private mutating func takeItemRenames(from was: PuzzleCategory, to now: PuzzleCategory,
-                                          otherPuzzles: [[PuzzleCategory]]) {
-        guard let index = lists.firstIndex(where: { $0.name.nameKey == now.name.nameKey }) else { return }
-        let listKey = lists[index].name.nameKey
-        let usedElsewhere = Set(otherPuzzles.joined()
-            .filter { $0.name.nameKey == listKey }
-            .flatMap(\.items).map(\.nameKey))
-        let stillUsedHere = Set(now.items.map(\.nameKey))
-        for (oldItem, newItem) in zip(was.items, now.items) where oldItem.trimmed != newItem.trimmed {
-            let name = newItem.trimmed
-            guard !name.isEmpty else { continue }
-            let place = lists[index].index(ofItem: oldItem)
-            let clash = lists[index].index(ofItem: name)
-            let isInUse = oldItem.nameKey != name.nameKey
-                && (stillUsedHere.contains(oldItem.nameKey) || usedElsewhere.contains(oldItem.nameKey))
-            if let place, clash == nil || clash == place, !isInUse {
-                lists[index].replaceItem(at: place, with: name)
-            } else if clash == nil {
-                lists[index].addItems([name])
-            }
         }
     }
 
@@ -202,11 +139,6 @@ struct PuzzleSeries: Hashable, Identifiable, Sendable {
     /// Adds a name at the end of a list, with the icon its name suggests unless given one.
     mutating func addItem(_ name: String, icon: ItemIcon? = nil, to id: SeriesList.ID) throws {
         try lists[try listIndex(id)].addItem(name, icon: icon)
-    }
-
-    /// Changes the name at a position in a list, and its icon when given one.
-    mutating func renameItem(at item: Int, in id: SeriesList.ID, to name: String, icon: ItemIcon? = nil) throws {
-        try lists[try listIndex(id)].changeItem(at: item, to: name, icon: icon)
     }
 
     /// Removes the name at a position in a list.

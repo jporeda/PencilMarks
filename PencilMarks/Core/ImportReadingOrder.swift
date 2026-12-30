@@ -11,9 +11,15 @@ struct ImportTextBox: Hashable, Sendable {
     var y: Double
     var width: Double
     var height: Double
+    /// The words may well have been read wrong.
+    var isUnclear = false
+    /// The letters and numbers of a second reading, when that differs; it tells which of the words are unclear.
+    var otherReading: String?
 
     var maxX: Double { x + width }
     var midY: Double { y + height / 2 }
+    /// How wide one of its letters is, on average.
+    var letterWidth: Double { width / Double(max(text.count, 1)) }
 }
 
 /// Orders text boxes into lines.
@@ -83,5 +89,31 @@ enum ImportReadingOrder {
             }
         }
         return rows.map { row in row.sorted { $0.x < $1.x }.map(\.text).joined(separator: " ") }
+    }
+}
+
+extension ImportTextBox {
+    /// The letters and numbers of a text, by which two readings are compared.
+    static func key(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+
+    /// Whether another reading of the page has the same letters and numbers at this place.
+    func isReadTheSame(in others: [ImportTextBox]) -> Bool { reading(in: others) == Self.key(text) }
+
+    /// Marks the line as unclear when another reading of the page differs.
+    mutating func compare(with others: [ImportTextBox]) {
+        let other = reading(in: others)
+        guard !isUnclear, other != Self.key(text) else { return }
+        isUnclear = true
+        otherReading = other
+    }
+
+    /// The letters and numbers another reading of the page has at this place.
+    private func reading(in others: [ImportTextBox]) -> String {
+        let there = others.filter { other in
+            let width = min(maxX, other.maxX) - max(x, other.x)
+            let height = min(y + self.height, other.y + other.height) - max(y, other.y)
+            return width > other.width * 0.5 && height > min(self.height, other.height) * 0.5
+        }
+        return Self.key(there.sorted { $0.x < $1.x }.map(\.text).joined())
     }
 }

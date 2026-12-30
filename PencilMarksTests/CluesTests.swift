@@ -99,7 +99,7 @@ struct CluesViewSmokeTests {
             session.setClueNote("A note", id: id)
             session.setClueState(.done, id: id)
         }
-        let views = [AnyView(AllCluesPage(session: session, onClose: {})),
+        let views = [AnyView(AllCluesPage(session: session, onEdit: { _, _ in }, onClose: {})),
                      AnyView(MatchesTable(session: session, onOpen: {})), AnyView(NotesEditor(session: session)),
                      AnyView(HelpPage(session: session, onClose: {}))]
         for view in views {

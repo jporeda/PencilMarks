@@ -37,7 +37,14 @@ enum SetupWording {
             : "New categories and names are added to the series when you save."
     }
 
-    /// The line under the names in "Choose Names". `isFull` is true
+    /// The line under the button that reads a category from a page.
+    static func importFooter(for series: SetupSeries) -> String {
+        series.selected != nil
+            ? "What is read is also saved in \(series.label), with its notes, values and drawings."
+            : "Names are read from the page. To keep notes, values and drawings too, choose a saved series first."
+    }
+
+    /// The line under the names of a series category. `isFull` is true
     /// when as many names are ticked as the category has items.
     static func pickerFooter(isFull: Bool) -> String {
         isFull ? "To choose a different name, untick one first."

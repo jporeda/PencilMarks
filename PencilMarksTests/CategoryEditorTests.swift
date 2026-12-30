@@ -62,8 +62,8 @@ struct CategoryEditorTests {
         #expect(category.addItem(" ben", .suggested(for: "Ben")) == "People already has Ben.")
         #expect(category.addItem("  ", .suggested(for: "")) != nil)
         let star = ItemIcon(symbol: "star.fill", color: .red)
-        #expect(category.changeItem(at: 0, to: "Adah", star) == nil)
-        #expect(category.changeItem(at: 0, to: "cy", star) == "People already has Cy.")
+        #expect(category.changeItem("Ada", to: "Adah", star) == nil)
+        #expect(category.changeItem("Adah", to: "cy", star) == "People already has Cy.")
         #expect(try stored()[0].items == ["Adah", "Ben", "Cy", "Dot"])
         #expect(try stored()[0].icon(for: "Adah") == star)
     }
@@ -80,8 +80,8 @@ struct CategoryEditorTests {
     @Test func undoPutsDeletedItemsBackWhereTheyWere() throws {
         let category = try editing(0)
         let before = try stored()[0]
-        category.deleteItem(at: 0)
-        category.deleteItem(at: 0)
+        category.deleteItem("Ada")
+        category.deleteItem("Ben")
         #expect(try stored()[0].items == ["Cy"])
         #expect(category.undoable?.name == "Ben")
         category.undoDelete()
@@ -90,9 +90,29 @@ struct CategoryEditorTests {
         #expect(category.undoable == nil)
     }
 
+    /// Another device adds, removes and renames items behind the open sheet.
+    @Test func anItemIsFoundByNameWhenTheListHasChanged() throws {
+        let category = try editing(0)
+        #expect(editor.change(record) { series in
+            try series.editList(series.lists[0].id) {
+                try $0.removeItem(at: 0)
+                try $0.addItem("Dot")
+            }
+        } == nil)
+        #expect(category.changeItem("Ben", to: "Benno", .suggested(for: "Benno")) == nil)
+        #expect(try stored()[0].items == ["Benno", "Cy", "Dot"])
+        category.deleteItem("Cy")
+        #expect(try stored()[0].items == ["Benno", "Dot"], "not the one now in its old place")
+
+        category.deleteItem("Ada")
+        #expect(category.failure != nil, "it is gone already")
+        #expect(category.changeItem("Ada", to: "Adah", .suggested(for: "Adah")) != nil)
+        #expect(try stored()[0].items == ["Benno", "Dot"])
+    }
+
     @Test func undoPassesOverANameTypedInAgain() throws {
         let category = try editing(0)
-        category.deleteItem(at: 1)
+        category.deleteItem("Ben")
         _ = category.addItem("ben", .suggested(for: "ben"))
         #expect(category.undoable == nil)
         category.undoDelete()
@@ -125,15 +145,16 @@ struct CategoryEditorTests {
         let store = editor.store
         let puzzle = try store.addSamplePuzzle()
         try store.add(puzzle, to: record)
-        let (names, marks) = (puzzle.definitionData, puzzle.workData)
+        let (saved, marks) = (puzzle.definitionData, puzzle.workData)
         let last = try record.series().lists.count - 1
         let category = try editing(last)
         category.name = "Something else"
         category.commitName()
-        _ = category.changeItem(at: 0, to: "Renamed", .suggested(for: "Renamed"))
-        category.deleteItem(at: 1)
+        let names = try #require(category.saved).items
+        _ = category.changeItem(names[0], to: "Renamed", .suggested(for: "Renamed"))
+        category.deleteItem(names[1])
         #expect(category.deleteCategory())
-        #expect(puzzle.definitionData == names && puzzle.workData == marks)
+        #expect(puzzle.definitionData == saved && puzzle.workData == marks)
     }
 
     @Test func aDeletedSeriesIsReportedNotCrashedOn() throws {

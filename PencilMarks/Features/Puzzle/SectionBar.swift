@@ -1,13 +1,14 @@
-// The bar above the grid: which section is open, and the way to the whole
-// grid. The arrows to the other sections are beside it, in `SectionPad`.
+// The bar above the grid: which section is open, and the way to the whole grid. The
+// arrows to the other sections are in `ControlPanel`.
 
 import SwiftUI
 
-/// Names the open section and opens the whole grid.
+/// Names the open section, and opens the whole grid.
 struct SectionBar: View {
     let session: GridPuzzleSession
     let room: PuzzleRoom
     let onWholeGrid: () -> Void
+    @Environment(\.areControlsOff) private var isOff
 
     var body: some View {
         if room.form == .card { large } else { usual }
@@ -16,31 +17,47 @@ struct SectionBar: View {
     private var name: String { session.definition.sectionName(session.place.section) }
 
     private var usual: some View {
-        Button(action: onWholeGrid) {
-            HStack(spacing: SectionBarMetrics.padding) {
-                StaircasePicture(definition: session.definition, open: session.place.section)
-                    .frame(width: SectionBarMetrics.picture, height: SectionBarMetrics.picture)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name)
-                        .font(.system(size: room.sectionFont, weight: .bold))
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Whole Grid")
-                        .font(.system(size: room.sectionFont * 15 / 17, weight: .medium))
-                        .foregroundStyle(PageColor.link)
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, SectionBarMetrics.padding)
-            .frame(maxHeight: .infinity)
-            .background(PageColor.card, in: .rect(cornerRadius: 16))
-            .contentShape(.rect(cornerRadius: 16))
+        HStack(spacing: SectionBarMetrics.beforeButton) {
+            heading
+                .background(PageColor.card, in: .rect(cornerRadius: Corner.sectionBar))
+            wholeGrid
+                .frame(width: SectionBarMetrics.button)
+                .environment(\.smallWords, SmallWords(words: ["Zoom Out"], width: SectionBarMetrics.button))
         }
-        .buttonStyle(.plain)
+        .frame(maxHeight: .infinity)
+        .padding(.horizontal, SectionBarMetrics.gap)
+    }
+
+    private var wholeGrid: some View {
+        Button(action: onWholeGrid) {
+            ControlLabel(title: "Zoom Out", symbol: "minus.magnifyingglass", isLarge: false)
+                .foregroundStyle(PageColor.link)
+                .controlBackground(PageColor.card, isLarge: false)
+        }
+        .buttonStyle(ControlButtonStyle())
+        .disabled(isOff)
         .accessibilityHint("Shows every section")
-        .padding(.leading, room.corner)
-        .padding(.trailing, SectionBarMetrics.trailing)
+    }
+
+    private var heading: some View {
+        HStack(spacing: SectionBarMetrics.padding) {
+            let side = SectionBarMetrics.picture(bar: room.sectionBar)
+            StaircasePicture(definition: session.definition, open: session.place.section,
+                             highlighted: session.highlightedSections, crossing: session.crossingSections)
+                .frame(width: side, height: side)
+            Text(name)
+                .font(.system(size: room.sectionFont, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, SectionBarMetrics.padding)
+        .padding(.trailing, SectionBarMetrics.padding - SectionBarMetrics.beforeButton)
+        .frame(maxHeight: .infinity)
+        // VoiceOver outlines the whole card, not only the name and picture.
+        .contentShape(.accessibility, .rect(cornerRadius: Corner.sectionBar))
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var large: some View {
@@ -50,48 +67,22 @@ struct SectionBar: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, SectionBarMetrics.padding)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .background(PageColor.card, in: .rect(cornerRadius: 16))
+                .background(PageColor.card, in: .rect(cornerRadius: Corner.largeSectionBar))
                 .accessibilityElement()
                 .accessibilityLabel(name)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityAdjustableAction { session.stepSection(by: $0 == .increment ? 1 : -1) }
             Button(action: onWholeGrid) {
-                Text("Whole Grid")
+                Text("Zoom Out")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(PageColor.link)
                     .frame(width: SectionBarMetrics.largeButton)
                     .frame(maxHeight: .infinity)
-                    .background(PageColor.card, in: .rect(cornerRadius: 16))
-                    .contentShape(.rect(cornerRadius: 16))
+                    .background(PageColor.card, in: .rect(cornerRadius: Corner.largeSectionBar))
+                    .contentShape(.rect(cornerRadius: Corner.largeSectionBar))
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, SectionBarMetrics.gap)
-    }
-}
-
-/// The grid's sections as small boxes, with the open one filled in.
-struct StaircasePicture: View {
-    let definition: GridDefinition
-    let open: GridBlock
-
-    var body: some View {
-        Canvas { context, size in
-            let rows = definition.rowCategories, columns = definition.columnCategories
-            let side = min(size.width, size.height) / CGFloat(max(3, columns.count))
-            for section in definition.blocks {
-                guard let row = rows.firstIndex(of: section.rowCategory),
-                      let column = columns.firstIndex(of: section.columnCategory) else { continue }
-                let box = Path(roundedRect: CGRect(x: side * CGFloat(column), y: side * CGFloat(row),
-                                                   width: side, height: side).insetBy(dx: 1, dy: 1),
-                               cornerRadius: side / 6)
-                if section == open {
-                    context.fill(box, with: .color(PageColor.link))
-                } else {
-                    context.stroke(box, with: .color(PageColor.quietText), lineWidth: 1.5)
-                }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

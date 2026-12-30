@@ -7,6 +7,19 @@ import Testing
 struct AddingNamesTests {
     // MARK: Reading a pasted list
 
+    /// The field may clear its line break late, and put it after the next letter.
+    @Test(arguments: ["\nB", "B\n"]) func aLeftoverLineBreakIsNoReturn(late: String) {
+        for isDropped in [false, true] {
+            var entry = AddingEntry()
+            #expect(entry.edit(to: "\n") == .pressedReturn && entry.isEmpty)
+            entry.keepLineBreak()
+            if isDropped { entry.dropLineBreak() }
+            #expect(entry.edit(to: late) == .typed && entry.text == "B")
+            #expect(entry.edit(to: "Be") == .typed && entry.text == "Be")
+            #expect(entry.edit(to: "Be\n") == .pressedReturn && entry.text == "Be", "a later Return counts again")
+        }
+    }
+
     @Test func aPastedListHasOneNamePerLine() {
         #expect(PastedNames.names(in: "Ada\nBen\r\n\n  Cy  \n") == ["Ada", "Ben", "Cy"])
         #expect(PastedNames.names(in: "Smith, John\nDoe, Jane, Dr") == ["Smith, John", "Doe, Jane, Dr"])

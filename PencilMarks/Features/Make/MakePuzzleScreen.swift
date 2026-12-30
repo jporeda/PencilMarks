@@ -17,10 +17,8 @@ struct MakePuzzleScreen: View {
             try store.createMadePuzzle(from: puzzle)
         }, onMade: onMade, onCancel: onCancel) {
             Section("Grid size") {
-                MakeCountStepper(label: "Categories", value: $form.categoryCount,
-                                 range: GridDefinition.categoryCountRange)
-                MakeCountStepper(label: "Items in each", value: $form.itemCount,
-                                 range: GridDefinition.itemCountRange)
+                CountStepper(label: "Categories", value: form.categoryCount, range: GridDefinition.categoryCountRange) { form.categoryCount = $0 }
+                CountStepper(label: "Items in each", value: form.itemCount, range: GridDefinition.itemCountRange) { form.itemCount = $0 }
             }
         }
     }

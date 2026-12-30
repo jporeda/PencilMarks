@@ -20,6 +20,24 @@ struct BoardPress: Equatable {
 @Observable
 final class BoardTouch {
     fileprivate(set) var press: BoardPress?
+    /// The last tap that only canceled something.
+    @ObservationIgnored var canceled: ScreenTap?
+}
+
+/// A tap by its time and its place on the screen.
+struct ScreenTap {
+    /// When the finger lifted, as touches count it.
+    var time: TimeInterval
+    var point: CGPoint
+
+    /// How far the second tap of a double tap can be from the first.
+    static let near: CGFloat = 24
+
+    /// Whether a finger that comes down then and there is the second tap of a double tap. By the touches' own times,
+    /// since the screen may not have been redrawn between the two.
+    func isFollowed(at time: TimeInterval, _ point: CGPoint) -> Bool {
+        time - self.time <= Timing.Undo.doubleTap && abs(point.x - self.point.x) <= Self.near && abs(point.y - self.point.y) <= Self.near
+    }
 }
 
 /// Follows one finger from touching the squares to lifting. Pure maths.
@@ -83,8 +101,11 @@ final class SquareTouchRecognizer: UIGestureRecognizer {
     /// The ways the squares scroll.
     var scrolling: Axis.Set = []
 
-    private var first: (touch: UITouch, point: CGPoint)?
+    /// The finger, and when and where it came down.
+    private(set) var first: (touch: UITouch, point: CGPoint, time: TimeInterval)?
     private var isDecided = false
+    /// The finger moved, and not to scroll.
+    var hasDragged: Bool { isDecided }
     /// How far a finger moves before it is a drag.
     private static let dragDistance: CGFloat = 10
 
@@ -93,7 +114,7 @@ final class SquareTouchRecognizer: UIGestureRecognizer {
             touches.forEach { ignore($0, for: event) }
             return
         }
-        first = (touch, touch.location(in: nil))
+        first = (touch, touch.location(in: nil), touch.timestamp)
         state = .began
     }
 
@@ -136,6 +157,10 @@ struct SquareTouchGesture: UIGestureRecognizerRepresentable {
     let scrolling: Axis.Set
     let canSlide: Bool
     let touch: BoardTouch
+    /// The squares can be slid and not marked.
+    let isOff: Bool
+    /// Called when a finger slid over squares that are off, and not to scroll them.
+    let onDragWhileOff: () -> Void
     let onLift: (BoardTouchTracker.Outcome) -> Void
 
     final class Coordinator {
@@ -158,13 +183,15 @@ struct SquareTouchGesture: UIGestureRecognizerRepresentable {
         let point = context.converter.localLocation
         switch recognizer.state {
         case .began:
-            context.coordinator.tracker = BoardTouchTracker(geometry: geometry, at: point, canSlide: canSlide)
+            let isSecond = recognizer.first.map { touch.canceled?.isFollowed(at: $0.time, $0.point) == true } ?? false
+            context.coordinator.tracker = isOff || isSecond ? nil : BoardTouchTracker(geometry: geometry, at: point, canSlide: canSlide)
         case .changed:
             context.coordinator.tracker?.move(to: point)
         case .ended:
             let outcome = context.coordinator.tracker?.outcome ?? .none
             context.coordinator.tracker = nil
             if outcome != .none { onLift(outcome) }
+            if isOff, recognizer.hasDragged { onDragWhileOff() }
         default:
             context.coordinator.tracker = nil
         }

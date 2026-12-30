@@ -1,44 +1,53 @@
-// The squares of the grid: one picture of all of them, one gesture, and an
-// element for VoiceOver over each.
+// What takes the touches on the squares of the grid: one gesture for all of them, and an
+// element for VoiceOver over each. They are drawn in the grid's picture.
 
 import SwiftUI
 
-/// The squares a person marks. One Canvas serves them all, so a mark
-/// redraws one picture instead of laying out dozens of views.
+/// The squares a person marks, where they are at rest.
 struct BoardSquares: View {
     let session: GridPuzzleSession
     let geometry: BoardGeometry
     let touch: BoardTouch
+    /// What every tap does here. Nil for what the person chose.
+    let tool: MarkTool?
     /// The ways the squares scroll.
     let scrolling: Axis.Set
+    let nextUndo: UndoPreview
+    @Environment(\.areControlsOff) private var isOff
 
-    /// Extra canvas around the squares, for the half of the thick outer
+    /// How far the picture goes on around the squares, for the half of the thick outer
     /// lines and of the blue outline that lies outside them.
-    static let bleed: CGFloat = 2
+    nonisolated static let bleed: CGFloat = 2
 
     var body: some View {
         // Read here, not in the Canvas closure, so a change redraws this view.
         let picture = BoardPicture(evaluation: session.evaluation, outlined: session.place.square,
                                    flagged: session.flagged)
-        Canvas { context, _ in
-            context.translateBy(x: Self.bleed, y: Self.bleed)
-            BoardPainter.draw(geometry, picture, in: &context)
-        }
-        .padding(-Self.bleed)
+        Color.clear
         .frame(width: geometry.size.width, height: geometry.size.height)
-        .overlay(alignment: .topLeading) { PressedSquares(geometry: geometry, touch: touch) }
+        // No tint in a puzzle that can't be changed: lifting the finger would mark nothing.
+        .overlay(alignment: .topLeading) { if session.lock == nil { PressedSquares(geometry: geometry, touch: touch) } }
         .contentShape(Rectangle())
-        .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: session.tool.canSlide,
-                                    touch: touch, onLift: lift))
+        .gesture(SquareTouchGesture(geometry: geometry, scrolling: scrolling, canSlide: (tool ?? session.tool).canSlide,
+                                    touch: touch, isOff: isOff, onDragWhileOff: nextUndo.cancel, onLift: lift))
+        // iOS gives a tap to a small button near it unless the place tapped takes taps
+        // itself, and it doesn't count the gesture above. Without this, taps on the
+        // squares beside small names open their categories.
+        .simultaneousGesture(TapGesture())
         .accessibilityHidden(true)
-        .overlay { BoardElements(session: session, geometry: geometry, picture: picture) }
+        // While Undo waits the squares can be read, to hear what it would change, but not marked.
+        .overlay {
+            if !isOff || nextUndo.isReady {
+                BoardElements(session: session, geometry: geometry, picture: picture, tool: tool, isOff: session.lock != nil || nextUndo.isReady)
+            }
+        }
     }
 
     private func lift(_ outcome: BoardTouchTracker.Outcome) {
         switch outcome {
         case .none: break
-        case let .tap(square): session.tap(square)
-        case let .slide(squares): session.slide(over: squares)
+        case let .tap(square): session.tap(square, with: tool)
+        case let .slide(squares): session.slide(over: squares, with: tool)
         }
     }
 }
@@ -51,7 +60,7 @@ private struct PressedSquares: View {
     var body: some View {
         let frames = (touch.press?.run ?? []).compactMap { geometry.hit(for: $0) }.compactMap(geometry.frame(of:))
         Path { path in frames.forEach { path.addRect($0) } }
-            .fill(BoardColor.blue.opacity(0.25))
+            .fill(BoardColor.pressedSquares)
             .allowsHitTesting(false)
     }
 }
@@ -62,13 +71,15 @@ private struct BoardElements: View {
     let session: GridPuzzleSession
     let geometry: BoardGeometry
     let picture: BoardPicture
+    let tool: MarkTool?
+    let isOff: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(geometry.blocks, id: \.self) { block in
                 if let frame = geometry.frame(of: block) {
                     SectionElements(block: block, definition: session.definition, square: geometry.square,
-                                    values: values(of: block), onMark: mark)
+                                    values: values(of: block), isOff: isOff, onMark: mark)
                         .equatable()
                         .offset(x: frame.minX, y: frame.minY)
                 }
@@ -78,9 +89,9 @@ private struct BoardElements: View {
         .allowsHitTesting(false)
     }
 
-    /// Marks a square with the chosen tool, or this once with the one an action names.
-    private func mark(_ square: CellAddress, with tool: MarkTool?) {
-        session.tap(square, with: tool)
+    /// Marks a square as a tap does, or this once with the tool an action names.
+    private func mark(_ square: CellAddress, with named: MarkTool?) {
+        session.tap(square, with: named ?? tool)
     }
 
     private func values(of block: GridBlock) -> [[String]] {
@@ -100,11 +111,13 @@ private struct SectionElements: View, Equatable {
     let definition: GridDefinition
     let square: CGSize
     let values: [[String]]
+    /// The squares can't be marked now: VoiceOver calls each one dimmed.
+    let isOff: Bool
     let onMark: (CellAddress, MarkTool?) -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.block == rhs.block && lhs.definition == rhs.definition && lhs.values == rhs.values
-            && lhs.square == rhs.square
+            && lhs.square == rhs.square && lhs.isOff == rhs.isOff
     }
 
     var body: some View {
@@ -135,5 +148,6 @@ private struct SectionElements: View, Equatable {
             .accessibilityAction(named: "Cross") { onMark(address, .cross) }
             .accessibilityAction(named: "Match") { onMark(address, .match) }
             .accessibilityAction(named: "Clear") { onMark(address, .clear) }
+            .disabled(isOff)
     }
 }

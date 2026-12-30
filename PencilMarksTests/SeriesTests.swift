@@ -64,7 +64,7 @@ struct SeriesTests {
         let places = series.lists[1].id
         try series.rename(to: "  Hall Mysteries ")
         try series.renameList(people, to: " Guests ")
-        try series.renameItem(at: 1, in: people, to: " Bea ")
+        try series.editList(people) { try $0.changeItem(at: 1, to: " Bea ") }
         try series.removeItem(at: 0, in: people)
         try series.addItem(" Dot ", to: people)
         let things = try series.addList(named: " Things ")
@@ -84,10 +84,10 @@ struct SeriesTests {
         #expect(throws: SeriesProblem.missingListName) { try series.renameList(people, to: " ") }
         #expect(throws: SeriesProblem.duplicateListName) { try series.renameList(people, to: " PLACES") }
         #expect(throws: SeriesProblem.duplicateListName) { try series.addList(named: "people") }
-        #expect(throws: SeriesProblem.missingItemName) { try series.renameItem(at: 0, in: people, to: "") }
-        #expect(throws: SeriesProblem.duplicateItemName) { try series.renameItem(at: 0, in: people, to: "ben ") }
+        #expect(throws: SeriesProblem.missingItemName) { try series.editList(people) { try $0.changeItem(at: 0, to: "") } }
+        #expect(throws: SeriesProblem.duplicateItemName) { try series.editList(people) { try $0.changeItem(at: 0, to: "ben ") } }
         #expect(throws: SeriesProblem.duplicateItemName) { try series.addItem("CY", to: people) }
-        #expect(throws: SeriesProblem.notFound) { try series.renameItem(at: 3, in: people, to: "X") }
+        #expect(throws: SeriesProblem.notFound) { try series.editList(people) { try $0.changeItem(at: 3, to: "X") } }
         #expect(throws: SeriesProblem.notFound) { try series.removeItem(at: -1, in: people) }
         #expect(throws: SeriesProblem.notFound) { try series.removeList(UUID()) }
         #expect(series == before)
@@ -97,7 +97,7 @@ struct SeriesTests {
         var series = manor()
         let people = series.lists[0].id
         try series.renameList(people, to: "PEOPLE")
-        try series.renameItem(at: 0, in: people, to: "ADA")
+        try series.editList(people) { try $0.changeItem(at: 0, to: "ADA") }
         #expect(series.lists[0].name == "PEOPLE")
         #expect(series.lists[0].items[0] == "ADA")
     }

@@ -9,40 +9,59 @@ struct GridPuzzleScreen: View {
     let session: GridPuzzleSession
     /// The saved puzzle, for putting it in and out of a series.
     let puzzle: PuzzleRecord
+    /// Whether the notes show first, for a puzzle found by them.
+    var opensNotes = false
     /// Starts another puzzle, in this one's series if it is in one.
     let onNewPuzzle: () -> Void
 
     @Query private var allSeries: [SeriesRecord]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var icons = PuzzleIconCache()
     @State private var page: PuzzlePage?
+    /// Whether a section of the whole grid is being chosen, which turns off the title bar's buttons too.
+    @State private var choice = SectionChoice()
+    @State private var photoZoom = PhotoZoom()
+    @State private var nameAngles = NameAnglesChoice()
+    /// What Undo shows before it does it, which turns them off as well.
+    @State private var nextUndo = UndoPreview()
     @State private var width: CGFloat = 390
     @State private var isEditingNames = false
     @State private var isSeriesShown = false
+    @State private var isOrganizing = false
     @State private var isConfirmingRestart = false
 
     var body: some View {
         let series = allSeries.first { $0.id == puzzle.seriesID }
-        PuzzleWorkspace(session: session, icons: icons(from: series), page: $page)
+        VStack(spacing: 0) {
+            // Above the puzzle, in room of its own: the grid and controls fit themselves under it.
+            if let lock = session.lock { PuzzleLockLine(lock: lock).padding(.bottom, PuzzleRoom.gap) }
+            PuzzleWorkspace(session: session, icons: icons.icons(of: session, in: series), page: $page, choice: choice,
+                            nameAngles: nameAngles, nextUndo: nextUndo, opensNotes: opensNotes)
+        }
             .background(PageColor.page.ignoresSafeArea())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarRole(.editor)
+            // Back closes the panel first, with a button of the screen's own.
+            .navigationBarBackButtonHidden(nameAngles.isOn)
             .toolbar {
                 PuzzleToolbar(session: session, screenWidth: width, isLargestText: typeSize.isAccessibilitySize,
-                              isInSeries: puzzle.seriesID != nil,
+                              isInSeries: puzzle.seriesID != nil, choice: choice, nameAngles: nameAngles, isUndoReady: nextUndo.isReady,
                               onHelp: { page = .help }, onEditNames: { isEditingNames = true },
-                              onSeries: { isSeriesShown = true }, onRestart: { isConfirmingRestart = true })
+                              onSeries: { isSeriesShown = true }, onOrganize: { isOrganizing = true },
+                              onRestart: { isConfirmingRestart = true })
             }
             .fullScreenCover(isPresented: isPageShown) {
-                PuzzlePageView(session: session, page: $page, seriesName: series?.title,
+                PuzzlePageView(session: session, page: $page, seriesName: series?.archivedAt == nil ? series?.title : nil, photoZoom: photoZoom,
                                onNewPuzzle: { leavePage(then: onNewPuzzle) }, onLeave: { leavePage { dismiss() } })
             }
             // Pages change at once, so no tap is lost to an animation.
             .transaction(value: page) { $0.disablesAnimations = true }
             .onChange(of: session.check) { _, check in showSolved(check) }
-            .modifier(PuzzleSheets(session: session, puzzle: puzzle, isEditingNames: $isEditingNames,
-                                   isSeriesShown: $isSeriesShown, isConfirmingRestart: $isConfirmingRestart))
+            .modifier(PuzzleSheets(session: session, puzzle: puzzle, isPageShown: page != nil, isEditingNames: $isEditingNames,
+                                   isSeriesShown: $isSeriesShown, isOrganizing: $isOrganizing,
+                                   isConfirmingRestart: $isConfirmingRestart))
     }
 
     private var isPageShown: Binding<Bool> {
@@ -59,19 +78,6 @@ struct GridPuzzleScreen: View {
         page = nil
         Task { next() }
     }
-
-    /// The icons the puzzle's series has for its names. None without a series.
-    private func icons(from series: SeriesRecord?) -> [ItemRef: ItemIcon] {
-        guard let series = try? series?.series() else { return [:] }
-        var icons: [ItemRef: ItemIcon] = [:]
-        for (index, category) in session.definition.categories.enumerated() {
-            guard let list = series.list(named: category.name) else { continue }
-            for (item, name) in category.items.enumerated() {
-                icons[ItemRef(category: index, item: item)] = list.icon(for: name)
-            }
-        }
-        return icons
-    }
 }
 
 /// The title bar's name and buttons.
@@ -81,12 +87,25 @@ private struct PuzzleToolbar: ToolbarContent {
     /// The accessibility text sizes. A title bar doesn't pass these on to what is in it.
     let isLargestText: Bool
     let isInSeries: Bool
+    let choice: SectionChoice
+    let nameAngles: NameAnglesChoice
+    let isUndoReady: Bool
     let onHelp: () -> Void
     let onEditNames: () -> Void
     let onSeries: () -> Void
+    /// Opens the sheet with the puzzle's folder and tags.
+    let onOrganize: () -> Void
     let onRestart: () -> Void
 
+    /// Off, and a tap does nothing here.
+    private var isOff: Bool { nameAngles.isOn || isUndoReady }
+
     var body: some ToolbarContent {
+        if nameAngles.isOn {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward", action: nameAngles.close).accessibilityHint("Closes Name Angles")
+            }
+        }
         if #available(iOS 26.0, *) {
             ToolbarItem(placement: .topBarLeading) { title }
                 .sharedBackgroundVisibility(.hidden)
@@ -94,10 +113,23 @@ private struct PuzzleToolbar: ToolbarContent {
             ToolbarItem(placement: .topBarLeading) { title }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: onHelp) { PuzzleHelpLabel(isLargestText: isLargestText) }.accessibilityLabel("Help")
+            Button { if choice.holdsTitleBar { choice.cancel() } else { onHelp() } } label: {
+                PuzzleHelpLabel(isLargestText: isLargestText, isOff: choice.isOn || isOff)
+            }
+            .disabled(isOff)
+            .accessibilityLabel("Help")
+            .accessibilityHint(choice.isOn ? "Cancels Zoom" : "")
         }
         if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-        ToolbarItem(placement: .topBarTrailing) { menu }
+        ToolbarItem(placement: .topBarTrailing) {
+            if choice.holdsTitleBar {
+                Button("More", systemImage: "ellipsis") { choice.cancel() }
+                    .tint(choice.isOn ? PageColor.off : nil)
+                    .accessibilityHint("Cancels Zoom")
+            } else {
+                menu.disabled(isOff)
+            }
+        }
     }
 
     private var title: some View {
@@ -106,17 +138,21 @@ private struct PuzzleToolbar: ToolbarContent {
 
     private var menu: some View {
         Menu("More", systemImage: "ellipsis") {
-            if isLargestText {
-                // There is no Redo button on the screen itself at these sizes.
-                Button("Redo", systemImage: "arrow.uturn.forward") { session.redo() }.disabled(!session.canRedo)
-            }
-            Button("Edit Names", systemImage: "pencil", action: onEditNames)
+            // A puzzle that can only be looked at keeps its names, series and marks.
+            let isLocked = session.lock != nil
+            Button("Edit Names", systemImage: "pencil", action: onEditNames).disabled(isLocked)
             Button(isInSeries ? "Change Series" : "Add to a Series", systemImage: "square.stack", action: onSeries)
+                .disabled(isLocked)
+            Button(isInSeries ? "Folder and Tags" : "Tags", systemImage: "tag", action: onOrganize)
+            // The largest text sizes have their own room for names.
+            if !isLargestText { Button("Name Angles", systemImage: "angle", action: nameAngles.open) }
             Button(session.isFinished ? "Mark as In Progress" : "Mark as Finished",
                    systemImage: session.isFinished ? "arrow.uturn.backward.circle" : "flag.checkered") {
                 session.setFinished(!session.isFinished)
             }
+            .disabled(isLocked)
             Button("Restart Puzzle", systemImage: "arrow.counterclockwise", role: .destructive, action: onRestart)
+                .disabled(isLocked)
         }
     }
 }
@@ -124,13 +160,14 @@ private struct PuzzleToolbar: ToolbarContent {
 /// "Help" with its light bulb; only the word at the largest text sizes.
 private struct PuzzleHelpLabel: View {
     let isLargestText: Bool
+    let isOff: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             if !isLargestText { Image(systemName: "lightbulb") }
             Text("Help").font(.system(size: isLargestText ? 22 : 17, weight: .semibold))
         }
-        .foregroundStyle(PageColor.link)
+        .foregroundStyle(isOff ? PageColor.off : PageColor.link)
         .fixedSize()
     }
 }
@@ -139,8 +176,11 @@ private struct PuzzleHelpLabel: View {
 private struct PuzzleSheets: ViewModifier {
     let session: GridPuzzleSession
     let puzzle: PuzzleRecord
+    /// Whether a page is over the grid. It shows its own alert.
+    let isPageShown: Bool
     @Binding var isEditingNames: Bool
     @Binding var isSeriesShown: Bool
+    @Binding var isOrganizing: Bool
     @Binding var isConfirmingRestart: Bool
 
     func body(content: Content) -> some View {
@@ -159,18 +199,17 @@ private struct PuzzleSheets: ViewModifier {
                 PuzzleSeriesSheet(puzzle: puzzle) { isSeriesShown = false }
                     .presentationSizing(.page)
             }
+            .sheet(isPresented: $isOrganizing) {
+                // Without Archive and Delete, which would take away the puzzle that is open.
+                PuzzleOrganizeSheet(puzzleID: puzzle.id, offersRemoval: false, onRemove: { _ in })
+            }
             .alert("Restart this puzzle?", isPresented: $isConfirmingRestart) {
                 Button("Restart", role: .destructive) { session.restart() }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Every mark is cleared and every clue is set back to not done. Your notes are kept. "
-                    + "Undo brings it all back.")
+                    + "Undo brings them back.")
             }
-            .alert("Couldn't save", isPresented: .constant(session.saveError != nil),
-                   presenting: session.saveError) { _ in
-                Button("OK") {}
-            } message: { message in
-                Text(message)
-            }
+            .saveErrorAlert(for: session, isCovered: isPageShown || isEditingNames || isSeriesShown || isOrganizing)
     }
 }

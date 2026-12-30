@@ -49,13 +49,13 @@ struct HelpCard: View {
             ForEach(content.lines, id: \.self) { Text($0) }
             if let clue = session.clues.first(where: { $0.id == content.clueID }),
                let number = session.number(of: clue.id) {
-                Text("\(number). \(clue.text)")
+                Text("\(number). \(clue.shownText)")
                     .font(.title3.weight(.semibold))
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(PageColor.reading)
                     .overlay(alignment: .leading) { PageColor.readingEdge.frame(width: 4) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: Corner.card))
             }
             // The largest text leaves no room for these between the buttons.
             if typeSize.isAccessibilitySize {
@@ -70,6 +70,8 @@ struct HelpCard: View {
             ForEach(Array(content.buttons.enumerated()), id: \.element.title) { index, button in
                 Button(button.title) { perform(button.action) }
                     .buttonStyle(PageButtonStyle(kind: index == 0 ? .solid : .soft))
+                    .disabled(button.action == .useHint && session.lock != nil)
+                    .opacity(button.action == .useHint && session.lock != nil ? 0.4 : 1)
                     .accessibilityHint(button.caption ?? "")
                 if let caption = button.caption, !typeSize.isAccessibilitySize {
                     Text(caption).quietText().multilineTextAlignment(.center).accessibilityHidden(true)
@@ -91,8 +93,10 @@ struct HelpCard: View {
         case let .show(squares): session.show(squares)
         case .useHint: session.useHint()
         case let .openHint(hint):
-            if let id = hint.clueID { session.read(id) }
-            session.open(hint.section)
+            session.asOneSave {
+                if let id = hint.clueID { session.read(id) }
+                session.open(hint.section)
+            }
         case .backToGrid: break
         }
         onLeave()

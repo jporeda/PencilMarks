@@ -20,10 +20,14 @@ struct ItemIcon: Codable, Hashable, Sendable {
 
     var symbol: String
     var color: ItemIconColor
+    /// A drawing from a page, shown in place of the symbol: picture data
+    /// that is clear but for its lines, which take the icon's color.
+    var picture: Data?
 
-    init(symbol: String, color: ItemIconColor) {
+    init(symbol: String, color: ItemIconColor, picture: Data? = nil) {
         self.symbol = symbol
         self.color = color
+        self.picture = picture
     }
 
     /// Reads a saved icon. A missing symbol or a color this app doesn't know
@@ -32,10 +36,12 @@ struct ItemIcon: Codable, Hashable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         symbol = (try? values.decode(String.self, forKey: .symbol)) ?? Self.letterSymbol
         color = (try? values.decode(ItemIconColor.self, forKey: .color)) ?? .gray
+        picture = try? values.decode(Data.self, forKey: .picture)
     }
 
-    /// Whether it is drawn as a letter: saved as one, or with a symbol that is not on offer.
-    var isLetter: Bool { ItemIconBank.name(of: symbol) == nil }
+    /// Whether it is drawn as a letter: saved as one, or with a symbol that
+    /// is not on offer, and without a drawing.
+    var isLetter: Bool { picture == nil && ItemIconBank.name(of: symbol) == nil }
 
     /// The icon a name starts with. A word the bank knows ("Red Car") gets
     /// one of its symbols; any other name gets its letter. A color in the
@@ -97,5 +103,24 @@ struct LetterColors {
     mutating func note(_ name: String, _ icon: ItemIcon) {
         guard icon.isLetter, let letter = ItemIcon.letter(in: name) else { return }
         taken[letter, default: []].insert(icon.color)
+    }
+}
+
+extension LetterColors {
+    /// An icon for every name of a puzzle: the one known, or else the one
+    /// a new name would start with, so equal letters differ in color.
+    static func icons(for definition: GridDefinition, known: [ItemRef: ItemIcon]) -> [ItemRef: ItemIcon] {
+        var icons = known
+        for (index, category) in definition.categories.enumerated() {
+            let refs = category.items.indices.map { ItemRef(category: index, item: $0) }
+            var colors = LetterColors()
+            for ref in refs { if let icon = known[ref] { colors.note(category.items[ref.item], icon) } }
+            for ref in refs where known[ref] == nil {
+                let icon = colors.icon(for: category.items[ref.item])
+                colors.note(category.items[ref.item], icon)
+                icons[ref] = icon
+            }
+        }
+        return icons
     }
 }

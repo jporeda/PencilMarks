@@ -14,6 +14,8 @@ struct AddingBox: View {
     /// The icon as it was before the icons were opened; nil while they are closed.
     @State private var iconBefore: IconBefore?
     @State private var isSearching = false
+    /// The added items being filled in, once the person asks to.
+    @State private var walk: FillWalk?
     @State private var scroll = ScrollPosition(edge: .top)
     @FocusState private var isTyping: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -21,6 +23,17 @@ struct AddingBox: View {
     private struct IconBefore { let icon: ItemIcon? }
 
     var body: some View {
+        if let walk {
+            PropertyFillBox(editor: category.list, walk: walk) {
+                self.walk = nil
+                Task { isTyping = true }
+            }
+        } else {
+            addingBox
+        }
+    }
+
+    private var addingBox: some View {
         SeriesBox(isTyping: iconBefore == nil || isSearching) {
             if iconBefore != nil {
                 iconChooser
@@ -52,7 +65,7 @@ struct AddingBox: View {
             title
             HStack(spacing: 12) {
                 iconTile
-                nameField.padding(10).background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                nameField.padding(10).background(PageColor.field, in: .rect(cornerRadius: Corner.field))
             }
             // As tall as either, so a short message moves nothing.
             Group {
@@ -73,7 +86,7 @@ struct AddingBox: View {
             nameField
                 .lineLimit(1...4)
                 .padding(4)
-                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                .background(PageColor.field, in: .rect(cornerRadius: Corner.field))
                 .layoutPriority(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -114,7 +127,7 @@ struct AddingBox: View {
     private var hint: some View {
         Text("Add one name at a time, or paste a list.")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(PageColor.quietText)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -158,22 +171,64 @@ struct AddingBox: View {
 
     private var rows: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
+            if category.saved?.properties.isEmpty == false, !entry.added.isEmpty {
+                Button { fill(startingAt: nil) } label: {
+                    Label("Fill In Properties", systemImage: "square.and.pencil")
+                        .fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                }
+            }
             ForEach(entry.added, id: \.self) { name in
                 VStack(alignment: .leading, spacing: 0) {
                     Divider()
-                    HStack(spacing: 12) {
-                        if !typeSize.isAccessibilitySize, let icon = category.saved?.icon(for: name) {
-                            ItemIconImage(icon: icon, name: name).accessibilityHidden(true)
-                        }
-                        Text(name).fixedSize(horizontal: false, vertical: true)
+                    if let detail = category.saved?.filledText(for: name) {
+                        Button { fill(startingAt: name) } label: { row(name, detail: detail) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(name)
+                            .accessibilityValue(detail)
+                            .accessibilityHint("Fills in its properties")
+                    } else {
+                        row(name, detail: nil)
                     }
-                    .padding(.vertical, 3)
                 }
             }
         }
     }
 
+    private func row(_ name: String, detail: String?) -> some View {
+        HStack(spacing: 12) {
+            if !typeSize.isAccessibilitySize, let icon = category.saved?.icon(for: name) {
+                ItemIconImage(icon: icon, name: name).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                if let detail {
+                    Text(detail).quietText()
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            if detail != nil {
+                Spacer(minLength: 0)
+                RowChevron()
+            }
+        }
+        .padding(.vertical, 3)
+        .contentShape(.rect)
+    }
+
     // MARK: Actions
+
+    /// Goes through the items added since the box opened, oldest first. A
+    /// name still in the field is added before that.
+    private func fill(startingAt name: String?) {
+        if !entry.isEmpty { add() }
+        guard entry.isEmpty else { return }
+        isTyping = false
+        walk = FillWalk(entry.added.reversed(), in: category.saved, startingAt: name)
+    }
 
     private var categoryName: String { category.saved?.name ?? category.name }
 
@@ -183,6 +238,12 @@ struct AddingBox: View {
         Binding { entry.text } set: { new in
             switch entry.edit(to: new) {
             case .typed: break
+            case .pressedReturn where entry.isEmpty:
+                // The field is cleared only when the text it was given changes,
+                // so it gets its own line break first. Otherwise it keeps the
+                // break, and loses the first letter of the next name with it.
+                entry.keepLineBreak()
+                Task { entry.dropLineBreak() }
             case .pressedReturn: add()
             case .pasted(let names):
                 entry.take(category.addItems(names))

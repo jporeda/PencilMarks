@@ -8,10 +8,12 @@ enum PuzzlePage: Hashable {
     case allClues(AllCluesTab)
     /// All Clues, ready to type one.
     case typeClues
-    /// One clue. `withMore` adds the buttons the largest text has no room for.
-    case clue(Clue.ID, withMore: Bool)
-    case clues(about: ItemRef)
-    case wholeGrid
+    /// One clue, with the buttons the largest text has no room for.
+    case clue(Clue.ID)
+    /// The items of a category and their values, with the one that was tapped first, if one was.
+    case category(Int, item: Int?)
+    /// The table of matches.
+    case matches
     case solved(CheckResult)
 }
 
@@ -22,15 +24,33 @@ struct PuzzlePageView: View {
     @Binding var page: PuzzlePage?
     /// The name of the puzzle's series, if it is in one.
     let seriesName: String?
+    /// How the photo of the series that was looked at last is enlarged.
+    let photoZoom: PhotoZoom
     let onNewPuzzle: () -> Void
     /// Leaves the puzzle.
     let onLeave: () -> Void
 
+    /// The item whose box is open.
+    @State private var editing: PuzzleItemRequest?
+    @State private var isAddingToSeries = false
+
     var body: some View {
-        content
+        VStack(spacing: 0) {
+            if let lock = session.lock { PuzzleLockLine(lock: lock) }
+            content
+        }
             .frame(maxWidth: PuzzleRoom.widest)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(PageColor.page.ignoresSafeArea())
+            .fullScreenCover(item: $editing) { request in
+                PuzzleItemBox(session: session, request: request) { editing = nil }.presentationBackground(.clear)
+            }
+            // The box appears in place; a full-screen cover would slide up.
+            .transaction(value: editing) { $0.disablesAnimations = true }
+            .saveErrorAlert(for: session, isCovered: editing != nil || isAddingToSeries)
+            .sheet(isPresented: $isAddingToSeries) {
+                PuzzleSeriesSheet(puzzle: session.record) { isAddingToSeries = false }.presentationSizing(.page)
+            }
     }
 
     @ViewBuilder
@@ -39,13 +59,13 @@ struct PuzzlePageView: View {
         case .help:
             // A check that solves the puzzle may have put the next page here already.
             HelpPage(session: session, onClose: { if page == .help { close() } })
-        case let .allClues(tab): AllCluesPage(session: session, tab: tab, onClose: close)
-        case .typeClues: AllCluesPage(session: session, isTypingClues: true, onClose: close)
-        case let .clue(id, withMore):
+        case let .allClues(tab): allClues(tab)
+        case .typeClues: allClues(.clues, isTyping: true)
+        case let .clue(id):
             ClueDetailPage(session: session, clueID: id, onClose: close,
-                           onOpenAllClues: withMore ? { page = .allClues($0) } : nil)
-        case let .clues(item): NameCluesPage(session: session, item: item, onClose: close)
-        case .wholeGrid: WholeGridPage(session: session, onClose: close)
+                           onOpenAllClues: { page = .allClues($0) })
+        case let .category(category, item): CategoryPage(session: session, category: category, item: item, onEdit: { edit($0, nil) }, onClose: close)
+        case .matches: MatchesPage(session: session, onClose: close)
         case let .solved(result):
             SolvedPage(session: session, result: result, seriesName: seriesName, onNewPuzzle: onNewPuzzle,
                        onLeave: onLeave, onClose: close)
@@ -53,5 +73,14 @@ struct PuzzlePageView: View {
         }
     }
 
+    private func allClues(_ tab: AllCluesTab, isTyping: Bool = false) -> some View {
+        AllCluesPage(session: session, tab: tab, isTypingClues: isTyping, photoZoom: photoZoom,
+                     onAddToSeries: { isAddingToSeries = true }, onEdit: edit, onClose: close)
+    }
+
     private func close() { page = nil }
+
+    private func edit(_ item: ItemRef, _ property: ItemProperty.ID?) {
+        if session.canChange() { editing = PuzzleItemRequest(item: item, property: property) }
+    }
 }

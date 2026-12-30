@@ -3,13 +3,22 @@
 
 import SwiftUI
 
-/// The series' name, which wraps, and once it is set up the button that starts a puzzle in it.
+/// The series' name, which wraps, and once it is set up the button that
+/// starts a puzzle in it, with Continue beside it. An archived series has
+/// Bring Back in the first one's place.
 struct SeriesTopSection: View {
     let name: String
     /// Nil while the series is still being set up, when another button is the one to press.
     let onNewPuzzle: (() -> Void)?
+    /// The puzzle last worked on that is not finished, if any.
+    var continuing: PuzzleListItem?
+    var onContinue: (UUID) -> Void = { _ in }
+    /// Brings the series back from the Archive; nil when it isn't there.
+    var onBringBack: (() -> Void)?
     /// Told whether the name can be seen as the page scrolls.
     var onNameVisible: (Bool) -> Void = { _ in }
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Section {
@@ -19,17 +28,67 @@ struct SeriesTopSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .onScrollVisibilityChange(threshold: 0.1, onNameVisible)
-                if let onNewPuzzle {
-                    SeriesMainButton(action: onNewPuzzle) {
-                        // Not a Label: in a list its symbol takes the button's own blue.
-                        HStack(spacing: 8) {
-                            Image(systemName: "square.grid.3x3.fill").accessibilityHidden(true)
-                            Text("New Puzzle")
-                        }
+                if onBringBack != nil { Text("Archived").font(.headline).foregroundStyle(PageColor.quietText) }
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    if let onBringBack {
+                        button("Bring Back", symbol: "arrow.up.bin", action: onBringBack)
+                    } else if let onNewPuzzle {
+                        button("New Puzzle", symbol: "square.grid.3x3.fill", action: onNewPuzzle)
                     }
+                    if let continuing { SeriesContinueButton(item: continuing) { onContinue(continuing.id) } }
                 }
             }
         }
+    }
+
+    /// As high as Continue, whether that is there or not, so nothing under it moves.
+    private func button(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ContinueWords(title: "A").hidden().overlay {
+                // Not a Label: in a list its symbol takes the button's own blue.
+                HStack(spacing: 8) {
+                    Image(systemName: symbol).accessibilityHidden(true)
+                    Text(title)
+                }
+            }
+        }
+        .buttonStyle(PageButtonStyle(kind: .solid, greysWhenOff: true))
+        .accessibilityLabel(title)
+    }
+}
+
+/// Opens the puzzle last worked on that is not finished.
+private struct SeriesContinueButton: View {
+    let item: PuzzleListItem
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ContinueWords(title: item.puzzle.title)
+        }
+        .buttonStyle(PageButtonStyle(kind: .soft, greysWhenOff: true))
+        .accessibilityLabel("Continue: \(item.puzzle.title)")
+        .accessibilityValue(item.folderTitle ?? OrganizeWording.notInAFolder)
+    }
+}
+
+/// "Continue" over the puzzle's name, with room for two lines of it.
+private struct ContinueWords: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "play.fill").font(.footnote).accessibilityHidden(true)
+                Text("Continue").font(.headline)
+            }
+            Text("A\nA").hidden().accessibilityHidden(true)
+                .frame(maxWidth: .infinity)
+                .overlay { Text(title).fontWeight(.regular).lineLimit(2).minimumScaleFactor(0.7) }
+                .font(.subheadline)
+        }
+        .multilineTextAlignment(.center)
     }
 }
 
@@ -49,32 +108,15 @@ struct SeriesBarTitle: View {
     }
 }
 
-/// The one solid, full-width button of the page. Its words wrap.
-struct SeriesMainButton<Words: View>: View {
-    let action: () -> Void
-    @ViewBuilder let label: Words
-
-    var body: some View {
-        Button(action: action) {
-            label
-                .font(.headline)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 34)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 24))
-    }
-}
-
 /// Setting up a new series: how far it is, its categories and suggested
 /// ones, the one next step, and a puzzle of the person's own meanwhile.
-struct SeriesGuideSections: View {
+struct SeriesGuideSections<Photos: View>: View {
     let series: PuzzleSeries
     let onEdit: (CategoryEdit) -> Void
     let onRemove: (SeriesList) -> Void
     let onNewPuzzle: () -> Void
+    /// The row of the series' photos, in a card of its own.
+    @ViewBuilder let photos: Photos
 
     var body: some View {
         let guide = SeriesSetupGuide(series)
@@ -85,12 +127,15 @@ struct SeriesGuideSections: View {
                 SuggestedCategoryRow(name: name) { onEdit(.new(suggestion: name)) }
             }
             AddCategoryButton { onEdit(.new()) }
+            ImportCategoryButton { onEdit(.imported) }
         } header: {
             header(guide).textCase(nil)
         }
+        Section { photos }
         if let step = guide.nextStep {
             Section {
-                SeriesMainButton { take(step) } label: { Text(step.title) }
+                Button { take(step) } label: { Text(step.title) }
+                    .buttonStyle(PageButtonStyle(kind: .solid))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
@@ -100,9 +145,8 @@ struct SeriesGuideSections: View {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("New Puzzle")
-                        Text(Self.newPuzzleDetail)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.primary.opacity(0.7))
+                        Text(newPuzzleDetail)
+                            .quietText()
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -111,11 +155,11 @@ struct SeriesGuideSections: View {
                 }
             }
             .accessibilityLabel("New Puzzle")
-            .accessibilityHint(Self.newPuzzleDetail)
+            .accessibilityHint(newPuzzleDetail)
         }
     }
 
-    private static let newPuzzleDetail = "Type one in or scan one now. Its names are added here."
+    private var newPuzzleDetail: String { "Type one in or scan one now. Its names are added here." }
 
     private func header(_ guide: SeriesSetupGuide) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -124,7 +168,7 @@ struct SeriesGuideSections: View {
             Text(guide.progressText).font(.subheadline.weight(.bold))
             HStack(spacing: 6) {
                 ForEach(0..<SeriesSetupGuide.neededCount, id: \.self) { part in
-                    Capsule().fill(part < guide.readyCount ? Color.green : Color(.systemFill)).frame(height: 8)
+                    Capsule().fill(part < guide.readyCount ? PageColor.stepDone : PageColor.stepToDo).frame(height: 8)
                 }
             }
             .accessibilityHidden(true)
@@ -142,28 +186,36 @@ struct SeriesGuideSections: View {
     }
 }
 
-/// The row that leads to a series' categories once it has puzzles.
+/// The row that leads to a series' categories once it has puzzles. One line,
+/// with as many of their names as fit whole.
 struct SeriesCategoriesLink: View {
     let lists: [SeriesList]
     let action: () -> Void
 
     var body: some View {
-        Section {
-            Button(action: action) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Categories").foregroundStyle(Color.primary)
-                        if !lists.isEmpty { NameSummaryText(names: lists.map(\.name)) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    RowChevron()
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Text("Categories").foregroundStyle(Color.primary).fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    ForEach(Self.lines(for: lists.map(\.name)), id: \.self) { Text($0).lineLimit(1).quietText() }
                 }
-                .contentShape(.rect)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                RowChevron()
             }
-            .tint(.primary)
-            .accessibilityLabel("Categories")
-            .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name), inLargeText: false).spoken)
+            .contentShape(.rect)
         }
+        .tint(.primary)
+        .accessibilityLabel("Categories")
+        .accessibilityValue(lists.isEmpty ? "None yet" : NameSummary(lists.map(\.name)).spoken)
+    }
+
+    /// All the names, then fewer and fewer, then only how many there are.
+    static func lines(for names: [String]) -> [String] {
+        guard !names.isEmpty else { return ["None yet"] }
+        let all = names.joined(separator: ", ")
+        return [all] + (1..<names.count).reversed().map { count in
+            names.prefix(count).joined(separator: ", ") + " and \(names.count - count) more"
+        } + ["\(names.count)"]
     }
 }
 
@@ -181,7 +233,7 @@ struct SeriesEditableName: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "pencil")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
                 .accessibilityHidden(true)
         }
         .contentShape(.rect)

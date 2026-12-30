@@ -44,7 +44,7 @@ struct MadeCluesMigrationTests {
 
         do {
             let schema = Schema([SchemaBeforeMadeClues.PuzzleRecord.self, SeriesRecord.self])
-            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let old = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
             for number in 1...3 {
                 let record = SchemaBeforeMadeClues.PuzzleRecord(title: "Manor \(number)")
                 record.updatedAt = worked
@@ -67,7 +67,7 @@ struct MadeCluesMigrationTests {
         // Opened, changed, and opened once more.
         for pass in 1...2 {
             let container = try ModelContainer(
-                for: PuzzleStore.schema, configurations: ModelConfiguration(schema: PuzzleStore.schema, url: url))
+                for: PuzzleStore.schema, configurations: ModelConfiguration(schema: PuzzleStore.schema, url: url, cloudKitDatabase: .none))
             let sort = SortDescriptor(\PencilMarks.PuzzleRecord.title)
             let puzzles = try container.mainContext.fetch(FetchDescriptor(sortBy: [sort]))
             #expect(puzzles.map(\.title) == ["Manor 1", "Manor 2", "Manor 3"])

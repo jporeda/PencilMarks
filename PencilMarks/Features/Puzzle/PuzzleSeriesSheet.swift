@@ -94,8 +94,10 @@ struct PuzzleSeriesSheet: View {
 
     private var editor: SeriesEditor { SeriesEditor(context: modelContext) }
 
+    /// Every series that is not archived, and the puzzle's own.
     private var entries: [SeriesEntry] {
-        SeriesEntries.make(series: series.map { ($0.id, $0.title) }, puzzles: [])
+        SeriesEntries.make(series: series.filter { $0.archivedAt == nil || $0.id == puzzle.seriesID }.map { ($0.id, $0.title) },
+                           puzzles: [])
     }
 
     /// The series the puzzle is in, if it is still saved.

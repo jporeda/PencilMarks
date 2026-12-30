@@ -31,7 +31,7 @@ struct ClueEdit: Equatable {
     var valueToSave: String {
         switch part {
         case .note:
-            return draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            return draft.trimmed
         case .text:
             let line = draft.components(separatedBy: .newlines)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -46,20 +46,21 @@ struct ClueEdit: Equatable {
 enum ClueDrafts {
     /// The clues to add for what is in the "new clue" field. One line is one
     /// clue, kept as typed; several lines (a paste) are split into clues.
-    static func newClues(from draft: String) -> [String] {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// For a statement each has "Statement:" before it.
+    static func newClues(from draft: String, kind: Clue.Kind = .clue) -> [String] {
+        let text = draft.trimmed
         guard !text.isEmpty else { return [] }
-        return text.contains(where: \.isNewline) ? ClueTextParser.clues(from: text) : [text]
+        return (text.contains(where: \.isNewline) ? ClueTextParser.clues(from: text) : [text]).map { Clue.line($0, kind: kind) }
     }
 
     /// What to add when the "new clue" field changes, and what stays in it.
     /// Return adds the line before it, and what was typed since stays; a
     /// block of lines put into an empty field is a paste, added whole.
-    static func taking(_ draft: String, was old: String) -> (added: [String], rest: String) {
+    static func taking(_ draft: String, was old: String, kind: Clue.Kind = .clue) -> (added: [String], rest: String) {
         guard draft.contains(where: \.isNewline) else { return ([], draft) }
-        guard !old.isEmpty, draft.hasPrefix(old) else { return (newClues(from: draft), "") }
+        guard !old.isEmpty, draft.hasPrefix(old) else { return (newClues(from: draft, kind: kind), "") }
         let lines = draft.components(separatedBy: .newlines)
-        return (lines.dropLast().flatMap { newClues(from: $0) }, lines.last ?? "")
+        return (lines.dropLast().flatMap { newClues(from: $0, kind: kind) }, lines.last ?? "")
     }
 }
 
@@ -79,12 +80,20 @@ struct NumberedClue: Identifiable, Equatable {
             .filter { !(hidingDone && $0.clue.state == .done) }
     }
 
-    /// The title above the clues about one name: "2 clues about Hall".
+    /// The heading of the clues with one name in them: "2 clues mention
+    /// Hall", or "2 clues and 1 statement mention Hall".
+    static func title(of clues: [Clue], about name: String) -> String {
+        let statements = clues.count { $0.kind == .statement }
+        guard statements > 0 else { return title(count: clues.count, about: name) }
+        return ClueCount.words(clues: clues.count - statements, statements: statements)
+            + (clues.count == 1 ? " mentions \(name)" : " mention \(name)")
+    }
+
     static func title(count: Int, about name: String) -> String {
         switch count {
-        case 0: "No clues about \(name)"
-        case 1: "1 clue about \(name)"
-        default: "\(count) clues about \(name)"
+        case 0: "No clues mention \(name)"
+        case 1: "1 clue mentions \(name)"
+        default: "\(count) clues mention \(name)"
         }
     }
 }

@@ -24,8 +24,10 @@ enum SetupCategoryChoice: Hashable {
 /// The saved series to choose from and the choice made. A new series is
 /// only a name here until the puzzle is saved, so cancelling leaves nothing behind.
 struct SetupSeries: Equatable {
-    /// Every saved series, by name.
+    /// Every saved series that is not archived, by name.
     var all: [PuzzleSeries]
+    /// The names of archived series, which a new one can't have.
+    var archivedNames: [String] = []
     var choice: SeriesChoice = .none
     /// The name typed for a new series.
     var newName = ""
@@ -67,7 +69,8 @@ struct SetupSeries: Equatable {
         guard choice == .new else { return nil }
         if let problem = PuzzleSeries(name: newName).problem { return problem }
         let taken = all.contains { $0.name.nameKey == newName.nameKey }
-        return taken ? .duplicateSeriesName : nil
+        if taken { return .duplicateSeriesName }
+        return archivedNames.contains { $0.nameKey == newName.nameKey } ? .duplicateArchivedSeriesName : nil
     }
 
     /// What stops the puzzle being saved in the chosen series, in words,
@@ -124,12 +127,16 @@ struct SetupSeries: Equatable {
         !offersCategories || categoryChoice(for: category, in: draft) == .new
     }
 
-    /// Where Return goes from a field, passing over the name of a category
-    /// chosen from the series, which has no field to stop at.
-    func next(after field: SetupField, in form: SetupForm) -> SetupField {
-        let next = field.next(categoryCount: form.categoryCount, itemCount: form.itemCount)
-        guard case .categoryName(let category) = next, !typesName(of: category, in: form.draft) else { return next }
-        return .item(category: category, item: 0)
+    /// The category that is set to the list with this name, or nil.
+    func categoryUsing(listNamed name: String, in draft: PuzzleDraft) -> Int? {
+        draft.categories.firstIndex { !name.trimmed.isEmpty && $0.name.nameKey == name.nameKey }
+    }
+
+    /// Takes in a series that was changed and saved.
+    mutating func update(_ saved: PuzzleSeries) {
+        guard let index = all.firstIndex(where: { $0.id == saved.id }) else { return }
+        all[index] = saved
+        if source?.id == saved.id { source = saved }
     }
 
     /// Notes that the person is typing a category's name.

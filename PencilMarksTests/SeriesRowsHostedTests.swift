@@ -52,33 +52,28 @@ struct SeriesRowsHostedTests {
         #expect(long > short * 3.5, "the name took at least four lines")
     }
 
-    @Test func anItemNameWrapsBesideItsIcon() {
+    @Test func anItemNameWraps() {
         func row(_ name: String) -> ItemRow {
             ItemRow(name: name, icon: .suggested(for: name), onOpen: {}, onIcon: {})
         }
-        #expect(height(of: row(Self.longName)) > height(of: row("W")) * 3.5, "the name took at least four lines")
+        #expect(height(of: row(Self.longName)) - height(of: row("W")) >= extraHeight(in: .body) - 1)
     }
 
-    @Test func aCategorysNameAndTheNamesUnderItWrap() {
+    @Test func aCategorysNameWrapsAndItsItemsAreNotListed() {
         func row(_ name: String, _ item: String) -> CategoryRow {
             CategoryRow(list: SeriesList(name: name, items: [item]), showsReadiness: true)
         }
         let short = height(of: row("W", "W"))
         #expect(height(of: row(Self.longName, "W")) - short >= extraHeight(in: .body) - 1)
-        #expect(height(of: row("W", Self.longName)) - short >= extraHeight(in: .subheadline) - 1)
+        #expect(height(of: row("W", Self.longName)) == short)
+        let list = SeriesList(name: "People", items: ["Ada", "Ben"])
+        #expect(CategoryRow.spokenDetail(of: list, showsReadiness: false) == "2 items")
+        #expect(CategoryRow.spokenDetail(of: list, showsReadiness: true) == "2 items. 1 more needed")
     }
 
     @Test func aNextStepWithALongNameWraps() {
-        func button(_ name: String) -> some View { SeriesMainButton {} label: { Text("Add Items to \(name)") } }
+        func button(_ name: String) -> some View { Button("Add Items to \(name)") {}.buttonStyle(PageButtonStyle(kind: .solid)) }
         #expect(height(of: button(Self.longName)) > height(of: button("W")) * 1.4)
-    }
-
-    @Test func aPuzzleTitleWrapsInItsRow() {
-        func row(_ title: String) -> PuzzleRow {
-            PuzzleRow(entry: PuzzleEntry(id: UUID(), title: title, summary: "S",
-                                         updatedAt: Date(timeIntervalSince1970: 0), isFinished: false))
-        }
-        #expect(height(of: row(Self.longName)) - height(of: row("W")) >= extraHeight(in: .headline) - 1)
     }
 
     @Test func aSeriesNameWrapsOnItsPage() {

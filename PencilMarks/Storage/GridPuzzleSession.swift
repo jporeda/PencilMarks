@@ -2,7 +2,7 @@
 // session holds and change the puzzle only through its methods; every
 // change is written back to the puzzle's `PuzzleRecord`.
 //
-// This file holds the state, how it is saved, and the few ways the rest of
+// This file holds the state, when it is saved (`PuzzleParts` is what), and the few ways the rest of
 // the session may change it. What the person can do is in the extensions:
 // marks (+Marks), clues and notes (+Clues), checks and hints (+Check) and
 // moving around (+Place).
@@ -68,11 +68,21 @@ final class GridPuzzleSession {
     private(set) var place: PuzzlePlace
     /// What the grid shows: the person's marks with the switched-on help applied.
     private(set) var evaluation: GridEvaluation
-    /// Why the most recent save failed, worded for the person. Nil when it worked.
+    /// Why the most recent save failed, worded for the person. Nil when it
+    /// worked, and once the person has read it. What wasn't saved goes with the next save.
     private(set) var saveError: String?
+    /// Why the puzzle can only be looked at; nil when it can be changed.
+    /// While it is set nothing changes here and nothing is saved.
+    private(set) var lock: PuzzleLock?
+
+    /// This puzzle's own changes to its items, over what its series says.
+    private(set) var itemEdits: PuzzleItemEdits
 
     /// What taps do, until the person chooses something else.
     private(set) var tool: MarkTool = .everything
+    /// Whether what the clue being read names is highlighted. Reading a
+    /// clue switches it on again; it is not saved.
+    var isHighlighting = true
     /// The line above the bottom bar.
     private(set) var status: PuzzleStatus?
     private(set) var check: CheckState = .none
@@ -86,13 +96,27 @@ final class GridPuzzleSession {
     @ObservationIgnored var answerKey: AnswerKey?
     /// Goes up when a check starts or its result can't count any more.
     @ObservationIgnored private(set) var checkRun = 0
+    /// Writes the context to the store. Tests use one that fails.
+    @ObservationIgnored private let saver: (ModelContext) throws -> Void
+    /// The record as this session last read or wrote it.
+    @ObservationIgnored private var seen: StoredPuzzleParts
+    /// The parts as the record holds them.
+    @ObservationIgnored private var written: PuzzleParts
+    /// What waits for the end of `asOneSave`: parts or the place, or only the place.
+    @ObservationIgnored private var isSaveDue = false
+    @ObservationIgnored private var isPlaceDue = false
+    /// How many `asOneSave` are running, one inside the other.
+    @ObservationIgnored private var saveDepth = 0
+    /// The last save failed, so the context holds changes the store doesn't.
+    @ObservationIgnored private var hasUnsavedChanges = false
     /// The clue deleted last, and where it was, for bringing it back.
     @ObservationIgnored var deletedClue: (clue: Clue, index: Int, wasBeingRead: Bool)?
 
     /// Opens a saved logic grid puzzle where the person left it. Throws
     /// when the record is not a logic grid or its stored data cannot be read.
     init(record: PuzzleRecord, context: ModelContext, slideTip: SlideTip = SlideTip(),
-         now: @escaping () -> Date = Date.init) throws {
+         now: @escaping () -> Date = Date.init, saver: @escaping (ModelContext) throws -> Void = { try $0.save() }) throws {
+        let isNewer = record.isFromNewerVersion
         guard record.kind == .logicGrid else {
             throw PuzzleStoreError(message: "This puzzle was made by a newer version of Pencil Marks.")
         }
@@ -101,18 +125,22 @@ final class GridPuzzleSession {
         let loadedWork: GridWork
         let loadedHelp: HelpSettings
         let loadedClues: [Clue]
+        let loadedEdits: PuzzleItemEdits
         do {
             loadedDefinition = try decoder.decode(GridDefinition.self, from: record.definitionData)
             loadedWork = try decoder.decode(GridWork.self, from: record.workData)
             loadedHelp = try decoder.decode(HelpSettings.self, from: record.helpData)
-            loadedClues = try decoder.decode([Clue].self, from: record.cluesData)
+            loadedClues = try Clue.list(clues: record.cluesData, statements: record.statementsData, decoder: decoder)
+            loadedEdits = try record.itemEditsData.map { try decoder.decode(PuzzleItemEdits.self, from: $0) } ?? PuzzleItemEdits()
         } catch {
-            throw PuzzleStoreError(message: "This puzzle's saved data couldn't be read.")
+            throw PuzzleStoreError(message: isNewer ? StoredFormat.cannotOpenMessage : "This puzzle's saved data couldn't be read.")
         }
+        lock = isNewer ? .newerVersion : nil
         self.record = record
         self.context = context
         self.slideTip = slideTip
         self.now = now
+        self.saver = saver
         // Neither of these is worth refusing to open a puzzle for.
         made = record.madeCluesData.map { (try? decoder.decode([MadeClue].self, from: $0)) ?? [] }
         let savedPlace = record.placeData.flatMap { try? decoder.decode(PuzzlePlace.self, from: $0) }
@@ -120,9 +148,13 @@ final class GridPuzzleSession {
         work = loadedWork
         help = loadedHelp
         clues = loadedClues
+        itemEdits = loadedEdits
         title = record.title
         notes = record.notes
         isFinished = record.isFinished
+        seen = StoredPuzzleParts(record)
+        written = PuzzleParts(definition: loadedDefinition, work: loadedWork, help: loadedHelp, clues: loadedClues,
+                              itemEdits: loadedEdits, title: record.title, notes: record.notes, isFinished: record.isFinished)
         evaluation = GridInference.evaluate(definition: loadedDefinition, marks: loadedWork.marks, help: loadedHelp)
         place = PuzzlePlace(section: GridBlock(rowCategory: 0, columnCategory: 1), clueID: loadedClues.first?.id,
                             square: loadedWork.undoStack.last?.squares.first?.address, day: record.updatedAt)
@@ -141,9 +173,20 @@ final class GridPuzzleSession {
     //
     // Each closure gets a copy, so it may read the session while changing it.
 
+    /// Whether the puzzle may be changed now. Everything that changes it asks
+    /// first, so that nothing seems to be done and is then lost. What another
+    /// device saved is taken in before the answer, since a tap can come
+    /// before the screen has heard of it. That can replace the marks and
+    /// clues, so ask before reading a clue's place or anything else from them.
+    func canChange() -> Bool {
+        takeChangesFromOtherDevices()
+        return lock == nil
+    }
+
     /// Changes the marks, shows what they lead to, and saves. A check or a
     /// hint from before goes.
     func changeWork(_ change: (inout GridWork) -> Void) {
+        guard canChange() else { return }
         var changed = work
         change(&changed)
         work = changed
@@ -151,17 +194,19 @@ final class GridPuzzleSession {
     }
 
     func setHelp(_ newHelp: HelpSettings) {
+        guard canChange() else { return }
         help = newHelp
         gridChanged()
     }
 
-    /// Changes the clue list and saves. When clues came, went or were
+    /// Changes the list of clues and statements and saves; the statements stay last. When clues came, went or were
     /// reworded, what was worked out from them is done again.
     func changeClues(_ change: (inout [Clue]) -> Void) {
+        guard canChange() else { return }
         let old = clues
         var changed = clues
         change(&changed)
-        clues = changed
+        clues = Clue.inOrder(changed)
         if old.map(\.id) != clues.map(\.id) || old.map(\.text) != clues.map(\.text) {
             readSubjects()
             forgetCheck()
@@ -170,16 +215,19 @@ final class GridPuzzleSession {
     }
 
     func setNotes(_ newNotes: String) {
+        guard canChange() else { return }
         notes = newNotes
         save()
     }
 
     func setFinished(_ finished: Bool) {
+        guard canChange() else { return }
         isFinished = finished
         save()
     }
 
-    /// Changes where the person is. Saved, but not as work on the puzzle.
+    /// Changes where the person is. Saved, but not as work on the puzzle. In
+    /// a puzzle that can only be looked at, the person still moves around; it isn't saved.
     func changePlace(_ change: (inout PuzzlePlace) -> Void) {
         var changed = place
         change(&changed)
@@ -218,7 +266,7 @@ final class GridPuzzleSession {
 
     /// Renames the puzzle. Does nothing when the new title is empty.
     func rename(to newTitle: String) {
-        guard !newTitle.trimmed.isEmpty else { return }
+        guard !newTitle.trimmed.isEmpty, canChange() else { return }
         title = newTitle.trimmed
         save()
     }
@@ -226,13 +274,12 @@ final class GridPuzzleSession {
     /// Replaces the puzzle's name and its category and item names with
     /// those in an edited draft. The grid keeps its size, so every mark,
     /// clue and note stays as it is. Returns false, changing nothing, when
-    /// the draft has problems or is a different size. When the puzzle is in
-    /// a series, the series takes the changes in (`PuzzleStore.namesChanged`);
-    /// if that fails the names still count as saved and `saveError` says so.
+    /// the draft has problems or is a different size. The names change in
+    /// this puzzle only; its series keeps its own.
     @discardableResult
     func setNames(from draft: PuzzleDraft) -> Bool {
-        guard let renamed = definition.renamed(from: draft) else { return false }
-        let old = definition.categories
+        guard canChange(), let renamed = definition.renamed(from: draft) else { return false }
+        itemEdits.noteNewNames(from: definition.categories, to: renamed.categories)
         definition = renamed
         title = draft.cleaned.title
         readSubjects()
@@ -240,18 +287,54 @@ final class GridPuzzleSession {
         forgetCheck()
         status = nil
         save()
-        // The puzzle's own names are saved by now, so the edit stands. A
-        // series that could not take the change is reported like any other
-        // failed save, so the person can correct the name in the series.
-        if saveError == nil {
-            do {
-                try PuzzleStore(context: context).namesChanged(in: record, from: old)
-            } catch {
-                saveError = "The puzzle's names were saved, but its series couldn't be updated. "
-                    + "You can change the name in the series yourself. \(error.localizedDescription)"
-            }
-        }
         return true
+    }
+
+    /// Changes what this puzzle says about its items.
+    func setItemEdits(_ edits: PuzzleItemEdits) {
+        guard canChange(), edits != itemEdits else { return }
+        itemEdits = edits
+        save()
+    }
+
+    // MARK: Changes from another device
+
+    /// Shows the puzzle as it now is in the store, when another device
+    /// changed it while it was open here. Every change made here is saved at
+    /// once, so there is nothing to lose. The person stays where they are.
+    ///
+    /// When what the other device saved can't be read, or a newer version
+    /// of the app saved it, the puzzle is locked: this session would
+    /// otherwise write its own, older parts over that work with the next
+    /// change. What can't be read is not shown; the puzzle stays on screen
+    /// as it was here. A later change that can be read is shown, and
+    /// unlocks the puzzle unless it is from a newer version.
+    func takeChangesFromOtherDevices() {
+        guard !record.isDeleted, record.modelContext != nil else { return }
+        guard StoredPuzzleParts(record) != seen || record.isFromNewerVersion != (lock == .newerVersion) else { return }
+        guard let new = try? GridPuzzleSession(record: record, context: context, slideTip: slideTip, now: now, saver: saver) else {
+            // What shows is still what was here, so its check and status stand.
+            lock = record.isFromNewerVersion ? .newerVersion : .unreadableChange
+            return
+        }
+        seen = StoredPuzzleParts(record)
+        lock = new.lock
+        definition = new.definition
+        title = new.title
+        work = new.work
+        help = new.help
+        clues = new.clues
+        itemEdits = new.itemEdits
+        notes = new.notes
+        isFinished = new.isFinished
+        written = new.written
+        evaluation = new.evaluation
+        answerKey = nil
+        deletedClue = nil
+        readSubjects()
+        forgetCheck()
+        place = place.fitted(to: definition, clues: clues)
+        status = nil
     }
 
     // MARK: Saving
@@ -271,36 +354,69 @@ final class GridPuzzleSession {
         }, uniquingKeysWith: { first, _ in first })
     }
 
+    private var parts: PuzzleParts {
+        PuzzleParts(definition: definition, work: work, help: help, clues: clues, itemEdits: itemEdits,
+                    title: title, notes: notes, isFinished: isFinished)
+    }
+
+    /// Saves everything `action` changes together at its end, so one thing
+    /// the person does is one save, and never half of it. `action` can't
+    /// wait for anything, so no other change comes in between.
+    func asOneSave<Result>(_ action: () throws -> Result) rethrows -> Result {
+        saveDepth += 1
+        defer {
+            saveDepth -= 1
+            saveIfDue()
+        }
+        return try action()
+    }
+
     private func savePlace() {
-        write { record.placeData = try JSONEncoder().encode(place) }
+        isPlaceDue = true
+        saveIfDue()
     }
 
     private func save() {
+        isSaveDue = true
+        saveIfDue()
+    }
+
+    private func saveIfDue() {
+        guard saveDepth == 0, isSaveDue || isPlaceDue else { return }
+        let savesPlace = isPlaceDue
+        (isSaveDue, isPlaceDue) = (false, false)
+        let parts = parts
+        let isWork = parts != written
+        guard isWork || savesPlace || hasUnsavedChanges else { return }
         write {
-            let encoder = JSONEncoder()
-            place.day = now()
-            record.definitionData = try encoder.encode(definition)
-            record.workData = try encoder.encode(work)
-            record.helpData = try encoder.encode(help)
-            record.cluesData = try encoder.encode(clues)
-            record.placeData = try encoder.encode(place)
-            record.title = title
-            record.notes = notes
-            record.isFinished = isFinished
-            record.updatedAt = now()
+            if isWork {
+                try parts.write(to: record, over: written)
+                written = parts
+                place.day = now()
+                record.updatedAt = now()
+                seen = StoredPuzzleParts(record)
+            }
+            record.placeData = try JSONEncoder().encode(place)
         }
     }
 
+    /// The person has read `saveError`. A later save that fails tells them again.
+    func acknowledgeSaveError() { saveError = nil }
+
     private func write(_ change: () throws -> Void) {
+        // Nothing is written over what this version can't read.
+        guard lock == nil else { return }
         guard !record.isDeleted, record.modelContext != nil else {
             saveError = "This puzzle has been deleted, so your latest change wasn't saved."
             return
         }
         do {
             try change()
-            try context.save()
+            try saver(context)
             saveError = nil
+            hasUnsavedChanges = false
         } catch {
+            hasUnsavedChanges = true
             saveError = "Your latest change couldn't be saved. \(error.localizedDescription)"
         }
     }

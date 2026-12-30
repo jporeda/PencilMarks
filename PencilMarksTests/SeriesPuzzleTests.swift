@@ -57,6 +57,9 @@ struct SeriesPuzzleTests {
     @Test func theLimitsSayWhy() {
         var form = SeriesPuzzleForm(series: series([9, 5, 4, 4, 9]))
         #expect(form.itemLimitText == "Things has 4 items, so 4 is the most.")
+        let texts = form.chosenLists.map { form.pickLimitText(for: $0) }
+        #expect(texts.first == "You can pick up to 4 from \(form.chosenLists[0].name).", "about the page's own category")
+        #expect(texts.last == .some(nil), "all 4 can be picked, so there is nothing to say")
         form.toggle(form.series.lists[2])
         form.toggle(form.series.lists[3])
         form.toggle(form.series.lists[1])
@@ -71,6 +74,41 @@ struct SeriesPuzzleTests {
         #expect(all.categoryLimitText == nil, "there is no other to choose")
     }
 
+    // MARK: Picking items
+
+    @Test func pickedItemsAreAlwaysInThePuzzleAndTheRestAreRandom() throws {
+        var form = SeriesPuzzleForm(series: series([6, 6, 6]))
+        let people = form.series.lists[0]
+        form.pick("Pe1", in: people)
+        form.pick("Pe4", in: people)
+        #expect(form.itemsText(for: people) == "Pe1, Pe4 and\u{a0}2\u{a0}at\u{a0}random")
+        #expect(form.itemsText(for: form.series.lists[1]) == "4 at random")
+        var seen: Set<[String]> = []
+        for seed in 0..<12 {
+            let items = try PuzzleGenerator.generate(form.request(seed: UInt64(seed))).draft.categories[0].items
+            #expect(items.count == 4 && items.contains("Pe1") && items.contains("Pe4"))
+            seen.insert(items)
+        }
+        #expect(seen.count > 1, "the other two change")
+        form.pickNone(in: people)
+        #expect(form.pickedItems(in: people).isEmpty)
+    }
+
+    @Test func thePuzzleGrowsForItemsPickedButNotPastTheShortestCategory() {
+        var form = SeriesPuzzleForm(series: series([8, 5, 8, 4]))
+        let people = form.series.lists[0]
+        form.toggle(form.series.lists[3])
+        for item in people.items.prefix(6) { form.pick(item, in: people) }
+        #expect(form.pickedItems(in: people).count == 5, "Rooms has 5")
+        #expect(form.itemCount == 5 && form.itemCountRange == 5...5)
+        #expect(!form.canPick("Pe7", in: people) && form.canPick("Pe0", in: people))
+        #expect(!form.canToggle(form.series.lists[3]), "4 items are too few now")
+        #expect(form.itemsNeeded == 5)
+        #expect(form.itemsText(for: form.series.lists[1]) == "All 5")
+        #expect(form.list(after: people) == form.series.lists[1])
+        #expect(form.list(after: form.series.lists[2]) == nil)
+    }
+
     // MARK: What comes out
 
     /// Small sizes, where every possible answer can be tried.
@@ -82,7 +120,7 @@ struct SeriesPuzzleTests {
                 title: "Manor", lists: lists, itemCount: size.1, difficulty: level, seed: UInt64(seed)))
             let all = TestChecker.allAnswers(categories: size.0, items: size.1)
             #expect(TestChecker.answers(to: puzzle.clues, from: all).count == 1)
-            #expect(puzzle.clues.allSatisfy { $0.orderedCategory == nil }, "a series has no order")
+            #expect(puzzle.clues.allSatisfy { !$0.isOrdered }, "a series has no order")
         }
     }
 
@@ -156,5 +194,15 @@ struct SeriesPuzzleStorageTests {
 
     @Test func numberingUsesTheFirstFreeNumber() {
         #expect(MadeTitle.numbered("Manor", among: ["manor 1", "Manor 3"]) == "Manor 2")
+    }
+}
+
+private extension GridClue {
+    /// Whether the clue compares places in an order.
+    var isOrdered: Bool {
+        switch self {
+        case .before, .adjacent, .exactly: true
+        case .same, .different, .either, .allDifferent: false
+        }
     }
 }

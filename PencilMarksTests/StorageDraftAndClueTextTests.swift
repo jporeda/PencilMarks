@@ -95,6 +95,8 @@ struct StorageClueTextTests {
 
     @Test func aHeadingBeforeTheFirstNumberIsKeptOnItsOwn() {
         #expect(ClueTextParser.clues(from: "Clues\n1. One") == ["Clues", "One"])
+        #expect(ClueTextParser.clues(from: "- Ada sang\nin the hall.\n- Ben left.") == ["Ada sang in the hall.", "Ben left."])
+        #expect(ClueTextParser.clues(from: "Ada sang.\n- Ben left.") == ["Ada sang.", "- Ben left."])
     }
 
     @Test(arguments: ["9:00 was when Ben left.", "1.5 miles separate the houses."])

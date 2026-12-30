@@ -13,23 +13,14 @@ struct ImportProblemView: View {
         VStack(spacing: 16) {
             Image(systemName: "text.magnifyingglass")
                 .font(.largeTitle)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(PageColor.quietText)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
             Text(message)
-            Button(action: onTryAgain) {
-                Text("Try Another Page")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            Button(action: onTypeIn) {
-                Text("Type It In Instead")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.bordered)
+            Button("Try Another Page", action: onTryAgain).buttonStyle(PageButtonStyle(kind: .solid))
+            Button("Type It In Instead", action: onTypeIn).buttonStyle(PageButtonStyle(kind: .soft))
         }
         .multilineTextAlignment(.center)
     }

@@ -1,18 +1,18 @@
-// The line above the bottom bar: the square under the finger, what just
-// happened with at most one button, or a check that is running.
+// The words on the card over the clue box: the square under the finger, what
+// ends a puzzle with one button, or a check that is running.
 
 import SwiftUI
 
 /// Says what is going on in the puzzle.
 struct StatusRow: View {
     let session: GridPuzzleSession
-    let touch: BoardTouch
+    let touch: BoardTouch?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
-            if let press = touch.press {
+            if let press = touch?.press {
                 words(nil, session.definition.pairName(press.square), size: 17)
             } else if session.check == .checking {
                 CheckProgress(cancel: session.cancelCheck)
@@ -31,7 +31,7 @@ struct StatusRow: View {
 
     private var finished: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(PageColor.check).accessibilityHidden(true)
             Text("Finished")
         }
         .font(font(17, weight: .semibold))
@@ -48,10 +48,8 @@ struct StatusRow: View {
     }
 
     private func button(_ offer: PuzzleOffer) -> some View {
-        Button(offer.title) { session.accept(offer) }
+        OfferButton(session: session, offer: offer, kind: .card, isWide: false)
             .font(font(15))
-            .buttonStyle(PageButtonStyle(kind: offer == .checkMarks || offer == .markAsFinished ? .solid : .white,
-                                         isWide: false))
             .frame(maxWidth: 190)
             .layoutPriority(1)
     }
@@ -80,7 +78,7 @@ struct CheckProgress: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Cancel", action: cancel)
-                    .buttonStyle(PageButtonStyle(kind: .white, isWide: false))
+                    .buttonStyle(PageButtonStyle(kind: .card, isWide: false))
                     .fixedSize()
             } else {
                 Color.clear.frame(height: 1)
@@ -89,9 +87,9 @@ struct CheckProgress: View {
         .task {
             // A cancelled wait means the check is over, so nothing is left to show.
             do {
-                try await Task.sleep(for: .milliseconds(500))
+                try await Task.sleep(for: .seconds(Timing.Clues.checkWordsWait))
                 isShown = true
-                try await Task.sleep(for: .milliseconds(9500))
+                try await Task.sleep(for: .seconds(Timing.Clues.slowCheckWaits))
                 isSlow = true
             } catch {}
         }

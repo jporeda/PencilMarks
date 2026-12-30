@@ -26,6 +26,8 @@ struct RestartedState: Codable, Hashable, Sendable {
     struct ClueBefore: Codable, Hashable, Sendable {
         var id: Clue.ID
         var state: ClueState
+        /// What a statement was marked as; nil for a clue.
+        var truth: StatementTruth?
     }
 
     var clues: [ClueBefore]

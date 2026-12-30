@@ -23,7 +23,8 @@ struct PlacesToLook: Hashable, Sendable {
     /// The first of them, to open.
     var firstPartlyDone: Clue.ID?
 
-    var isEmpty: Bool { oneSquareLeft.isEmpty && moreCrosses.isEmpty && firstPartlyDone == nil }
+    /// Whether the marks point anywhere. Partly done clues are not shown.
+    var isEmpty: Bool { oneSquareLeft.isEmpty && moreCrosses.isEmpty }
 
     init(definition: GridDefinition, evaluation: GridEvaluation, clues: [Clue]) {
         oneSquareLeft = GridReading.lastBlanks(in: evaluation, definition: definition).map { line in
@@ -39,9 +40,8 @@ struct PlacesToLook: Hashable, Sendable {
         }
         let partly = clues.enumerated().filter { $0.element.state == .partlyDone }
         let numbers = partly.map { String($0.offset + 1) }
-        partlyDoneTitle = partly.isEmpty ? nil : "\(partly.count) partly done \(partly.count == 1 ? "clue" : "clues")"
-        partlyDoneNumbers = numbers.count < 2 ? numbers.joined()
-            : numbers.dropLast().joined(separator: ", ") + " and " + numbers[numbers.count - 1]
+        partlyDoneTitle = partly.isEmpty ? nil : OrganizeWording.count(partly.count, "partly done clue")
+        partlyDoneNumbers = OrganizeWording.list(numbers)
         firstPartlyDone = partly.first?.element.id
     }
 }

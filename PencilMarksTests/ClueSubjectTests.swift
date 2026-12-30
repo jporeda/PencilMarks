@@ -48,10 +48,10 @@ struct ClueSubjectTests {
 
     @Test func aClueAboutThreeSectionsHasAPlaceForEachPair() {
         let clue = subject(3, asData: true)
-        #expect(clue.hasSeveralSections)
+        #expect(clue.sections.count > 1)
         #expect(clue.places.map(\.title) == ["Dot and Library", "Dot and Cherry", "Library and Cherry"])
         #expect(clue.places.map(\.section) == [Manor.section(0, 1), Manor.section(0, 3), Manor.section(3, 1)])
-        #expect(!subject(7, asData: true).hasSeveralSections)
+        #expect(subject(7, asData: true).sections.count == 1)
     }
 
     @Test func aComparisonIsAboutTheOrderedCategory() {
@@ -109,6 +109,28 @@ struct SessionClueTests {
         #expect(session.status?.text == "Clue 7 is not done.")
     }
 
+    /// Above the grid; All Clues shows every clue.
+    @Test func doneCluesArePassedOver() throws {
+        let puzzle = try OpenPuzzle()
+        let session = try puzzle.open(), ids = session.clues.map(\.id)
+        session.setClueState(.done, id: ids[1])
+        #expect(session.place.clueID == ids[0], "another clue stays open")
+        session.stepClue(by: 1)
+        #expect(session.place.clueID == ids[2])
+        session.setClueState(.done, id: ids[2])
+        #expect(session.place.clueID == ids[3])
+        session.stepClue(by: -1)
+        #expect(session.place.clueID == ids[0])
+        session.read(ids[1])
+        #expect(session.place.clueID == ids[1], "one asked for on All Clues shows")
+        #expect(try puzzle.open().place.clueID == ids[3], "but not when the puzzle opens again")
+        for id in ids { session.setClueState(.done, id: id) }
+        #expect(session.place.clueID == nil)
+        #expect(try puzzle.open().place.clueID == nil)
+        session.setClueState(.notDone, id: ids[5])
+        #expect(session.place.clueID == ids[5])
+    }
+
     @Test func aDeletedClueCanBeBroughtBack() throws {
         let puzzle = try OpenPuzzle()
         let session = try puzzle.open()
@@ -132,6 +154,19 @@ struct SessionClueTests {
         #expect(session.clues(about: ref(1, 4)).compactMap { session.number(of: $0.id) } == [7, 10])
         session.setClueText("Ben likes the attic.", id: session.clues[6].id)
         #expect(session.clues(about: ref(1, 4)).compactMap { session.number(of: $0.id) } == [10])
+    }
+
+    @Test func theSectionButtonGoesRoundTheCluesSectionsAndMarksNothing() throws {
+        let session = try OpenPuzzle().open(), clue = session.clues[2], marks = session.work.marks
+        let sections = session.sections(of: clue)
+        #expect(sections == [Manor.section(0, 1), Manor.section(0, 3), Manor.section(3, 1)])
+        session.read(clue.id)
+        session.open(try #require(session.definition.blocks.first { !sections.contains($0) }))
+        for section in sections + [sections[0]] {
+            session.openNextSection(of: clue)
+            #expect(session.place.section == section)
+        }
+        #expect(session.work.marks == marks && session.place.clueID == clue.id)
     }
 
     @Test func renamingKeepsAMadeCluesNames() throws {

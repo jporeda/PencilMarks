@@ -1,4 +1,4 @@
-// What is under the grid at the largest text sizes: one clue on a card,
+// What is above the grid at the largest text sizes: one clue on a card,
 // whose place a message takes until it is read.
 
 import SwiftUI
@@ -28,8 +28,8 @@ struct ClueCard: View {
         .padding([.trailing, .vertical], 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(PageColor.card)
-        .overlay(alignment: .leading) { Color.yellow.frame(width: 7) }
-        .clipShape(.rect(cornerRadius: 20))
+        .overlay(alignment: .leading) { PageColor.clueCardEdge.frame(width: 7) }
+        .clipShape(.rect(cornerRadius: Corner.largeTextCard))
         .padding(.horizontal, 8)
         .onChange(of: session.status) { _, status in
             message = status.flatMap { Self.isWorthShowing($0, in: session) ? $0 : nil }
@@ -75,9 +75,8 @@ struct ClueCard: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Goes back to the clue")
         if let offer = message.offer {
-            Button(offer.title) { session.accept(offer) }
+            OfferButton(session: session, offer: offer, kind: .soft, isWide: true)
                 .font(.system(size: 26))
-                .buttonStyle(PageButtonStyle(kind: offer == .checkMarks || offer == .markAsFinished ? .solid : .soft))
         }
     }
 
@@ -85,22 +84,23 @@ struct ClueCard: View {
     private var clueView: some View {
         if let index = session.clues.firstIndex(where: { $0.id == session.place.clueID }) {
             let clue = session.clues[index]
-            words(clue.text)
-                .accessibilityLabel("Clue \(index + 1): \(clue.text)")
-                .accessibilityValue(clue.state.word)
+            words(clue.shownText)
+                .accessibilityLabel("\(clue.kind.name) \(index + 1): \(clue.text)")
+                .accessibilityValue(clue.stateWord)
             HStack(spacing: 8) {
-                step("Previous Clue", symbol: "chevron.left", by: -1, isPossible: index > 0)
-                Text("\(index + 1) of \(session.clues.count)")
+                step("Previous Clue", symbol: "chevron.left", by: -1, isPossible: session.openClue(by: -1) != nil)
+                Text("\(index + 1)/\(session.clues.count)")
+                    .accessibilityLabel("\(index + 1) of \(session.clues.count)")
                     .font(.system(size: 24, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity)
-                step("Next Clue", symbol: "chevron.right", by: 1, isPossible: index + 1 < session.clues.count)
-                more { page = .clue(clue.id, withMore: true) }
-                    .accessibilityLabel("More for Clue \(index + 1)")
+                step("Next Clue", symbol: "chevron.right", by: 1, isPossible: session.openClue(by: 1) != nil)
+                more { page = .clue(clue.id) }
+                    .accessibilityLabel("More for \(clue.kind.name) \(index + 1)")
             }
         } else {
-            words("No clues in the app.")
+            words(session.clues.isEmpty ? "No clues in the app." : "Every clue is done.")
             HStack {
                 Spacer()
                 more { page = .allClues(.clues) }.accessibilityLabel("More, All Clues")
@@ -138,7 +138,7 @@ private extension View {
     func cardButton() -> some View {
         frame(height: PuzzleRoom.cardButtons)
             .foregroundStyle(PageColor.link)
-            .background(PageColor.soft, in: .rect(cornerRadius: 18))
+            .background(PageColor.soft, in: .rect(cornerRadius: Corner.largeTextButton))
             .contentShape(Rectangle())
     }
 }

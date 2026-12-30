@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct BoardIconTests {
     private func picture(_ icon: ItemIcon, _ name: String) throws -> Data {
-        let renderer = ImageRenderer(content: BoardIcon(icon: icon, name: name))
+        let renderer = ImageRenderer(content: ItemIconTile(icon: icon, name: name, fontSize: 12, side: BoardLayout.iconSize, corner: 5))
         renderer.scale = 3
         return try #require(renderer.uiImage?.pngData())
     }

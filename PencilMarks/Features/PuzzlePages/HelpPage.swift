@@ -21,12 +21,15 @@ struct HelpPage: View {
         PuzzlePageFrame(title: "Help", onClose: onClose) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    PlacesToLookList(places: session.placesToLook, open: open, read: read)
+                    PlacesToLookList(places: session.placesToLook, open: open)
                     hintButton.padding(.top, 4)
                     checkButton
                     heading("While You Play").padding(.top, 8)
                     HelpSwitches(session: session)
+                    Text("Tip: tap a square for a cross, again for a match, and again to clear it.").quietText()
                     Text("Tip: slide along a row to cross out several.").quietText()
+                    Text("Tip: Undo first shows in red what it would change. Tap it again to do it, or anywhere else to cancel.").quietText()
+                    Text("Tip: Name Angles in the More menu changes how far the names beside the grid lean.").quietText()
                 }
                 .padding(16)
             }
@@ -53,7 +56,7 @@ struct HelpPage: View {
             HelpWaitingRow(isSlow: request.phase == .slow, cancel: cancel)
         } else {
             Button("Give Me a Hint", systemImage: "lightbulb", action: askForHint)
-                .buttonStyle(PageButtonStyle(kind: .white))
+                .buttonStyle(PageButtonStyle(kind: .card))
         }
     }
 
@@ -68,7 +71,7 @@ struct HelpPage: View {
             HelpWaitingRow(isSlow: request.phase == .slow, cancel: cancel)
         } else {
             Button("Check My Marks", systemImage: "magnifyingglass", action: check)
-                .buttonStyle(PageButtonStyle(kind: .white))
+                .buttonStyle(PageButtonStyle(kind: .card))
         }
     }
 
@@ -112,11 +115,6 @@ struct HelpPage: View {
 
     private func open(_ square: CellAddress) {
         session.open(square)
-        onClose()
-    }
-
-    private func read(_ id: Clue.ID) {
-        session.read(id)
         onClose()
     }
 
@@ -172,7 +170,6 @@ struct HelpWaitingRow: View {
 private struct PlacesToLookList: View {
     let places: PlacesToLook
     let open: (CellAddress) -> Void
-    let read: (Clue.ID) -> Void
 
     /// How many places a group lists at first, so that the hint and the
     /// check under them stay near.
@@ -197,9 +194,6 @@ private struct PlacesToLookList: View {
         }
         if !places.moreCrosses.isEmpty {
             group("Matches that give you more crosses") { rows(places.moreCrosses, showsAll: $showsAllMatches) }
-        }
-        if let title = places.partlyDoneTitle, let first = places.firstPartlyDone {
-            group(title) { row(places.partlyDoneNumbers) { read(first) } }
         }
     }
 

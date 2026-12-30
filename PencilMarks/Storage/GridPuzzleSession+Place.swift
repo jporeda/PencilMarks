@@ -20,8 +20,13 @@ extension GridPuzzleSession {
         }
     }
 
-    /// Opens one place of a clue. Never marks anything.
-    func open(_ place: CluePlace) { open(place.section) }
+    /// Opens the clue's section after the open one, round and round, or its
+    /// first when none of them is open. Never marks anything.
+    func openNextSection(of clue: Clue) {
+        let sections = sections(of: clue)
+        guard !sections.isEmpty else { return }
+        open(sections[((sections.firstIndex(of: place.section) ?? -1) + 1) % sections.count])
+    }
 
     /// The next or previous section, round and round. VoiceOver's swipes up
     /// and down use this at the largest text sizes, which have no arrows.
@@ -36,29 +41,41 @@ extension GridPuzzleSession {
     func read(_ id: Clue.ID) {
         guard let subject = subjects[id] else { return }
         let sections = subject.places.map(\.section)
+        isHighlighting = true
         changePlace {
             $0.clueID = id
             if let first = sections.first, !sections.contains($0.section) { $0.section = first }
         }
     }
 
-    /// Reads the next or previous clue. Stops at the ends.
+    /// The nearest clue after the one being read, or before it, that isn't done. Nil at the ends.
+    func openClue(by step: Int) -> Clue.ID? {
+        guard let index = clues.firstIndex(where: { $0.id == place.clueID }) else { return nil }
+        return step > 0 ? clues[(index + 1)...].first { $0.state != .done }?.id
+            : clues[..<index].last { $0.state != .done }?.id
+    }
+
+    /// Reads the next or previous clue, passing over the done ones. Stops at the ends.
     func stepClue(by step: Int) {
-        let index = clues.firstIndex { $0.id == place.clueID } ?? 0
-        guard clues.indices.contains(index + step) else { return }
-        read(clues[index + step].id)
+        if let id = openClue(by: step) { read(id) }
+    }
+
+    /// Goes on from a clue that was done while being read: to the next one that
+    /// isn't, or else the one before. With all of them done, none is being read.
+    func leaveDoneClue() {
+        if let id = openClue(by: 1) ?? openClue(by: -1) { read(id) } else { changePlace { $0.clueID = nil } }
     }
 
     /// How many matches a section shows, for "2 of 8".
     func matchCount(in section: GridBlock) -> Int { evaluation.matchCount(in: section) }
 
-    var matchesFound: Int { evaluation.matches.count }
     var matchesNeeded: Int { definition.matchesNeeded }
 
     /// What the status row says when the puzzle opens: how to start, or
     /// where the person stopped and their last mark.
     func openingStatus() -> PuzzleStatus? {
-        if work.marks.isEmpty && !work.canUndo { return PuzzleStatus(PuzzleWording.firstUse) }
+        // How to start is no use in a puzzle that can only be looked at.
+        if work.marks.isEmpty && !work.canUndo { return lock == nil ? PuzzleStatus(PuzzleWording.firstUse) : nil }
         if isFinished { return nil }
         let title = ReturnWording.stopped(place.day, now: now(), calendar: .current, locale: .current)
         let last = place.square.flatMap { square -> String? in

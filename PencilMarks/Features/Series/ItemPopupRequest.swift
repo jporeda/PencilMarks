@@ -9,7 +9,9 @@ struct ItemPopupRequest: Identifiable, Hashable {
     let index: Int
     let name: String
     let icon: ItemIcon
-    let categoryName: String
+    /// The category as it was when the box opened.
+    let list: SeriesList
+    var categoryName: String { list.name }
     /// Opens on the icons instead of with the cursor in the name.
     let startsOnIcon: Bool
 
@@ -17,7 +19,7 @@ struct ItemPopupRequest: Identifiable, Hashable {
         self.index = index
         name = list.items[index]
         icon = list.icon(for: name)
-        categoryName = list.name
+        self.list = list
         self.startsOnIcon = startsOnIcon
     }
 }
@@ -26,6 +28,8 @@ struct ItemPopupRequest: Identifiable, Hashable {
 struct ItemEntry: Equatable {
     var text: String
     var icon: ItemIcon
+    /// Values typed or chosen here, by property. Those not touched are not in it.
+    var values: [ItemProperty.ID: String] = [:]
     private(set) var problem: String?
     /// True once the box should close. A second report of one press of
     /// Return then does nothing.
@@ -36,10 +40,16 @@ struct ItemEntry: Equatable {
         icon = request.icon
     }
 
+    /// Whether there is anything to save.
+    func hasChanges(from request: ItemPopupRequest) -> Bool {
+        text.trimmed != request.name || icon != request.icon
+            || values.contains { $0.value.trimmed != request.list.value(of: $0.key, for: request.name) ?? "" }
+    }
+
     /// Saves the item. `save` answers with what is wrong, or nil.
-    mutating func submit(_ save: (String, ItemIcon) -> String?) {
+    mutating func submit(_ save: (String, ItemIcon, [ItemProperty.ID: String]) -> String?) {
         guard !isFinished else { return }
-        problem = save(text, icon)
+        problem = save(text, icon, values)
         isFinished = problem == nil
     }
 }
