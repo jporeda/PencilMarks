@@ -37,7 +37,7 @@ struct OrganizedPuzzleRow: View {
                 Button(action: onMore) { MoreButtonLabel() }.accessibilityLabel("More for \(item.puzzle.title)")
             }
         }
-        .buttonStyle(.plain)
+        .modifier(SelectableRowTaps(isSelecting: isSelected != nil))
     }
 
     private func words(isLarge: Bool) -> some View {

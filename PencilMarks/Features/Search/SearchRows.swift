@@ -94,7 +94,6 @@ struct SearchPuzzleRow: View {
                     .accessibilityLabel("More for \(result.title.text)")
             }
         }
-        // Each control takes its own taps, not the whole row's.
-        .buttonStyle(.plain)
+        .modifier(SelectableRowTaps(isSelecting: isSelected != nil))
     }
 }

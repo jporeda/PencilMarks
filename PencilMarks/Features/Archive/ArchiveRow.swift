@@ -21,10 +21,7 @@ struct ArchiveRow: View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        words
-                        circle
-                    }
+                    words
                     if isSelected == nil {
                         Divider()
                         bringBack
@@ -38,29 +35,30 @@ struct ArchiveRow: View {
                     if isSelected == nil {
                         bringBack.fixedSize()
                         more
-                    } else {
-                        circle
                     }
                 }
             }
         }
-        // Each control takes its own taps, not the whole row's.
-        .buttonStyle(.plain)
+        .modifier(SelectableRowTaps(isSelecting: isSelected != nil))
     }
 
+    /// The name and where it is from, with the circle while selecting: all one button.
     private var words: some View {
         Button(action: onOpen) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.entry.title).font(.headline).foregroundStyle(Color.primary)
-                ZStack(alignment: .topLeading) {
-                    Text(item.entry.detail).opacity(item.isBack ? 0 : 1).accessibilityHidden(item.isBack)
-                    Text(item.entry.backText).opacity(item.isBack ? 1 : 0).accessibilityHidden(!item.isBack)
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.entry.title).font(.headline).foregroundStyle(Color.primary)
+                    ZStack(alignment: .topLeading) {
+                        Text(item.entry.detail).opacity(item.isBack ? 0 : 1).accessibilityHidden(item.isBack)
+                        Text(item.entry.backText).opacity(item.isBack ? 1 : 0).accessibilityHidden(!item.isBack)
+                    }
+                    .quietText()
                 }
-                .quietText()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                circle
             }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
         }
         .accessibilityLabel("\(item.entry.title), \(kindWord)\(item.isBack ? item.entry.backText : item.entry.detail)")

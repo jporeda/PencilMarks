@@ -140,7 +140,7 @@ Dark bar, 12 pt from the sides, 24 pt above the bottom, at least 56 pt high, ove
 - **Bring Back:** the row stays where it is, says "Back in Manor, Chapter One" ("Back on the home screen"), and its button becomes "Undo", until the page is left. Row height is the larger of both states from the start (lay out both, hide one).
 - A puzzle whose folder is gone or archived comes back Not in a Folder, and says so.
 - Tap a row: opens it. A series page then has "Archived" under its name and "Bring Back" in place of New Puzzle; no New Folder or Select. An archived folder opens its series page. Puzzles can be played and stay archived.
-- Select: Bring Back, Delete Forever.
+- Select: Bring Back, Delete Forever. A tap anywhere in a row ticks it, up to its edges, as in a series and in Search (`SelectableRowTaps`).
 - Empty (35): "Nothing in the Archive" / "Archive puts a series, a folder or a puzzle out of the way. It keeps everything, and you can bring it back here."
 
 ## 14. Deleting

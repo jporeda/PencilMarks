@@ -151,6 +151,26 @@ final class SearchAndArchiveWalkthroughTests: XCTestCase {
         driver.checkRunning("archiving several and taking it back")
     }
 
+    /// While selecting, a tap anywhere in a row ticks it: at its start, on its circle and close to its edges.
+    func testAllOfAnArchivedRowSelectsIt() throws {
+        let driver = try launch(), app = driver.app
+        let manor = driver.button(startingWith: "Manor,")
+        XCTAssertTrue(manor.waitForExistence(timeout: 10))
+        manor.swipeLeft()
+        driver.tap("Archive")
+        driver.tap("Archive, 1 series")
+        driver.tap("Select")
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 10))
+        let row = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Manor, '")).firstMatch.frame
+        var isOn = false
+        for place in [CGPoint(x: row.minX + 4, y: row.midY), CGPoint(x: row.maxX - 30, y: row.midY), CGPoint(x: row.maxX - 4, y: row.midY),
+                      CGPoint(x: row.midX, y: row.minY + 3), CGPoint(x: row.midX, y: row.maxY - 3), CGPoint(x: row.midX, y: row.midY)] {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.x, dy: place.y)).tap()
+            isOn.toggle()
+            XCTAssertTrue(app.staticTexts[isOn ? "1 selected" : "0 selected"].waitForExistence(timeout: 10), "a tap at \(place) in \(row)")
+        }
+    }
+
     func testDeleteForeverFromTheArchive() throws {
         let driver = try launch(), app = driver.app
         let garden = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garden Party' AND label CONTAINS 'items each'")).firstMatch

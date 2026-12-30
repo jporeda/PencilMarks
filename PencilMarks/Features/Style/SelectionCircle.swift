@@ -25,6 +25,22 @@ struct SelectionCircle: View {
     }
 }
 
+/// How the buttons of a list row take taps.
+struct SelectableRowTaps: ViewModifier {
+    /// Whether the row is one button now, which ticks it.
+    let isSelecting: Bool
+
+    func body(content: Content) -> some View {
+        if isSelecting {
+            // In a list, the only button of a row in the usual style takes taps on all of the row, up to its edges.
+            content.buttonStyle(.automatic).tint(.primary)
+        } else {
+            // Each button takes its own taps, not the whole row's.
+            content.buttonStyle(.plain)
+        }
+    }
+}
+
 /// One item with its tick and icon. The whole row is the button and the name
 /// wraps. Its words are grey while it is off.
 struct ItemTickRow: View {
